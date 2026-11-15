@@ -7,6 +7,6 @@
     "\\crates\\edirstat-core\\src",
     "\\crates\\edirstat\\src"
   ],
-  "SelectedNode": "\\crates\\edirstat\\src\\app.rs",
+  "SelectedNode": "\\crates\\edirstat-core\\src\\snapshot.rs",
   "PreviewInSolutionExplorer": false
 }

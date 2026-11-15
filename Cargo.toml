@@ -19,6 +19,7 @@ seaworthy-launcher = { git = "https://github.com/xangelix/seaworthy", rev = "21a
 [patch.crates-io]
 winit = { git = "https://github.com/xangelix/winit.git", branch = "blur-fix" }
 # egui-table-kit = { path = "../egui-table-kit" }
+ntfs-ng = { path = "../ntfs-ng" }
 
 [profile.release]
 panic = "abort"
@@ -26,3 +27,4 @@ strip = true
 lto = "thin"
 # debug = true
 codegen-units = 1
+

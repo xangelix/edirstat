@@ -898,6 +898,7 @@ pub fn save_snapshot_ext_txt_or_csv(
     path: &Path,
     csv: bool,
     ranft: bool,
+    ranft2: bool
 ) -> Result<(), crate::EdirstatError> {
 
     let txt_path = path;
@@ -907,6 +908,8 @@ pub fn save_snapshot_ext_txt_or_csv(
         let tempstr = String::from("Type,FullPath,SizeInBytes,Count,LastModifiedTime,LastModifiedTicks,Flags");
         writeln!(txt_writer,"{}",tempstr)?;
     }
+
+    let mut last_dir_path = String::new();
 
     for node in nodes {
 
@@ -963,6 +966,23 @@ pub fn save_snapshot_ext_txt_or_csv(
                 writeln!(txt_writer,"{}",size_str)?;            
                 writeln!(txt_writer,"{}",modified_str)?;
             }
+        } else if ranft2 {         
+            if nodetype == "FILE" {
+                 if let Some(pos) = full_path.rfind('\\') {
+                    let dir_path = &full_path[..pos];
+                    let file_name = &full_path[pos + 1..];
+
+                    if dir_path != last_dir_path {
+                        writeln!(txt_writer, "{}", dir_path)?;
+                        last_dir_path.clear();
+                        last_dir_path.push_str(dir_path);
+                    }
+
+                    writeln!(txt_writer, "{}", file_name)?;
+                    writeln!(txt_writer, "{}", size_str)?;
+                    writeln!(txt_writer, "{}", modified_str)?;
+                }
+            } 
         } else {
             writeln!(txt_writer,"{}",nodetype)?;
             writeln!(txt_writer,"{}",full_path)?;

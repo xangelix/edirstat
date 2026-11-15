@@ -9,6 +9,10 @@
     {
       "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\paulr\\Documents\\Visual Studio Projects\\edirstat\\crates\\edirstat\\src\\app.rs||{3B902123-F8A7-4915-9F01-361F908088D0}",
       "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:crates\\edirstat\\src\\app.rs||{3B902123-F8A7-4915-9F01-361F908088D0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\paulr\\Documents\\Visual Studio Projects\\edirstat\\crates\\edirstat-gui\\assets\\locales\\en-US\\main.ftl||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:crates\\edirstat-gui\\assets\\locales\\en-US\\main.ftl||{8B382828-6202-11D1-8870-0000F87579D2}"
     }
   ],
   "DocumentGroupContainers": [
@@ -28,9 +32,10 @@
               "RelativeDocumentMoniker": "crates\\edirstat\\src\\app.rs",
               "ToolTip": "C:\\Users\\paulr\\Documents\\Visual Studio Projects\\edirstat\\crates\\edirstat\\src\\app.rs",
               "RelativeToolTip": "crates\\edirstat\\src\\app.rs",
-              "ViewState": "AgIAABIAAAAAAAAAAAAAAIgAAAA2AAAAAAAAAA==",
+              "ViewState": "AgIAALsAAAAAAAAAAAAYwOsAAAASAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
               "WhenOpened": "2026-11-07T22:24:23.403Z",
+              "IsPinned": true,
               "EditorCaption": ""
             },
             {
@@ -41,10 +46,26 @@
               "RelativeDocumentMoniker": "crates\\edirstat-core\\src\\snapshot.rs",
               "ToolTip": "C:\\Users\\paulr\\Documents\\Visual Studio Projects\\edirstat\\crates\\edirstat-core\\src\\snapshot.rs",
               "RelativeToolTip": "crates\\edirstat-core\\src\\snapshot.rs",
-              "ViewState": "AgIAAK8DAAAAAAAAAAAAALMDAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
-              "WhenOpened": "2026-11-07T22:17:44.42Z",
+              "WhenOpened": "2026-11-12T01:45:26.353Z",
               "EditorCaption": ""
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{1c4feeaa-4718-4aa9-859d-94ce25d182ba}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "main.ftl",
+              "DocumentMoniker": "C:\\Users\\paulr\\Documents\\Visual Studio Projects\\edirstat\\crates\\edirstat-gui\\assets\\locales\\en-US\\main.ftl",
+              "RelativeDocumentMoniker": "crates\\edirstat-gui\\assets\\locales\\en-US\\main.ftl",
+              "ToolTip": "C:\\Users\\paulr\\Documents\\Visual Studio Projects\\edirstat\\crates\\edirstat-gui\\assets\\locales\\en-US\\main.ftl",
+              "RelativeToolTip": "crates\\edirstat-gui\\assets\\locales\\en-US\\main.ftl",
+              "ViewState": "AgIAACYBAAAAAAAAAAAAAC4BAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2026-11-08T14:39:17.174Z"
             }
           ]
         }
