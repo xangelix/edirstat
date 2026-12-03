@@ -132,7 +132,7 @@ impl super::StatComponent for TemporalTimelineChart {
             };
 
         // Shared link structures
-        let link_group_id = ui.id().with("linked_timeline_plots");
+        let link_group_id = ui.scope_id().with("linked_timeline_plots");
         let link_axis = eframe::egui::Vec2b::new(true, false); // link X only, do not scale Y together
         let link_cursor = eframe::egui::Vec2b::new(true, false);
 

@@ -843,7 +843,7 @@ impl GuiApp {
             (main, strip)
         });
 
-        let row_id = ui.id().with(("tree_row", node_idx));
+        let row_id = ui.scope_id().with(("tree_row", node_idx));
         let response = ui.interact(main_rect, row_id, egui::Sense::click());
         let strip_response = strip_rect
             .map(|strip| ui.interact(strip, row_id.with("indent_strip"), egui::Sense::click()));
@@ -1042,11 +1042,8 @@ impl GuiApp {
 
         if self.scroll_to_selected {
             if let Some(selected_idx) = self.selected_node_idx()
-                && let Some(row_index) = self
-                    .table_state
-                    .active_rows
-                    .iter()
-                    .position(|&node_idx| node_idx == selected_idx as usize)
+                && let Some(row_index) =
+                    self.table_state.active_rows.position(selected_idx as usize)
             {
                 table = table.scroll_to_row(row_index as u64, Some(egui::Align::Center));
             }
@@ -1060,7 +1057,7 @@ impl GuiApp {
                 .table_state
                 .active_rows
                 .iter()
-                .position(|&node_idx| self.table_state.selected_rows.contains(node_idx as u32))
+                .position(|node_idx| self.table_state.selected_rows.contains(node_idx as u32))
             {
                 table = table.scroll_to_row(row_index as u64, Some(egui::Align::Center));
             }
@@ -1085,7 +1082,7 @@ impl GuiApp {
 
         let indent_levels: Vec<usize> = active_rows
             .iter()
-            .map(|&row_idx| {
+            .map(|row_idx| {
                 let mut indent_level = 0;
                 let mut curr = snapshot.nodes[row_idx].parent;
                 while curr != crate::arena::NO_INDEX {
@@ -1102,7 +1099,7 @@ impl GuiApp {
                   row_data: &dyn egui_table_kit::operations::Row,
                   text_color: egui::Color32| {
                 if cell_info.col_nr == 0 {
-                    let row_idx = active_rows[cell_info.row_nr as usize];
+                    let row_idx = active_rows.get(cell_info.row_nr as usize)?;
                     let node = &snapshot_nodes[row_idx];
                     let name = snapshot_string_pool.get(node.name_id).unwrap_or("unknown");
 
@@ -1159,7 +1156,7 @@ impl GuiApp {
                 }
 
                 if cell_info.col_nr == 1 {
-                    let row_idx = active_rows[cell_info.row_nr as usize];
+                    let row_idx = active_rows.get(cell_info.row_nr as usize)?;
                     let node = &snapshot_nodes[row_idx];
 
                     let parent_idx = node.parent;
