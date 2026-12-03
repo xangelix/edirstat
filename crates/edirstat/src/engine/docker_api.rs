@@ -836,8 +836,7 @@ mod tests {
     fn captured_request(captured: &Arc<Mutex<Vec<u8>>>) -> String {
         captured
             .lock()
-            .map(|guard| String::from_utf8_lossy(&guard).into_owned())
-            .unwrap_or_default()
+            .map_or_default(|guard| String::from_utf8_lossy(&guard).into_owned())
     }
 
     /// `serve_once_capturing` when the request bytes are not needed.

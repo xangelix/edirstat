@@ -452,17 +452,19 @@ pub const IS_MACOS_APPSTORE: bool = option_env!("EDIRSTAT_MACOS_APPSTORE").is_so
 #[must_use]
 #[allow(clippy::missing_const_for_fn)]
 pub fn is_macos_sandbox() -> bool {
-    if IS_MACOS_APPSTORE {
-        return true;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::env::var_os("APP_SANDBOX_CONTAINER_ID").is_some()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        false
-    }
+    IS_MACOS_APPSTORE || has_sandbox_container()
+}
+
+/// Whether macOS runs this process inside an App Sandbox container.
+#[cfg(target_os = "macos")]
+fn has_sandbox_container() -> bool {
+    std::env::var_os("APP_SANDBOX_CONTAINER_ID").is_some()
+}
+
+/// Only macOS has App Sandbox containers.
+#[cfg(not(target_os = "macos"))]
+const fn has_sandbox_container() -> bool {
+    false
 }
 
 /// Returns true if terminal launching should be disabled (e.g., in macOS Sandbox or Web/WASM).
