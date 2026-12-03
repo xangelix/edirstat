@@ -23,10 +23,15 @@ atomic-progress = { version = "0.1.6", default-features = false, features = [
     "prettier-bytes",
 ] }
 compact_str = "0.10.0"
-eframe = "0.36.2"
-egui-table-kit = "0.7.1"
-egui_extras = { version = "0.36.2", features = ["image"] }
-egui_plot = "0.37.0"
+eframe = "0.38.0"
+# egui's emoji and icon fonts, a default before egui 0.37: the app's icons are
+# glyphs tinted with its text colors, the same on every platform.
+egui = { version = "0.38.0", default-features = false, features = [
+    "monochrome_emoji_fonts",
+] }
+egui-table-kit = "0.11.0"
+egui_extras = { version = "0.38.0", features = ["image"] }
+egui_plot = "0.39.0"
 fixedbitset = "0.5.7"
 fluent-zero = "0.1.4"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
@@ -59,7 +64,7 @@ web-sys = { version = "0.3", features = [
 blake3 = "1.8.7"
 cli-or-gui = "0.1.1"
 directories = "6.0.0"
-egui-async = { version = "0.6.0", optional = true }
+egui-async = { version = "0.9.0", optional = true }
 open = "5.4.4"
 rayon = "1.12.0"
 reqwest = { version = "0.13", features = [
