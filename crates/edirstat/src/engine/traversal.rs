@@ -734,17 +734,18 @@ pub(crate) fn should_skip_root_entry(task_path: &Path, name: &str) -> bool {
     // 2. macOS /System sub-mounts: /System/Volumes contains /System/Volumes/Data
     // (which mirrors /Users, /Applications, etc. via firmlinks) plus Preboot, Recovery, and VM.
     #[cfg(any(target_os = "macos", test))]
-    if (task_path == Path::new("/System")
-        || (task_path
-            .file_name()
-            .is_some_and(|f| f.eq_ignore_ascii_case("System"))
-            && task_path.parent() == Some(Path::new("/"))))
-        && (name == "Volumes" || name == "volumes")
     {
-        return true;
+        (task_path == Path::new("/System")
+            || (task_path
+                .file_name()
+                .is_some_and(|f| f.eq_ignore_ascii_case("System"))
+                && task_path.parent() == Some(Path::new("/"))))
+            && (name == "Volumes" || name == "volumes")
     }
-
-    false
+    #[cfg(not(any(target_os = "macos", test)))]
+    {
+        false
+    }
 }
 
 #[cfg(test)]

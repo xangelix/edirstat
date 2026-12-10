@@ -557,8 +557,7 @@ impl GuiApp {
             delete_node_idx: None,
             active_modal,
             scan_path_input: std::env::current_dir()
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|p| p.to_string_lossy().into_owned()),
             paste_requested: 0,
             show_licenses: false,
             selected_license_tab: LicenseTab::Edirstat,
@@ -737,10 +736,7 @@ impl GuiApp {
     pub fn load_snapshot_file(&mut self, path: PathBuf) -> Result<(), crate::EdirstatError> {
         let loaded = crate::snapshot::load_snapshot_full(&path)?;
         self.ingest_loaded_snapshot(loaded);
-        let file_name = path
-            .file_name()
-            .map(|s| s.to_string_lossy())
-            .unwrap_or_default();
+        let file_name = path.file_name().map_or_default(|s| s.to_string_lossy());
         crate::gui::toast_success(format!("Loaded snapshot: {file_name}"));
         self.current_scan_path = Some(path);
         Ok(())
@@ -834,9 +830,8 @@ impl GuiApp {
         if let Some(ref path) = self.current_scan_path {
             self.scan_path_input = path.to_string_lossy().into_owned();
         } else {
-            self.scan_path_input = std::env::current_dir()
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            self.scan_path_input =
+                std::env::current_dir().map_or_default(|p| p.to_string_lossy().into_owned());
         }
     }
 
@@ -960,10 +955,7 @@ impl GuiApp {
                 let (path, compress) = Self::resolve_snapshot_save_path(&path);
                 match save_snapshot(&snapshot.nodes, &snapshot.string_pool, &path, compress) {
                     Ok(()) => {
-                        let file_name = path
-                            .file_name()
-                            .map(|s| s.to_string_lossy())
-                            .unwrap_or_default();
+                        let file_name = path.file_name().map_or_default(|s| s.to_string_lossy());
                         if compress {
                             crate::gui::toast_success(format!(
                                 "Saved compressed snapshot: {file_name} (Zstandard)"

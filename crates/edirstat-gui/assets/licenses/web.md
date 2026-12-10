@@ -6,10 +6,10 @@ This page lists the licenses of the projects used in eDirStat.
 
 ## Overview of licenses
 
-* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (141)
-* [MIT License](https://spdx.org/licenses/MIT.html) (29)
+* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (145)
+* [MIT License](https://spdx.org/licenses/MIT.html) (30)
+* [Unicode License v3](https://spdx.org/licenses/Unicode-3.0.html) (7)
 * [BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License](https://spdx.org/licenses/BSD-3-Clause.html) (4)
-* [Unicode License v3](https://spdx.org/licenses/Unicode-3.0.html) (2)
 * [zlib License](https://spdx.org/licenses/Zlib.html) (2)
 * [SIL Open Font License 1.1](https://spdx.org/licenses/OFL-1.1.html) (1)
 * [Ubuntu Font Licence v1.0](https://spdx.org/licenses/Ubuntu-font-1.0.html) (1)
@@ -2185,10 +2185,13 @@ limitations under the License.
 * [roaring](https://github.com/RoaringBitmap/roaring-rs)
 * [rustc-hash](https://github.com/rust-lang-nursery/rustc-hash)
 * [scopeguard](https://github.com/bluss/scopeguard)
-* [smallvec](https://github.com/servo/rust-smallvec)
+* [send_wrapper](https://github.com/thk1/send_wrapper)
+* [smallvec](https://github.com/smallvec/smallvec)
+* [stable_deref_trait](https://github.com/storyyeller/stable_deref_trait)
 * [unic-langid-impl](https://github.com/zbraniecki/unic-locale)
 * [unic-langid](https://github.com/zbraniecki/unic-locale)
 * [unicase](https://github.com/seanmonstar/unicase)
+* [unicode-properties](https://github.com/unicode-rs/unicode-properties)
 * [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation)
 * [unicode-width](https://github.com/unicode-rs/unicode-width)
 * [uuid](https://github.com/uuid-rs/uuid)
@@ -3625,13 +3628,14 @@ limitations under the License.
 * [egui_extras](https://github.com/emilk/egui)
 * [egui_plot](https://github.com/emilk/egui_plot)
 * [emath](https://github.com/emilk/egui/tree/main/crates/emath)
-* [enum-map-derive](https://codeberg.org/xfix/enum-map)
-* [enum-map](https://codeberg.org/xfix/enum-map)
+* [enum-map-derive](https://codeberg.org/sugar700/enum-map)
+* [enum-map](https://codeberg.org/sugar700/enum-map)
 * [enumn](https://github.com/dtolnay/enumn)
 * [epaint](https://github.com/emilk/egui/tree/main/crates/epaint)
 * [epaint_default_fonts](https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts)
 * [fdeflate](https://github.com/image-rs/fdeflate)
 * [fearless_simd](https://github.com/linebender/fearless_simd)
+* [fearless_simd_macros](https://github.com/linebender/fearless_simd)
 * [fluent-langneg](https://github.com/projectfluent/fluent-langneg-rs)
 * [guillotiere](https://github.com/nical/guillotiere)
 * [half](https://github.com/VoidStarKat/half-rs)
@@ -4112,6 +4116,23 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+```
+
+-----
+
+### MIT License
+**Used by:**
+* [synstructure](https://github.com/mystor/synstructure)
+
+```text
+Copyright 2016 Nika Layzell
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ```
 
@@ -4742,7 +4763,60 @@ authorization of the copyright holder.
 
 ### Unicode License v3
 **Used by:**
+* [unicode-properties](https://github.com/unicode-rs/unicode-properties)
+
+```text
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2026 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+
+```
+
+-----
+
+### Unicode License v3
+**Used by:**
 * [tinystr](https://github.com/unicode-org/icu4x)
+* [yoke-derive](https://github.com/unicode-org/icu4x)
+* [yoke](https://github.com/unicode-org/icu4x)
+* [zerofrom-derive](https://github.com/unicode-org/icu4x)
+* [zerofrom](https://github.com/unicode-org/icu4x)
 
 ```text
 UNICODE LICENSE V3

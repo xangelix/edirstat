@@ -193,7 +193,7 @@ impl super::StatComponent for FileAgeSizeScatterChart {
                     eframe::egui::Tooltip::always_open(
                         ui.ctx().clone(),
                         ui.layer_id(),
-                        eframe::egui::Id::new("scatter_tooltip"),
+                        eframe::egui::Id::unique("scatter_tooltip"),
                         eframe::egui::PopupAnchor::Pointer,
                     )
                     .show(|ui| {

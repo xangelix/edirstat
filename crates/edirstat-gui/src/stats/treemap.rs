@@ -673,7 +673,7 @@ impl StatComponent for TreemapChart {
             eframe::egui::Tooltip::always_open(
                 ui.ctx().clone(),
                 ui.layer_id(),
-                eframe::egui::Id::new("treemap_tooltip"),
+                eframe::egui::Id::unique("treemap_tooltip"),
                 eframe::egui::PopupAnchor::Pointer,
             )
             .show(|ui| {

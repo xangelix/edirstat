@@ -764,15 +764,13 @@ fn debug_log(msg: &str) {
 /// Names of a directory's immediate children (plus `image/`'s), for debug logs.
 #[cfg(any(target_os = "linux", windows))]
 fn top_level_names(path: &Path) -> String {
-    let mut names: Vec<String> = fs::read_dir(path)
-        .map(|entries| {
-            entries
-                .flatten()
-                .take(64)
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut names: Vec<String> = fs::read_dir(path).map_or_default(|entries| {
+        entries
+            .flatten()
+            .take(64)
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect()
+    });
     if let Ok(entries) = fs::read_dir(path.join("image")) {
         names.extend(
             entries
@@ -939,7 +937,7 @@ fn parse_layerdb(
             continue;
         };
         let idx = parsed.entries.len();
-        parsed.by_diff_id.insert(diff_id.clone(), idx);
+        parsed.by_diff_id.insert(diff_id, idx);
         parsed.by_cache_id.insert(cache_id.clone(), idx);
         parsed.entries.push(LayerDbEntry { cache_id, size });
     }
