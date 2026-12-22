@@ -1300,6 +1300,7 @@ dependencies = [
  "egui-table-kit",
  "egui_extras",
  "egui_plot",
+ "epaint_default_fonts",
  "fixedbitset",
  "fluent-zero",
  "fluent-zero-build",

@@ -1011,29 +1011,29 @@ impl GuiApp {
         let columns = vec![
             // The name takes the width the other columns leave, as panels open and close
             egui_table_kit::layout::Column::new(320.0)
-                .range(200.0..=f32::INFINITY)
+                .range(160.0..=f32::INFINITY)
                 .resizable(true)
                 .remainder(true)
                 .shrinks(true),
-            egui_table_kit::layout::Column::new(140.0)
+            egui_table_kit::layout::Column::new(126.0)
                 .range(80.0..=400.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(90.0)
+            egui_table_kit::layout::Column::new(92.0)
                 .range(60.0..=200.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(70.0)
+            egui_table_kit::layout::Column::new(80.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(70.0)
+            egui_table_kit::layout::Column::new(80.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(70.0)
+            egui_table_kit::layout::Column::new(80.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(150.0)
+            egui_table_kit::layout::Column::new(154.0)
                 .range(100.0..=300.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(150.0)
+            egui_table_kit::layout::Column::new(154.0)
                 .range(100.0..=300.0)
                 .resizable(true),
         ];
@@ -1164,7 +1164,7 @@ impl GuiApp {
                     let cell_rect = ui.max_rect();
 
                     // The figure on the right, the bar in what's left of it
-                    let figure_width = 52.0;
+                    let figure_width = 56.0;
                     let is_selected = selected_rows.contains(row_idx as u32);
                     let mut bar_rect = cell_rect;
                     bar_rect.max.x = (cell_rect.max.x - figure_width).max(cell_rect.min.x);

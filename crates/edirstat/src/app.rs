@@ -283,7 +283,8 @@ pub fn main() -> anyhow::Result<()> {
     eframe::run_native(
         "edirstat",
         native_options,
-        Box::new(move |_cc| {
+        Box::new(move |cc| {
+            edirstat_gui::gui::fonts::install(&cc.egui_ctx);
             Ok(Box::new(GuiApp::new(
                 shared_state,
                 Some(scanner),

@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn test_all_shortcut_glyphs_supported_in_egui() {
         let ctx = egui::Context::default();
-        crate::gui::fonts::install_fonts(&ctx);
+        crate::gui::fonts::install(&ctx);
         let mut output = ctx.run_ui(egui::RawInput::default(), |_ui| {});
         output.textures_delta.clear();
 

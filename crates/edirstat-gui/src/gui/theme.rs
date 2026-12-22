@@ -394,6 +394,7 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
         ThemePreference::Light => AppTheme::Light,
     };
     set_current_theme(resolved_theme);
+    super::fonts::install(ctx);
     let mut visuals = match resolved_theme {
         AppTheme::Dark => {
             let mut v = egui::Visuals::dark();

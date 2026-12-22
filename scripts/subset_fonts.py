@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subset the Noto fallback fonts against the fluent-zero charset corpus.
+"""Subset Inter, the text font, and the Noto fallback fonts.
 
 Usage: subset_fonts.py <charset-corpus> <fonts-dir> <output-dir>
 
@@ -9,6 +9,9 @@ all .ftl translations). Each expected source font in <fonts-dir> is subsetted
 down to exactly those codepoints and written to <output-dir> under the same
 name, keeping all OpenType layout features so complex-script shaping
 (Devanagari/Bengali conjuncts) keeps working.
+
+Inter draws file names too, so it keeps whole scripts instead of the corpus: see
+subset_inter.
 
 Exit status is non-zero if any expected font is missing or fails to subset.
 The GUI build relies on this: absent fonts are skipped gracefully by build.rs
@@ -34,6 +37,21 @@ FONTS = [
     "NotoSansDevanagari-Regular.ttf",
     "NotoSansArabic-Regular.ttf",
     "NotoSansSymbols2-Regular.ttf",
+]
+
+INTER = "Inter-Variable.ttf"
+# Latin (with Vietnamese), Greek and Cyrillic, punctuation, currencies, letterlike symbols,
+# arrows and mathematical operators.
+INTER_RANGES = [
+    (0x0020, 0x007E),
+    (0x00A0, 0x024F),
+    (0x02B0, 0x03FF),
+    (0x0400, 0x052F),
+    (0x1E00, 0x1EFF),
+    (0x2000, 0x209F),
+    (0x20A0, 0x20BF),
+    (0x2100, 0x214F),
+    (0x2190, 0x22FF),
 ]
 
 KEYBOARD_SYMBOLS = "⌥⌫⏎⇧⌘⎋⬅⬆⮨☁🔒⛓⮡⚡🛠"
@@ -74,6 +92,47 @@ def subset_font(corpus: Path, src: Path, dst: Path) -> tuple[int, int]:
     glyphs = font["maxp"].numGlyphs
     font.close()
     return codepoints, glyphs
+
+
+def subset_inter(src: Path, dst: Path) -> tuple[int, int]:
+    """Subset Inter; return (codepoints, glyphs) kept.
+
+    Keeps the weights from 400 to 700, at the optical size for small text. Digits get their
+    tabular glyphs, all of one width: egui has no way to ask for OpenType's `tnum`.
+    """
+    import io
+
+    from fontTools.varLib import instancer
+
+    font = TTFont(src, recalcTimestamp=False)
+    gsub = font["GSUB"].table
+    tabular = {}
+    for record in gsub.FeatureList.FeatureRecord:
+        if record.FeatureTag == "tnum":
+            for index in record.Feature.LookupListIndex:
+                for table in gsub.LookupList.Lookup[index].SubTable:
+                    tabular.update(getattr(table, "ExtSubTable", table).mapping)
+    for table in font["cmap"].tables:
+        for digit in range(ord("0"), ord("9") + 1):
+            # The tables share their mappings: one already changed has no further one.
+            if digit in table.cmap:
+                table.cmap[digit] = tabular.get(table.cmap[digit], table.cmap[digit])
+
+    font = instancer.instantiateVariableFont(font, {"opsz": 14, "wght": (400, 400, 700)})
+    buffer = io.BytesIO()
+    font.save(buffer)
+    buffer.seek(0)
+    font = TTFont(buffer, recalcTimestamp=False)
+
+    options = subset.Options()
+    options.layout_features = ["ccmp", "kern", "locl", "mark", "mkmk"]
+    options.hinting = False
+    options.recalc_timestamp = False
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=[c for lo, hi in INTER_RANGES for c in range(lo, hi + 1)])
+    subsetter.subset(font)
+    font.save(dst)
+    return len(font.getBestCmap()), font["maxp"].numGlyphs
 
 
 def find_charset_corpus(repo_root: Path) -> Path | None:
@@ -122,7 +181,7 @@ def main(argv: list[str]) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     failures = []
-    for name in FONTS:
+    for name in [INTER, *FONTS]:
         src = fonts_dir / name
         if not src.is_file():
             print(
@@ -133,7 +192,10 @@ def main(argv: list[str]) -> int:
             continue
         dst = out_dir / name
         try:
-            codepoints, glyphs = subset_font(corpus, src, dst)
+            if name == INTER:
+                codepoints, glyphs = subset_inter(src, dst)
+            else:
+                codepoints, glyphs = subset_font(corpus, src, dst)
         except Exception as e:  # noqa: BLE001 — report per font, then fail the run
             print(f"error: subsetting {name} failed: {e}", file=sys.stderr)
             failures.append(name)
@@ -147,7 +209,7 @@ def main(argv: list[str]) -> int:
 
     if failures:
         print(
-            f"error: {len(failures)}/{len(FONTS)} fonts failed: {', '.join(failures)}",
+            f"error: {len(failures)}/{len(FONTS) + 1} fonts failed: {', '.join(failures)}",
             file=sys.stderr,
         )
         return 1
