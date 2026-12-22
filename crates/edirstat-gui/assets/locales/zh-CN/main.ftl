@@ -16,6 +16,7 @@ monospace-paths = 🅰 等宽路径
 highlight-duplicates = ✨ 高亮重复文件
 treemap-borders = 🔳 矩形树图边框
 treemap-style =  矩形树图样式
+treemap-style-flat = 纯色
 treemap-style-vertical = 垂直渐变
 treemap-style-offset-vertical = 偏移垂直渐变
 treemap-style-diagonal = 对角渐变

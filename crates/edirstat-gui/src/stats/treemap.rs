@@ -1,4 +1,8 @@
-use eframe::egui::{Color32, Rect, pos2};
+use std::cell::RefCell;
+
+use ahash::HashMap;
+use compact_str::CompactString;
+use eframe::egui::{self, Color32, FontId, Rect, pos2, vec2};
 use fluent_zero::t;
 use smallvec::SmallVec;
 
@@ -11,16 +15,52 @@ use crate::{
 const TRUNCATE_DEPTH: usize = 30000;
 const PIXEL_PRECISION_LIMIT: f32 = 0.2;
 
+/// How many levels of folders under the map's root get a strip with their name.
+const HEADER_DEPTH: usize = 2;
+/// The height of a folder's name strip.
+const HEADER_HEIGHT: f32 = 18.0;
+/// The space between a named folder's edge and its contents.
+const HEADER_INSET: f32 = 2.0;
+/// The smallest folder that gets a name strip.
+const HEADER_MIN_SIZE: egui::Vec2 = vec2(70.0, 44.0);
+/// The smallest block that gets a name and a size.
+const LABEL_MIN_SIZE: egui::Vec2 = vec2(78.0, 34.0);
+/// The files a folder's main extension is told from: enough to be right, and few enough to look
+/// up while the window is resized.
+const DOMINANT_SAMPLE: usize = 256;
+
 pub struct TreemapBlock {
     pub rect: Rect,
     pub node_idx: u32,
     pub color: Color32,
 }
 
+/// A folder's name strip, above its contents.
+struct FolderHeader {
+    /// The strip itself, which stands for the folder under the pointer.
+    strip: TreemapBlock,
+    /// The folder, its strip included.
+    full: Rect,
+    top_level: bool,
+    name: String,
+    size: String,
+}
+
+/// The text on a block large enough for it.
+struct BlockLabel {
+    rect: Rect,
+    ink: Color32,
+    name: String,
+    /// The size, and for a folder drawn as one block, how many files it holds.
+    lines: SmallVec<[String; 2]>,
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TreemapStyle {
-    VerticalGradient,
+    /// One color a block, with a thin gap between blocks.
     #[default]
+    Flat,
+    VerticalGradient,
     OffsetVerticalGradient,
     DiagonalGradient,
     Cushion,
@@ -35,20 +75,32 @@ pub struct TreemapChart {
     pub zoom_root: u32,
     pub last_zoom_root: u32,
     pub context_menu_target: Option<u32>,
+    headers: Vec<FolderHeader>,
+    labels: Vec<BlockLabel>,
+    /// The folders drawn as one block, whose files are too small to show.
+    folder_blocks: Vec<Rect>,
+    /// Folders' main extensions, for the snapshot at `last_snapshot_ptr`.
+    dominant: RefCell<HashMap<u32, CompactString>>,
+    last_color_generation: u64,
 }
 
 impl TreemapChart {
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             cached_blocks: Vec::new(),
             last_snapshot_ptr: 0,
             last_rect: Rect::NOTHING,
             draw_borders: false,
-            style: TreemapStyle::VerticalGradient,
+            style: TreemapStyle::default(),
             zoom_root: 0,
             last_zoom_root: 0,
             context_menu_target: None,
+            headers: Vec::new(),
+            labels: Vec::new(),
+            folder_blocks: Vec::new(),
+            dominant: RefCell::default(),
+            last_color_generation: 0,
         }
     }
 }
@@ -75,11 +127,7 @@ impl StatsChart for TreemapChart {
             self.zoom_root = 0;
         }
 
-        let config = TreemapConfig {
-            nodes: &snapshot.nodes,
-            string_pool: &snapshot.string_pool,
-            max_depth: 20,
-        };
+        let config = TreemapConfig::new(&snapshot.nodes, &snapshot.string_pool);
 
         build_treemap(&config, self.zoom_root, self.last_rect, 0, &mut blocks);
 
@@ -158,32 +206,52 @@ impl StatComponent for TreemapChart {
         let needs_rebuild = self.cached_blocks.is_empty()
             || snapshot_ptr != self.last_snapshot_ptr
             || rect != self.last_rect
-            || self.zoom_root != self.last_zoom_root;
+            || self.zoom_root != self.last_zoom_root
+            || self.last_color_generation != colors::color_generation();
 
         if needs_rebuild {
+            if snapshot_ptr != self.last_snapshot_ptr {
+                self.dominant.borrow_mut().clear();
+            }
             let mut blocks = Vec::new();
-            if !snapshot.nodes.is_empty() {
+            let headers = if snapshot.nodes.is_empty() {
+                Vec::new()
+            } else {
                 let config = TreemapConfig {
-                    nodes: &snapshot.nodes,
-                    string_pool: &snapshot.string_pool,
-                    max_depth: 20,
+                    folders: Some(FolderLooks {
+                        headers: RefCell::default(),
+                        dominant: &self.dominant,
+                    }),
+                    ..TreemapConfig::new(&snapshot.nodes, &snapshot.string_pool)
                 };
                 build_treemap(&config, self.zoom_root, rect, 0, &mut blocks);
-            }
+                config
+                    .folders
+                    .map_or_default(|folders| folders.headers.into_inner())
+            };
 
             // Safety cap to prevent GPU staging buffer overflows on massive directories
             if blocks.len() > TRUNCATE_DEPTH {
                 blocks.truncate(TRUNCATE_DEPTH);
             }
 
+            self.labels = block_labels(snapshot, &blocks);
+            self.folder_blocks = blocks
+                .iter()
+                .filter(|block| snapshot.nodes[block.node_idx as usize].is_directory())
+                .map(|block| block.rect)
+                .filter(|rect| rect.width() > 24.0 && rect.height() > 24.0)
+                .collect();
+            self.headers = headers;
             self.cached_blocks = blocks;
+            self.last_color_generation = colors::color_generation();
             self.last_snapshot_ptr = snapshot_ptr;
             self.last_rect = rect;
             self.last_zoom_root = self.zoom_root;
         }
 
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, eframe::egui::Color32::BLACK);
+        painter.rect_filled(rect, 0.0, colors::get_bg_panel());
         let mut hovered_block = None;
         let hover_pos = response.hover_pos();
 
@@ -194,6 +262,15 @@ impl StatComponent for TreemapChart {
                     hovered_block = Some(block);
                     break;
                 }
+            }
+            // A folder's name strip stands for the folder; the innermost one is the last.
+            if hovered_block.is_none() {
+                hovered_block = self
+                    .headers
+                    .iter()
+                    .rev()
+                    .map(|header| &header.strip)
+                    .find(|strip| strip.rect.contains(pos));
             }
         }
 
@@ -252,6 +329,12 @@ impl StatComponent for TreemapChart {
             let base_vertex_idx = combined_mesh.vertices.len() as u32;
 
             match self.style {
+                TreemapStyle::Flat => {
+                    if !draw_border && render_rect.width().min(render_rect.height()) > 4.0 {
+                        render_rect = render_rect.shrink(0.5);
+                    }
+                    combined_mesh.add_colored_rect(render_rect, fill_color);
+                }
                 TreemapStyle::VerticalGradient => {
                     combined_mesh.vertices.push(eframe::egui::epaint::Vertex {
                         pos: render_rect.left_top(),
@@ -413,6 +496,10 @@ impl StatComponent for TreemapChart {
         }
 
         painter.add(combined_mesh);
+        for rect in &self.folder_blocks {
+            hatch(&painter, rect.shrink(1.0));
+        }
+        self.draw_labels(&painter);
 
         // Empty directory indicator when zoomed into an empty folder
         if self.cached_blocks.is_empty()
@@ -434,6 +521,11 @@ impl StatComponent for TreemapChart {
 
         // Dynamic overlays for highlights
         if let Some(block) = hovered_block {
+            let named = self
+                .headers
+                .iter()
+                .find(|header| std::ptr::eq(&raw const header.strip, block));
+            let hover_rect = named.map_or(block.rect, |header| header.full);
             let hover_stroke_color = if colors::get_current_theme() == colors::AppTheme::Light {
                 eframe::egui::Color32::BLACK
             } else {
@@ -441,7 +533,7 @@ impl StatComponent for TreemapChart {
             };
             let stroke = eframe::egui::Stroke::new(1.5f32, hover_stroke_color);
             painter.rect(
-                block.rect,
+                hover_rect,
                 0.0,
                 colors::COLOR_TRANSPARENT,
                 stroke,
@@ -468,7 +560,9 @@ impl StatComponent for TreemapChart {
                         }
                     }
 
-                    if let Some(rect) = target_rect {
+                    // A named folder is all of its frame, name included.
+                    let named = self.headers.iter().find(|h| h.strip.node_idx == root_idx);
+                    if let Some(rect) = named.map(|header| header.full).or(target_rect) {
                         draw_selection_outline(&painter, rect);
                     }
                 }
@@ -702,10 +796,250 @@ fn draw_selection_outline(painter: &eframe::egui::Painter, rect: eframe::egui::R
     }
 }
 
+/// The text on a block's `ink`, cut with an ellipsis past `width`.
+fn paint_text(
+    painter: &egui::Painter,
+    pos: egui::Pos2,
+    width: f32,
+    text: &str,
+    font: FontId,
+    color: Color32,
+) {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    let galley = painter.layout_job(job);
+    painter.galley(pos, galley, color);
+}
+
+/// Diagonal lines over a folder drawn as one block: many files, none of them shown.
+fn hatch(painter: &egui::Painter, rect: Rect) {
+    const STEP: f32 = 7.0;
+    let stroke = egui::Stroke::new(1.0, Color32::from_black_alpha(44));
+    let lines = ((rect.width() + rect.height()) / STEP) as usize;
+    for line in 1..=lines {
+        #[allow(clippy::cast_precision_loss)]
+        let offset = line as f32 * STEP;
+        // From the left or bottom edge up to the top or right one
+        let from = if offset < rect.height() {
+            pos2(rect.left(), rect.top() + offset)
+        } else {
+            pos2(rect.left() + offset - rect.height(), rect.bottom())
+        };
+        let to = if offset < rect.width() {
+            pos2(rect.left() + offset, rect.top())
+        } else {
+            pos2(rect.right(), rect.top() + offset - rect.width())
+        };
+        painter.line_segment([from, to], stroke);
+    }
+}
+
+fn format_size(bytes: u64) -> String {
+    prettier_bytes::ByteFormatter::new()
+        .format(bytes)
+        .to_string()
+}
+
+/// The names and sizes of the blocks that have room for them.
+fn block_labels(
+    snapshot: &crate::arena::FileArenaSnapshot,
+    blocks: &[TreemapBlock],
+) -> Vec<BlockLabel> {
+    blocks
+        .iter()
+        .filter(|block| {
+            block.rect.width() >= LABEL_MIN_SIZE.x && block.rect.height() >= LABEL_MIN_SIZE.y
+        })
+        .map(|block| {
+            let node = &snapshot.nodes[block.node_idx as usize];
+            let mut lines = SmallVec::new();
+            lines.push(format_size(node.size));
+            if node.is_directory() && block.rect.height() >= LABEL_MIN_SIZE.y + 14.0 {
+                let count = crate::gui::explorer::format_with_commas(u64::from(node.file_count));
+                lines.push(t!("extensions-hover-files", { "count" => count }).into_owned());
+            }
+            BlockLabel {
+                rect: block.rect,
+                ink: colors::ink_on(block.color),
+                name: snapshot
+                    .string_pool
+                    .get(node.name_id)
+                    .unwrap_or("")
+                    .to_owned(),
+                lines,
+            }
+        })
+        .collect()
+}
+
+impl TreemapChart {
+    fn draw_labels(&self, painter: &egui::Painter) {
+        use crate::gui::fonts::semibold;
+
+        for label in &self.labels {
+            let width = label.rect.width() - 12.0;
+            let mut pos = label.rect.min + vec2(6.0, 4.0);
+            paint_text(painter, pos, width, &label.name, semibold(11.5), label.ink);
+            pos.y += 15.0;
+            for line in &label.lines {
+                paint_text(
+                    painter,
+                    pos,
+                    width,
+                    line,
+                    FontId::proportional(11.0),
+                    label.ink,
+                );
+                pos.y += 14.0;
+            }
+        }
+
+        let visuals = painter.ctx().global_style().visuals.clone();
+        for header in &self.headers {
+            let strip = header.strip.rect;
+            let mut name_width = strip.width() - 10.0;
+            if strip.width() > 140.0 {
+                let size = painter.layout_no_wrap(
+                    header.size.clone(),
+                    FontId::proportional(11.0),
+                    visuals.weak_text_color(),
+                );
+                name_width -= size.size().x + 8.0;
+                let at = pos2(strip.right() - 5.0 - size.size().x, strip.top() + 2.0);
+                painter.galley(at, size, visuals.weak_text_color());
+            }
+            let (font, color) = if header.top_level {
+                (semibold(11.5), visuals.strong_text_color())
+            } else {
+                (FontId::proportional(11.5), visuals.text_color())
+            };
+            let at = strip.min + vec2(5.0, 1.5);
+            paint_text(painter, at, name_width, &header.name, font, color);
+        }
+    }
+}
+
 struct TreemapConfig<'a> {
     nodes: &'a [FileNode],
     string_pool: &'a StringPool,
     max_depth: usize,
+    /// How folders show, for a map on screen; without it, only blocks are laid out.
+    folders: Option<FolderLooks<'a>>,
+}
+
+struct FolderLooks<'a> {
+    headers: RefCell<Vec<FolderHeader>>,
+    dominant: &'a RefCell<HashMap<u32, CompactString>>,
+}
+
+impl<'a> TreemapConfig<'a> {
+    const fn new(nodes: &'a [FileNode], string_pool: &'a StringPool) -> Self {
+        Self {
+            nodes,
+            string_pool,
+            max_depth: 20,
+            folders: None,
+        }
+    }
+
+    fn name(&self, node_idx: u32) -> &'a str {
+        self.string_pool
+            .get(self.nodes[node_idx as usize].name_id)
+            .unwrap_or("")
+    }
+
+    /// The color of a node drawn as one block: its extension's, or, for a folder, that of the
+    /// extension that fills most of it.
+    fn color(&self, node_idx: u32) -> Color32 {
+        if !self.nodes[node_idx as usize].is_directory() {
+            return colors::get_color_for_extension(crate::arena::get_ext_slice(
+                self.name(node_idx),
+            ));
+        }
+        self.folders.as_ref().map_or_else(
+            || colors::get_treemap_dir_color(self.name(node_idx)),
+            |folders| {
+                let mut dominant = folders.dominant.borrow_mut();
+                let ext = dominant
+                    .entry(node_idx)
+                    .or_insert_with(|| dominant_extension(self, node_idx));
+                colors::get_color_for_extension(ext)
+            },
+        )
+    }
+
+    /// The only child of a folder, if it has just one with anything in it.
+    fn only_child(&self, node_idx: u32) -> Option<u32> {
+        let mut only = None;
+        let mut curr = self.nodes[node_idx as usize].first_child;
+        while let Some(node) = self.nodes.get(curr as usize) {
+            if node.size > 0 && only.replace(curr).is_some() {
+                return None;
+            }
+            curr = node.next_sibling;
+        }
+        only
+    }
+
+    /// Gives a folder its name strip if it is near the top and large enough; the rect left for
+    /// its contents.
+    fn add_header(&self, node_idx: u32, rect: Rect, depth: usize) -> Rect {
+        let Some(folders) = &self.folders else {
+            return rect;
+        };
+        let too_small = rect.width() < HEADER_MIN_SIZE.x || rect.height() < HEADER_MIN_SIZE.y;
+        if depth == 0 || depth > HEADER_DEPTH || too_small {
+            return rect;
+        }
+        let strip = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER_HEIGHT));
+        folders.headers.borrow_mut().push(FolderHeader {
+            strip: TreemapBlock {
+                rect: strip,
+                node_idx,
+                color: Color32::TRANSPARENT,
+            },
+            full: rect,
+            top_level: depth == 1,
+            name: self.name(node_idx).to_owned(),
+            size: format_size(self.nodes[node_idx as usize].size),
+        });
+        Rect::from_min_max(
+            pos2(rect.left() + HEADER_INSET, strip.bottom()),
+            pos2(rect.right() - HEADER_INSET, rect.bottom() - HEADER_INSET),
+        )
+    }
+}
+
+/// The extension that takes most of a folder, from its first [`DOMINANT_SAMPLE`] entries.
+fn dominant_extension(config: &TreemapConfig, folder: u32) -> CompactString {
+    let mut sizes: HashMap<CompactString, u64> = HashMap::default();
+    let mut stack = vec![config.nodes[folder as usize].first_child];
+    let mut seen = 0;
+    while let Some(idx) = stack.pop() {
+        let Some(node) = config.nodes.get(idx as usize) else {
+            continue; // NO_INDEX, or a stale index
+        };
+        seen += 1;
+        if seen > DOMINANT_SAMPLE {
+            break;
+        }
+        stack.push(node.next_sibling);
+        if node.is_directory() {
+            stack.push(node.first_child);
+        } else {
+            let ext = crate::arena::get_ext_slice(config.name(idx));
+            crate::arena::with_lowercase_ext(ext, |ext| {
+                *sizes.entry(CompactString::new(ext)).or_default() += node.size;
+            });
+        }
+    }
+    sizes
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+        .map_or_else(
+            || CompactString::new(crate::arena::NO_EXTENSION),
+            |(ext, _)| ext,
+        )
 }
 
 fn worst_aspect_ratio(row: &[f64], w: f64) -> f64 {
@@ -755,17 +1089,10 @@ fn recurse_child(
         || child_rect.height() < MIN_PIXEL_DIM;
 
     if is_leaf_or_too_small {
-        let name = config.string_pool.get(child.name_id).unwrap_or("");
-        let color = if child.is_directory() {
-            colors::get_treemap_dir_color(name)
-        } else {
-            let ext = crate::arena::get_ext_slice(name);
-            colors::get_color_for_extension(ext)
-        };
         blocks.push(TreemapBlock {
             rect: child_rect,
             node_idx: child_idx,
-            color,
+            color: config.color(child_idx),
         });
         return;
     }
@@ -815,21 +1142,33 @@ fn build_treemap(
     }
 
     if !node.is_directory() || depth >= config.max_depth {
-        let name = config.string_pool.get(node.name_id).unwrap_or("");
-        let color = if node.is_directory() {
-            colors::get_treemap_dir_color(name)
-        } else {
-            let ext = crate::arena::get_ext_slice(name);
-            colors::get_color_for_extension(ext)
-        };
-
         blocks.push(TreemapBlock {
             rect,
             node_idx,
-            color,
+            color: config.color(node_idx),
         });
         return;
     }
+
+    // Folders that hold nothing but another folder or a file show as one, under the outer name.
+    let mut inner = node_idx;
+    if config.folders.is_some() {
+        for _ in 0..config.max_depth {
+            let Some(child) = config.only_child(inner) else {
+                break;
+            };
+            if !config.nodes[child as usize].is_directory() {
+                blocks.push(TreemapBlock {
+                    rect,
+                    node_idx: child,
+                    color: config.color(child),
+                });
+                return;
+            }
+            inner = child;
+        }
+    }
+    let node = &config.nodes[inner as usize];
 
     let mut children = SmallVec::<[u32; 16]>::new();
     let mut curr = node.first_child;
@@ -844,12 +1183,10 @@ fn build_treemap(
     }
 
     if children.is_empty() {
-        let name = config.string_pool.get(node.name_id).unwrap_or("");
-        let color = colors::get_treemap_dir_color(name);
         blocks.push(TreemapBlock {
             rect,
             node_idx,
-            color,
+            color: config.color(node_idx),
         });
         return;
     }
@@ -860,15 +1197,15 @@ fn build_treemap(
     let avg_area_per_child = area / children.len() as f64;
 
     if avg_area_per_child < MIN_AVG_CHILD_AREA {
-        let name = config.string_pool.get(node.name_id).unwrap_or("");
-        let color = colors::get_treemap_dir_color(name);
         blocks.push(TreemapBlock {
             rect,
             node_idx,
-            color,
+            color: config.color(node_idx),
         });
         return;
     }
+
+    let rect = config.add_header(node_idx, rect, depth);
 
     children.sort_by(|&a, &b| {
         config.nodes[b as usize]
@@ -1244,11 +1581,7 @@ mod tests {
     fn test_build_treemap_out_of_bounds_root_no_panic() {
         let pool = StringPool::new();
         let nodes: Vec<FileNode> = vec![];
-        let config = TreemapConfig {
-            nodes: &nodes,
-            string_pool: &pool,
-            max_depth: 20,
-        };
+        let config = TreemapConfig::new(&nodes, &pool);
         let mut blocks = Vec::new();
         // A stale node_idx into an empty arena must bail out, not panic.
         build_treemap(&config, 5, Rect::NOTHING, 0, &mut blocks);
@@ -1262,11 +1595,7 @@ mod tests {
         let mut nodes = vec![FileNode::new(r, None, true, false, 0, 0)];
         nodes[0].size = 1000;
         nodes[0].first_child = 999_999; // out-of-bounds sibling — must not panic
-        let config = TreemapConfig {
-            nodes: &nodes,
-            string_pool: &pool,
-            max_depth: 20,
-        };
+        let config = TreemapConfig::new(&nodes, &pool);
         let mut blocks = Vec::new();
         let rect = Rect::from_min_size(eframe::egui::Pos2::ZERO, eframe::egui::vec2(100.0, 100.0));
         build_treemap(&config, 0, rect, 0, &mut blocks);
@@ -1287,11 +1616,7 @@ mod tests {
         nodes[0].first_child = 1;
         nodes[0].size = 1000;
         nodes[1].size = 1000;
-        let config = TreemapConfig {
-            nodes: &nodes,
-            string_pool: &pool,
-            max_depth: 20,
-        };
+        let config = TreemapConfig::new(&nodes, &pool);
         let mut blocks = Vec::new();
         let rect = Rect::from_min_size(eframe::egui::Pos2::ZERO, eframe::egui::vec2(100.0, 100.0));
         build_treemap(&config, 0, rect, 0, &mut blocks);
@@ -1439,5 +1764,73 @@ mod tests {
         assert!(!is_descendant(&nodes, 1, 2)); // not a descendant of its own sibling
         assert!(!is_descendant(&nodes, 2, 1));
         assert!(!is_descendant(&nodes, 999_999, 0)); // out-of-bounds child → false
+    }
+
+    /// root/{big/{a.bin, b.bin}, outer/inner/only.txt}
+    fn named_tree() -> (Vec<FileNode>, StringPool) {
+        let mut pool = StringPool::new();
+        let names = [
+            "root", "big", "a.bin", "b.bin", "outer", "inner", "only.txt",
+        ]
+        .map(|name| pool.get_or_insert(name.as_bytes()));
+        let node = |i: usize, parent: u32, size: u64, dir: bool, child: u32, next: u32| {
+            let parent = (parent != NO_INDEX).then_some(parent);
+            let mut node = FileNode::new(names[i], parent, dir, false, 0, 0);
+            node.size = size;
+            node.first_child = child;
+            node.next_sibling = next;
+            node
+        };
+        let nodes = vec![
+            node(0, NO_INDEX, 400, true, 1, NO_INDEX),
+            node(1, 0, 300, true, 2, 4),
+            node(2, 1, 200, false, NO_INDEX, 3),
+            node(3, 1, 100, false, NO_INDEX, NO_INDEX),
+            node(4, 0, 100, true, 5, NO_INDEX),
+            node(5, 4, 100, true, 6, NO_INDEX),
+            node(6, 5, 100, false, NO_INDEX, NO_INDEX),
+        ];
+        (nodes, pool)
+    }
+
+    #[test]
+    fn folders_get_name_strips_that_their_files_stay_clear_of() {
+        let (nodes, pool) = named_tree();
+        let dominant = RefCell::default();
+        let config = TreemapConfig {
+            folders: Some(FolderLooks {
+                headers: RefCell::default(),
+                dominant: &dominant,
+            }),
+            ..TreemapConfig::new(&nodes, &pool)
+        };
+        let rect = Rect::from_min_size(eframe::egui::Pos2::ZERO, vec2(400.0, 200.0));
+        let mut blocks = Vec::new();
+        build_treemap(&config, 0, rect, 0, &mut blocks);
+
+        let headers = config
+            .folders
+            .as_ref()
+            .map(|folders| folders.headers.borrow());
+        let headers = headers.as_deref().map_or(&[][..], Vec::as_slice);
+        // The root has none, and a folder with one file in it shows as that file.
+        let names: Vec<&str> = headers.iter().map(|header| header.name.as_str()).collect();
+        assert_eq!(names, ["big"]);
+        let mut shown: Vec<u32> = blocks.iter().map(|block| block.node_idx).collect();
+        shown.sort_unstable();
+        assert_eq!(shown, [2, 3, 6]);
+
+        for block in blocks.iter().filter(|block| block.node_idx != 6) {
+            assert!(headers[0].full.contains_rect(block.rect));
+            assert!(block.rect.top() >= headers[0].strip.rect.bottom());
+        }
+    }
+
+    #[test]
+    fn a_folder_drawn_as_one_block_takes_its_main_extension() {
+        let (nodes, pool) = named_tree();
+        let config = TreemapConfig::new(&nodes, &pool);
+        assert_eq!(dominant_extension(&config, 0), "bin");
+        assert_eq!(dominant_extension(&config, 4), "txt");
     }
 }

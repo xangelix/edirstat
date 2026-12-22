@@ -26,7 +26,9 @@ impl GuiApp {
             let shared_ext_stats = self.shared_state.extension_stats.load();
             let current_ptr = std::sync::Arc::as_ptr(&shared_ext_stats) as usize;
 
-            if self.last_extension_stats_ptr != current_ptr {
+            let colors = theme::color_generation();
+            if self.last_extension_stats_ptr != current_ptr || self.last_extension_colors != colors
+            {
                 self.extension_stats = shared_ext_stats
                     .iter()
                     .map(|(ext, total_size, file_count)| ExtensionStat {
@@ -37,6 +39,7 @@ impl GuiApp {
                     })
                     .collect();
                 self.last_extension_stats_ptr = current_ptr;
+                self.last_extension_colors = colors;
             }
 
             if self.extension_stats.is_empty() {

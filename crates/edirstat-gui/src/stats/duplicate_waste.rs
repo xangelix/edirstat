@@ -161,7 +161,7 @@ impl super::StatComponent for DuplicateWasteChart {
                     let height = *wasted_bytes as f64;
                     Bar::new(index, height)
                         .name(format!(".{ext}"))
-                        .fill(crate::colors::get_color_for_extension(ext))
+                        .fill(crate::colors::get_plot_color_for_extension(ext))
                 })
                 .collect();
 

@@ -16,6 +16,7 @@ monospace-paths = 🅰 Monospace Paths
 highlight-duplicates = ✨ Highlight Duplicates
 treemap-borders = 🔳 Treemap Borders
 treemap-style =  Treemap Style
+treemap-style-flat = Flat
 treemap-style-vertical = Vertical Gradient
 treemap-style-offset-vertical = Offset Vertical Gradient
 treemap-style-diagonal = Diagonal Gradient

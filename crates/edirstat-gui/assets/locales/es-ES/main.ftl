@@ -16,6 +16,7 @@ monospace-paths = 🅰 Rutas monoespaciadas
 highlight-duplicates = ✨ Resaltar duplicados
 treemap-borders = 🔳 Bordes del mapa de árbol
 treemap-style =  Estilo del mapa de árbol
+treemap-style-flat = Plano
 treemap-style-vertical = Gradiente vertical
 treemap-style-offset-vertical = Gradiente vertical desplazado
 treemap-style-diagonal = Gradiente diagonal

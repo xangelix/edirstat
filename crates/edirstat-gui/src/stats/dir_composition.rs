@@ -179,7 +179,7 @@ impl super::StatComponent for DirCompositionChart {
             let chart = BarChart::new(ext.clone(), bars)
                 .width(0.5)
                 .name(format!(".{ext} files"))
-                .color(crate::colors::get_color_for_extension(ext));
+                .color(crate::colors::get_plot_color_for_extension(ext));
             unstacked_charts.push(chart);
         }
 

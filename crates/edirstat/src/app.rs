@@ -273,7 +273,7 @@ pub fn main() -> anyhow::Result<()> {
                     eframe::Error::AppCreation(Box::new(e))
                 })?,
             )
-            .with_inner_size([1200.0, 800.0])
+            .with_inner_size([1360.0, 850.0])
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
     };

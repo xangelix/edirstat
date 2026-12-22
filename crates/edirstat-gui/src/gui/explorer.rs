@@ -1015,25 +1015,25 @@ impl GuiApp {
                 .resizable(true)
                 .remainder(true)
                 .shrinks(true),
-            egui_table_kit::layout::Column::new(126.0)
+            egui_table_kit::layout::Column::new(120.0)
                 .range(80.0..=400.0)
                 .resizable(true),
             egui_table_kit::layout::Column::new(92.0)
                 .range(60.0..=200.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(80.0)
+            egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(80.0)
+            egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(80.0)
+            egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(154.0)
+            egui_table_kit::layout::Column::new(166.0)
                 .range(100.0..=300.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(154.0)
+            egui_table_kit::layout::Column::new(166.0)
                 .range(100.0..=300.0)
                 .resizable(true),
         ];

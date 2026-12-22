@@ -2330,7 +2330,7 @@ impl GuiApp {
                                                                                 ui.label(
                                                                                     egui::RichText::new(&drive.fs_type)
                                                                                         .size(10.5)
-                                                                                        .color(theme::EXT_TOML)
+                                                                                        .color(theme::BUTTON_BLUE)
                                                                                         .strong(),
                                                                                 );
                                                                             }

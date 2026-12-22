@@ -2,6 +2,8 @@ use std::cell::RefCell;
 
 use eframe::egui::{self, Color32};
 
+use crate::arena::with_lowercase_ext;
+
 // --- Custom Theme Palette Constants ---
 
 // UI Status Indicators
@@ -35,20 +37,34 @@ pub const ACCENT_HOVER: Color32 = Color32::from_rgb(251, 180, 60);
 /// Text on [`ACCENT`].
 pub const ON_ACCENT: Color32 = Color32::from_rgb(26, 18, 4);
 
-// Extension Groupings (Harmonious Palette)
-pub const EXT_RUST: Color32 = Color32::from_rgb(239, 68, 68); // Rust red
-pub const EXT_TOML: Color32 = Color32::from_rgb(59, 130, 246); // Toml blue
-pub const EXT_GIT: Color32 = Color32::from_rgb(107, 114, 128); // Git gray
-pub const EXT_JS_TS: Color32 = Color32::from_rgb(234, 179, 8); // JS yellow
-pub const EXT_CONFIG: Color32 = Color32::from_rgb(168, 85, 247); // Purple config
-pub const EXT_WEB: Color32 = Color32::from_rgb(249, 115, 22); // HTML/CSS orange
-pub const EXT_PYTHON: Color32 = Color32::from_rgb(16, 185, 129); // Python green
-pub const EXT_CPP: Color32 = Color32::from_rgb(6, 182, 212); // C/C++ cyan
-pub const EXT_COMPRESSED: Color32 = Color32::from_rgb(236, 72, 153); // Compressed pink
-pub const EXT_AUDIO: Color32 = Color32::from_rgb(14, 165, 233); // Audio sky-blue
-pub const EXT_VIDEO: Color32 = Color32::from_rgb(20, 184, 166); // Video teal
-pub const EXT_IMAGE: Color32 = Color32::from_rgb(244, 63, 94); // Image rose
-pub const EXT_NONE: Color32 = Color32::from_rgb(103, 114, 157); // Slate-lavender (no extension)
+/// The colors of the scan's largest extensions, by rank, for dark and for light themes. Neighbors
+/// stay apart for color-blind readers too (`OKLab` ΔE of 17 or more, simulated).
+const EXTENSION_COLORS: [[Color32; 2]; 6] = [
+    [
+        Color32::from_rgb(59, 130, 246),
+        Color32::from_rgb(47, 111, 228),
+    ], // Blue
+    [
+        Color32::from_rgb(217, 119, 6),
+        Color32::from_rgb(217, 119, 6),
+    ], // Amber
+    [
+        Color32::from_rgb(14, 159, 181),
+        Color32::from_rgb(10, 138, 163),
+    ], // Cyan
+    [
+        Color32::from_rgb(194, 87, 12),
+        Color32::from_rgb(180, 72, 10),
+    ], // Rust
+    [
+        Color32::from_rgb(139, 92, 246),
+        Color32::from_rgb(124, 77, 235),
+    ], // The brand's violet
+    [
+        Color32::from_rgb(111, 160, 25),
+        Color32::from_rgb(95, 144, 18),
+    ], // Lime
+];
 
 // Bright blue button styling (for select items button)
 pub const BUTTON_BLUE: Color32 = Color32::from_rgb(59, 130, 246); // Toml blue / bright blue
@@ -92,6 +108,20 @@ thread_local! {
     /// Hsva -> Rgba -> Color32 (powf) conversions in the render loop.
     static COLOR_CACHE: RefCell<ahash::HashMap<String, egui::Color32>> =
         RefCell::new(ahash::HashMap::default());
+
+    /// The extension that has each of [`EXTENSION_COLORS`].
+    static EXTENSION_RANKS: RefCell<[Option<String>; EXTENSION_COLORS.len()]> =
+        const { RefCell::new([const { None }; EXTENSION_COLORS.len()]) };
+
+    /// Counts the changes to the colors of extensions and folders.
+    static COLOR_GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A number that changes whenever the colors of extensions and folders do, for what keeps them
+/// between frames.
+#[must_use]
+pub fn color_generation() -> u64 {
+    COLOR_GENERATION.with(std::cell::Cell::get)
 }
 
 pub fn get_current_theme() -> AppTheme {
@@ -99,11 +129,14 @@ pub fn get_current_theme() -> AppTheme {
 }
 
 pub fn set_current_theme(theme: AppTheme) {
-    CURRENT_THEME.with(|t| t.set(theme));
+    if CURRENT_THEME.with(|t| t.replace(theme)) != theme {
+        clear_color_cache();
+    }
 }
 
 pub fn clear_color_cache() {
     COLOR_CACHE.with(|cache| cache.borrow_mut().clear());
+    COLOR_GENERATION.with(|generation| generation.set(generation.get().wrapping_add(1)));
 }
 
 #[must_use]
@@ -166,6 +199,19 @@ pub fn get_accent() -> Color32 {
         AppTheme::Dark => ACCENT,
         AppTheme::HighContrast => Color32::from_rgb(255, 255, 0),
         AppTheme::Light => Color32::from_rgb(217, 119, 6),
+    }
+}
+
+/// Text on a `fill` of any color: near-black or white, whichever contrasts more.
+#[must_use]
+pub fn ink_on(fill: Color32) -> Color32 {
+    let [r, g, b, _] = egui::Rgba::from(fill).to_array();
+    let luminance = 0.0722f32.mul_add(b, 0.2126f32.mul_add(r, 0.7152 * g));
+    // Both inks contrast alike with a luminance of 0.18.
+    if luminance > 0.18 {
+        Color32::from_rgb(11, 12, 17)
+    } else {
+        COLOR_WHITE
     }
 }
 
@@ -317,67 +363,94 @@ pub fn get_treemap_dir_color(name: &str) -> Color32 {
     }
 }
 
+/// The color of every extension outside the ranked ones.
 #[must_use]
-pub fn get_ext_none_color() -> Color32 {
+pub fn get_ext_other_color() -> Color32 {
     match get_current_theme() {
-        AppTheme::Dark => Color32::from_rgb(80, 90, 125), // Muted slate-lavender
-        AppTheme::HighContrast => Color32::from_gray(180),
-        AppTheme::Light => Color32::from_rgb(70, 80, 115), // Darker slate-lavender for strong contrast
+        AppTheme::Dark => Color32::from_rgb(89, 96, 117),
+        AppTheme::HighContrast => Color32::from_gray(120),
+        AppTheme::Light => Color32::from_rgb(128, 135, 155),
     }
 }
 
-#[must_use]
-pub fn get_color_for_extension(ext: &str) -> egui::Color32 {
-    let mut buf = [0u8; 16];
-    let ext_lower = if ext.len() <= 16 && ext.bytes().any(|b| b.is_ascii_uppercase()) {
-        let mut len = 0;
-        for (b, dest) in ext.bytes().zip(buf.iter_mut()) {
-            *dest = b.to_ascii_lowercase();
-            len += 1;
+/// Gives the largest extensions their colors: `by_size` lists the scan's, largest first.
+///
+/// With `keep`, those that stay among the largest keep the color they have, so that a file
+/// deleted or a scan under way doesn't repaint everything else.
+pub fn rank_extensions<'a>(by_size: impl Iterator<Item = &'a str>, keep: bool) {
+    let largest: Vec<&str> = by_size
+        .filter(|ext| *ext != crate::arena::NO_EXTENSION)
+        .take(EXTENSION_COLORS.len())
+        .collect();
+    let changed = EXTENSION_RANKS.with(|ranks| {
+        let mut ranks = ranks.borrow_mut();
+        let mut next: [Option<String>; EXTENSION_COLORS.len()] = std::array::from_fn(|slot| {
+            ranks[slot]
+                .take()
+                .filter(|ext| keep && largest.contains(&ext.as_str()))
+        });
+        for ext in largest {
+            if !next.iter().flatten().any(|kept| kept == ext)
+                && let Some(free) = next.iter_mut().find(|slot| slot.is_none())
+            {
+                *free = Some(ext.to_owned());
+            }
         }
-        std::str::from_utf8(&buf[..len]).unwrap_or(ext)
-    } else {
-        ext
-    };
-
-    match ext_lower {
-        "rs" => EXT_RUST,
-        "toml" => EXT_TOML,
-        "git" | "gitignore" => EXT_GIT,
-        "js" | "ts" => EXT_JS_TS,
-        "json" | "yaml" => EXT_CONFIG,
-        "html" | "css" => EXT_WEB,
-        "py" => EXT_PYTHON,
-        "c" | "cpp" | "h" => EXT_CPP,
-        "zip" | "tar" | "gz" => EXT_COMPRESSED,
-        "mp3" | "wav" | "flac" => EXT_AUDIO,
-        "mp4" | "mkv" | "avi" => EXT_VIDEO,
-        crate::arena::NO_EXTENSION => get_ext_none_color(),
-        _ => {
-            // Retrieve color from cache, or compute and insert if absent
-            COLOR_CACHE.with(|cache| {
-                let mut cache = cache.borrow_mut();
-                if let Some(&color) = cache.get(ext_lower) {
-                    color
-                } else {
-                    // Hash the extension to generate a stable, pseudo-random color
-                    let mut hash: u32 = 5381;
-                    for b in ext_lower.bytes() {
-                        hash = ((hash << 5).wrapping_add(hash)).wrapping_add(b as u32);
-                    }
-                    // Hue from hash, Saturation ~75%, Lightness ~55%
-                    #[allow(clippy::cast_precision_loss)]
-                    let hue = (hash % 360) as f32 / 360.0;
-
-                    let color = egui::epaint::Hsva::new(hue, 0.75, 0.55, 1.0);
-                    let color32 = egui::Color32::from(color);
-
-                    cache.insert(ext_lower.to_string(), color32);
-                    color32
-                }
-            })
-        }
+        let changed = *ranks != next;
+        *ranks = next;
+        changed
+    });
+    if changed {
+        clear_color_cache();
     }
+}
+
+/// The ranked color of a lowercase extension, if it has one.
+fn ranked_color(ext: &str) -> Option<Color32> {
+    let slot = EXTENSION_RANKS.with(|ranks| {
+        ranks
+            .borrow()
+            .iter()
+            .position(|ranked| ranked.as_deref() == Some(ext))
+    })?;
+    let light = get_current_theme() == AppTheme::Light;
+    Some(EXTENSION_COLORS[slot][usize::from(light)])
+}
+
+/// The color of an extension's files in the explorer, the treemap and the list beside it: its own
+/// for the scan's largest extensions ([`rank_extensions`]), one gray for all others.
+#[must_use]
+pub fn get_color_for_extension(ext: &str) -> Color32 {
+    with_lowercase_ext(ext, ranked_color).unwrap_or_else(get_ext_other_color)
+}
+
+/// [`get_color_for_extension`] for plots, whose legends name each extension they show: outside the
+/// largest, a muted color of its own.
+#[must_use]
+pub fn get_plot_color_for_extension(ext: &str) -> Color32 {
+    with_lowercase_ext(ext, |ext| {
+        if let Some(color) = ranked_color(ext) {
+            return color;
+        }
+        if ext == crate::arena::NO_EXTENSION {
+            return get_ext_other_color();
+        }
+        COLOR_CACHE.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            if let Some(&color) = cache.get(ext) {
+                return color;
+            }
+            // A stable hue from the name's hash
+            let hash = ext.bytes().fold(5381u32, |hash, b| {
+                (hash << 5).wrapping_add(hash).wrapping_add(u32::from(b))
+            });
+            #[allow(clippy::cast_precision_loss)]
+            let hue = (hash % 360) as f32 / 360.0;
+            let color = Color32::from(egui::epaint::Hsva::new(hue, 0.45, 0.45, 1.0));
+            cache.insert(ext.to_owned(), color);
+            color
+        })
+    })
 }
 
 // Custom Glassmorphic styling settings for multiple themes
@@ -512,4 +585,49 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
     visuals.widgets.open.expansion = 0.0;
 
     ctx.set_visuals(visuals);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_largest_extensions_get_colors_of_their_own_and_keep_them() {
+        let other = get_ext_other_color();
+        rank_extensions(["pak", "(no extension)", "mp4"].into_iter(), false);
+        let (pak, mp4) = (
+            get_color_for_extension("PAK"),
+            get_color_for_extension("mp4"),
+        );
+        assert!(pak != mp4 && pak != other && mp4 != other);
+        assert_eq!(get_color_for_extension("(no extension)"), other);
+        assert_eq!(get_color_for_extension("txt"), other);
+
+        // mp4 overtakes pak: neither is repainted. zip takes the next color.
+        let before = color_generation();
+        rank_extensions(["mp4", "pak", "zip"].into_iter(), true);
+        assert_eq!(get_color_for_extension("pak"), pak);
+        assert_eq!(get_color_for_extension("mp4"), mp4);
+        assert_ne!(get_color_for_extension("zip"), other);
+        assert_ne!(color_generation(), before);
+
+        // Without keeping, colors follow the ranking.
+        rank_extensions(["mp4", "pak"].into_iter(), false);
+        assert_eq!(get_color_for_extension("mp4"), pak);
+        rank_extensions(std::iter::empty(), false);
+        assert_eq!(get_color_for_extension("mp4"), other);
+    }
+
+    #[test]
+    fn ink_contrasts_with_every_block() {
+        let luminance = |color: Color32| {
+            let [r, g, b, _] = egui::Rgba::from(color).to_array();
+            0.0722f32.mul_add(b, 0.2126f32.mul_add(r, 0.7152 * g))
+        };
+        for fill in EXTENSION_COLORS.into_iter().flatten() {
+            let (a, b) = (luminance(fill), luminance(ink_on(fill)));
+            let contrast = (a.max(b) + 0.05) / (a.min(b) + 0.05);
+            assert!(contrast >= 4.0, "{fill:?}: {contrast}");
+        }
+    }
 }

@@ -16,6 +16,7 @@ monospace-paths = 🅰 Monospace paden
 highlight-duplicates = ✨ Duplicaten markeren
 treemap-borders = 🔳 Randen van treemap
 treemap-style =  Stijl van treemap
+treemap-style-flat = Vlak
 treemap-style-vertical = Verticale gradiënt
 treemap-style-offset-vertical = Verschoven verticale gradiënt
 treemap-style-diagonal = Diagonale gradiënt

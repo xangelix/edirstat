@@ -192,7 +192,7 @@ impl super::StatComponent for ExtensionBoxplotChart {
                 let elem =
                     egui_plot::BoxElem::new(index, spread.clone()).name(format!(".{ext} sizes"));
                 let box_plot = egui_plot::BoxPlot::new(ext.clone(), vec![elem])
-                    .color(crate::colors::get_color_for_extension(ext));
+                    .color(crate::colors::get_plot_color_for_extension(ext));
                 plot_ui.box_plot(box_plot);
             }
         });

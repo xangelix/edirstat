@@ -198,6 +198,10 @@ pub struct GuiApp {
     pub(crate) remember_confirmation: bool,
     pub(crate) last_rendered_snapshot_ptr: usize,
     pub(crate) last_extension_stats_ptr: usize,
+    /// [`theme::color_generation`] of the colors in `extension_stats`.
+    pub(crate) last_extension_colors: u64,
+    /// The extension stats that the extensions' colors were ranked from.
+    last_ranked_stats_ptr: usize,
 
     /// Expanded folders (and treemap zoom) captured when a rescan started, so
     /// they can be re-resolved after the rescan re-indexes the refreshed nodes.
@@ -582,6 +586,8 @@ impl GuiApp {
             remember_confirmation: false,
             last_rendered_snapshot_ptr: 0,
             last_extension_stats_ptr: 0,
+            last_extension_colors: 0,
+            last_ranked_stats_ptr: 0,
             pending_view_restore: None,
 
             zoom_path: None,
@@ -646,6 +652,8 @@ impl GuiApp {
         self.query_coordinator = crate::gui::explorer::QueryCoordinator::new();
         self.shared_state.scan_stats.reset();
         self.treemap_chart = stats::treemap::TreemapChart::default();
+        theme::rank_extensions(std::iter::empty(), false);
+        self.last_ranked_stats_ptr = 0;
         self.size_dist_chart = stats::size_distribution::SizeDistributionChart::default();
         self.scatter_chart = stats::scatter_plot::FileAgeSizeScatterChart::default();
         self.dir_comp_chart = stats::dir_composition::DirCompositionChart::default();
@@ -1012,6 +1020,18 @@ impl GuiApp {
     /// Renders the "New Scan" button (with an attention pulse while no snapshot
     /// is loaded) and handles opening the scan options modal. Only called when
     /// a native scanner backend is present.
+    /// Gives the scan's largest extensions their colors, when its extension stats changed (or, to
+    /// settle them, without `keep`ing the colors they have).
+    fn rank_extensions(&mut self, keep: bool) {
+        let stats = self.shared_state.extension_stats.load();
+        let stats_ptr = Arc::as_ptr(&stats) as usize;
+        if keep && stats_ptr == self.last_ranked_stats_ptr {
+            return;
+        }
+        self.last_ranked_stats_ptr = stats_ptr;
+        theme::rank_extensions(stats.iter().map(|(ext, ..)| ext.as_str()), keep);
+    }
+
     fn draw_scan_button(&mut self, ui: &mut egui::Ui) {
         let sc_hint = shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_NEW_SCAN);
         let (fill, hover, text) = if theme::get_current_theme() == theme::AppTheme::HighContrast {
@@ -1923,6 +1943,8 @@ impl eframe::App for GuiApp {
         let snapshot = self.shared_state.current_snapshot.load();
         let snapshot_ptr = std::sync::Arc::as_ptr(&snapshot.nodes) as usize;
 
+        self.rank_extensions(true);
+
         // Escape: always allowed to dismiss active modal or clear search focus/query
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             if self.active_modal.is_some() {
@@ -2165,6 +2187,8 @@ impl eframe::App for GuiApp {
                 self.reset_state();
             } else {
                 self.total_scan_duration = Some(start.elapsed());
+                // The ranking settles once everything is counted.
+                self.rank_extensions(false);
                 self.scan_start_time = None;
                 // Scan finished: kick the cleanup analysis over the final
                 // snapshot; a large enough reclaim total raises a one-shot
@@ -2228,6 +2252,10 @@ impl eframe::App for GuiApp {
 
                     ui.menu_button(t!("treemap-style"), |ui| {
                         let styles = [
+                            (
+                                stats::treemap::TreemapStyle::Flat,
+                                t!("treemap-style-flat"),
+                            ),
                             (
                                 stats::treemap::TreemapStyle::VerticalGradient,
                                 t!("treemap-style-vertical"),
@@ -2585,9 +2613,13 @@ impl eframe::App for GuiApp {
                             ui.strong(size_str);
                             let path_str = snapshot.get_full_path(idx);
                             let cleaned_path = crate::arena::clean_unc_path(&path_str);
-                            ui.label(t!("selection-path", {
-                                "path" => cleaned_path.as_ref()
-                            }));
+                            // A long path gives way to the counts on the left
+                            ui.add(
+                                egui::Label::new(t!("selection-path", {
+                                    "path" => cleaned_path.as_ref()
+                                }))
+                                .truncate(),
+                            );
                         }
                     } else if !self.table_state.selected_rows.is_empty() {
                         let total_size: u64 = self
@@ -3070,7 +3102,7 @@ impl GuiApp {
             if !self.table_state.selected_rows.is_empty() {
                 egui::Panel::right("windirstat_detail_panel")
                     .resizable(true)
-                    .default_size(260.0)
+                    .default_size(240.0)
                     .size_range(160.0..=450.0)
                     .show(ui, |ui| {
                         if self.table_state.selected_rows.len() == 1 {

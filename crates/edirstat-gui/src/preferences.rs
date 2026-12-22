@@ -110,7 +110,7 @@ mod tests {
         assert!(!prefs.highlight_duplicates);
         assert!(!prefs.treemap_borders);
         assert_eq!(prefs.theme, ThemePreference::System);
-        assert_eq!(prefs.treemap_style, TreemapStyle::OffsetVerticalGradient);
+        assert_eq!(prefs.treemap_style, TreemapStyle::Flat);
         assert_eq!(prefs.locale, None);
     }
 
@@ -129,7 +129,7 @@ mod tests {
         assert!(prefs.trash_confirmation);
         assert!(!prefs.treemap_borders);
         assert_eq!(prefs.theme, ThemePreference::System);
-        assert_eq!(prefs.treemap_style, TreemapStyle::OffsetVerticalGradient);
+        assert_eq!(prefs.treemap_style, TreemapStyle::Flat);
         assert_eq!(prefs.locale, None);
 
         Ok(())

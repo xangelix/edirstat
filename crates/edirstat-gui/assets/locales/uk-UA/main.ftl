@@ -16,6 +16,7 @@ monospace-paths = 🅰 Моноширинні шляхи
 highlight-duplicates = ✨ Підсвічувати дублікати
 treemap-borders = 🔳 Межі деревоподібної карти
 treemap-style =  Стиль деревоподібної карти
+treemap-style-flat = Плаский
 treemap-style-vertical = Вертикальний градієнт
 treemap-style-offset-vertical = Зміщений вертикальний градієнт
 treemap-style-diagonal = Діагональний градієнт
