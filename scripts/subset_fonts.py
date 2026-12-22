@@ -16,6 +16,7 @@ before this script runs, but once fonts are present, a broken font or
 toolchain must fail the build loudly.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -76,8 +77,8 @@ def subset_font(corpus: Path, src: Path, dst: Path) -> tuple[int, int]:
 
 
 def find_charset_corpus(repo_root: Path) -> Path | None:
-    """Finds the most recently generated fluent_charset.txt in target/ if available."""
-    target_dir = repo_root / "target"
+    """Finds the most recently generated fluent_charset.txt in cargo's target directory."""
+    target_dir = Path(os.environ.get("CARGO_TARGET_DIR") or repo_root / "target")
     candidates = []
     if target_dir.is_dir():
         for path in target_dir.glob("**/fluent_charset.txt"):
