@@ -1413,8 +1413,6 @@ dependencies = [
 [[package]]
 name = "egui-table-kit"
 version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8abcb2a1e5071f3885f84c6c34daf135b06736fc50d800dc2cef8f4badf5efde"
 dependencies = [
  "ahash",
  "bitflags 2.13.2",
