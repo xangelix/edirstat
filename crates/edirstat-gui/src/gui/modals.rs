@@ -2377,7 +2377,7 @@ impl GuiApp {
                                                                     } else if pct > 0.75 {
                                                                         theme::COLOR_DUPLICATE_ORANGE
                                                                     } else {
-                                                                        theme::COLOR_SCAN_COMPLETE
+                                                                        theme::get_color_scan_complete()
                                                                     };
 
                                                                     let fill_rect = egui::Rect::from_min_size(
@@ -2533,7 +2533,7 @@ impl GuiApp {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-valid-dir"))
                                             .size(11.0)
-                                            .color(theme::COLOR_SCAN_COMPLETE)
+                                            .color(theme::get_color_scan_complete())
                                             .strong(),
                                     );
                                 } else if path_obj.is_file() {

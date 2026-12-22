@@ -368,9 +368,10 @@ fn cleanup_custom_cell(
     match cell_info.col_nr {
         0 => {
             let (label, color) = match row.tier {
-                CleanupTier::Regenerable => {
-                    (tier_label(row.tier), crate::colors::COLOR_SCAN_COMPLETE)
-                }
+                CleanupTier::Regenerable => (
+                    tier_label(row.tier),
+                    crate::colors::get_color_scan_complete(),
+                ),
                 CleanupTier::ToolMediated => {
                     (tier_label(row.tier), crate::colors::COLOR_DUPLICATE_ORANGE)
                 }
@@ -694,6 +695,7 @@ impl super::GuiApp {
             .with_row_height(28.0)
             .with_max_height(Some(ui.available_height()))
             .with_striped(true)
+            .with_header_color(crate::colors::get_table_header())
             .show_with_output(ui, |ui, cell_info, row_data, text_color| {
                 cleanup_custom_cell(
                     ui,

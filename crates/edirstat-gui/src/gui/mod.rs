@@ -132,8 +132,6 @@ pub struct GuiApp {
     // Caching layer for tree search matches
     pub(crate) query_coordinator: crate::gui::explorer::QueryCoordinator,
 
-    pub(crate) initial_name_col_width: Option<f32>,
-
     // Visualization tabs
     pub(crate) vis_mode: VisMode,
     pub(crate) plot_type: PlotType,
@@ -542,7 +540,6 @@ impl GuiApp {
             time_format: prefs.time_format.clone(),
             last_saved_preferences: prefs.clone(),
             query_coordinator: crate::gui::explorer::QueryCoordinator::new(),
-            initial_name_col_width: None,
             vis_mode: VisMode::Treemap,
             plot_type: PlotType::SizeDistribution,
             layout_mode: LayoutMode::WinDirStat,
@@ -1021,68 +1018,35 @@ impl GuiApp {
     /// Renders the "New Scan" button (with an attention pulse while no snapshot
     /// is loaded) and handles opening the scan options modal. Only called when
     /// a native scanner backend is present.
-    fn draw_scan_button(
-        &mut self,
-        ui: &mut egui::Ui,
-        is_scanning: bool,
-        snapshot: &FileArenaSnapshot,
-    ) {
-        let should_pulse = !is_scanning && snapshot.nodes.is_empty();
-        let scan_btn_text = t!("new-scan");
+    fn draw_scan_button(&mut self, ui: &mut egui::Ui) {
         let sc_hint = shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_NEW_SCAN);
-        let scan_btn = if should_pulse {
-            let time = ui.input(|i| i.time);
-            #[allow(clippy::cast_possible_truncation)]
-            let pulse = 0.5f64.mul_add((time * 3.0).sin(), 0.5) as f32; // gentle pulsing between 0.0 and 1.0
-
-            // Pulsing background and border with theme's scanning color
-            let fill_color = theme::get_color_scanning().linear_multiply(pulse.mul_add(0.12, 0.04));
-            let border_color =
-                theme::get_color_scanning().linear_multiply(pulse.mul_add(0.35, 0.15));
-            let text_color = if theme::get_current_theme() == theme::AppTheme::Light {
-                egui::Color32::from_rgb(28, 28, 30)
-            } else {
-                theme::COLOR_WHITE.linear_multiply(pulse.mul_add(0.15, 0.85))
-            };
-            let hover_active_text = if theme::get_current_theme() == theme::AppTheme::Light {
-                egui::Color32::from_rgb(28, 28, 30)
-            } else {
-                theme::COLOR_WHITE
-            };
-
-            ui.scope(|ui| {
-                ui.style_mut().visuals.button_frame = true;
-
-                // Inactive state (pulsing)
-                ui.style_mut().visuals.widgets.inactive.weak_bg_fill = fill_color;
-                ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                    egui::Stroke::new(1.0f32, border_color);
-                ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                    egui::Stroke::new(1.0f32, text_color);
-
-                // Hovered state (bright purple highlight)
-                ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                    theme::get_color_scanning().linear_multiply(0.25);
-                ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                    egui::Stroke::new(1.0f32, theme::get_color_scanning());
-                ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                    egui::Stroke::new(1.0f32, hover_active_text);
-
-                // Active state (clicked)
-                ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                    theme::get_color_scanning().linear_multiply(0.35);
-                ui.style_mut().visuals.widgets.active.bg_stroke =
-                    egui::Stroke::new(1.0f32, theme::get_color_scanning());
-                ui.style_mut().visuals.widgets.active.fg_stroke =
-                    egui::Stroke::new(1.0f32, hover_active_text);
-
-                ui.button(egui::RichText::new(scan_btn_text).strong())
+        let (fill, hover, text) = if theme::get_current_theme() == theme::AppTheme::HighContrast {
+            (
+                theme::get_accent(),
+                theme::COLOR_WHITE,
+                egui::Color32::BLACK,
+            )
+        } else {
+            (theme::ACCENT, theme::ACCENT_HOVER, theme::ON_ACCENT)
+        };
+        // The window's main action, so its one filled button
+        let scan_btn = ui
+            .scope(|ui| {
+                let visuals = &mut ui.style_mut().visuals;
+                visuals.button_frame = true;
+                for (widget, fill) in [
+                    (&mut visuals.widgets.inactive, fill),
+                    (&mut visuals.widgets.hovered, hover),
+                    (&mut visuals.widgets.active, fill),
+                ] {
+                    widget.weak_bg_fill = fill;
+                    widget.bg_stroke = egui::Stroke::NONE;
+                    widget.fg_stroke = egui::Stroke::new(1.0, text);
+                }
+                ui.button(t!("new-scan"))
             })
             .inner
-        } else {
-            ui.button(scan_btn_text)
-        }
-        .on_hover_text(format!("{} ({sc_hint})", t!("new-scan")));
+            .on_hover_text(format!("{} ({sc_hint})", t!("new-scan")));
 
         if scan_btn.clicked() {
             self.open_scan_modal();
@@ -2222,14 +2186,12 @@ impl eframe::App for GuiApp {
             }
         }
 
-        // Repaint during scan to show live progress, or continuously while selected to drive the glow animation
+        // Repaint during a scan to show live progress. Otherwise nothing on screen moves by itself:
+        // a slow tick is enough to pick up what background threads leave (a finished analysis).
         if is_scanning {
             ctx.request_repaint_after(Duration::from_millis(50));
-        } else if !self.table_state.selected_rows.is_empty() {
-            ctx.request_repaint();
-        } else if snapshot.nodes.is_empty() {
-            // Animating the Scan Directory button when no scan is active and no snapshot is open
-            ctx.request_repaint_after(Duration::from_millis(50));
+        } else {
+            ctx.request_repaint_after(Duration::from_millis(500));
         }
 
         // Apply custom style
@@ -2242,17 +2204,19 @@ impl eframe::App for GuiApp {
                     prefix(ui);
                     ui.separator();
                 }
-                ui.heading(
-                    egui::RichText::new("eDirStat")
-                        .strong()
-                        .color(ui.visuals().strong_text_color()),
-                );
                 ui.add(
                     egui::Image::new(egui::include_image!(
                         "../../assets/img/icon-transparent.png"
                     ))
                     .max_height(24.0),
                 );
+                // The logo's own lettering; "Dir" is white on dark themes and dark on light
+                let wordmark = if theme::get_current_theme() == theme::AppTheme::Light {
+                    egui::include_image!("../../assets/img/wordmark-light.png")
+                } else {
+                    egui::include_image!("../../assets/img/wordmark-dark.png")
+                };
+                ui.add(egui::Image::new(wordmark).max_height(15.0).alt_text("eDirStat"));
                 ui.separator();
 
                 // Temporarily disable button frames to make top-level menus flat & clean
@@ -2427,7 +2391,7 @@ impl eframe::App for GuiApp {
                     let has_scanner = self.scanner.is_some();
                     let res = ui
                         .add_enabled_ui(has_scanner, |ui| {
-                            self.draw_scan_button(ui, is_scanning, &snapshot);
+                            self.draw_scan_button(ui);
                         })
                         .response;
                     if !has_scanner {
@@ -2549,18 +2513,6 @@ impl eframe::App for GuiApp {
                     }));
                 }
 
-                // --- Right-Aligned Concurrency Badge ---
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(ref scanner) = self.scanner {
-                        let threads = scanner.num_threads();
-                        let badge_text = t!("worker-threads", {
-                            "count" => threads
-                        });
-                        ui.colored_label(theme::get_glow_inner_core(), badge_text)
-                            .on_hover_text(t!("worker-threads-hover"));
-                    }
-                });
-
                 ui.style_mut().visuals.button_frame = saved_button_frame; // Restore default button frames
             });
         });
@@ -2585,11 +2537,11 @@ impl eframe::App for GuiApp {
                     .load(Ordering::Relaxed);
 
                 ui.label(t!("directories-count", {
-                    "count" => dir_count
+                    "count" => explorer::format_with_commas(dir_count as u64)
                 }));
                 ui.separator();
                 ui.label(t!("files-count", {
-                    "count" => file_count
+                    "count" => explorer::format_with_commas(file_count as u64)
                 }));
                 ui.separator();
                 ui.label(t!("total-size", {
@@ -2625,6 +2577,14 @@ impl eframe::App for GuiApp {
                     ui.label(t!("scan-speed", {
                         "speed" => prettier_bytes::ByteFormatter::new().format(speed as u64).to_string()
                     }));
+                }
+
+                if let Some(ref scanner) = self.scanner {
+                    ui.separator();
+                    ui.weak(t!("worker-threads", {
+                        "count" => scanner.num_threads()
+                    }))
+                    .on_hover_text(t!("worker-threads-hover"));
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

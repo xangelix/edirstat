@@ -453,7 +453,10 @@ impl StatComponent for TreemapChart {
             if context.selected_nodes.len() == 1 {
                 // Fast-path: Skip get_selection_roots entirely.
                 // A single selected node is guaranteed to be its own selection root.
-                if let Some(&root_idx) = context.selected_nodes.iter().next() {
+                // The folder that fills the map is left alone: a frame around all of it says nothing.
+                if let Some(&root_idx) = context.selected_nodes.iter().next()
+                    && root_idx != self.zoom_root
+                {
                     let mut target_rect: Option<eframe::egui::Rect> = None;
 
                     for block in &self.cached_blocks {
@@ -466,7 +469,7 @@ impl StatComponent for TreemapChart {
                     }
 
                     if let Some(rect) = target_rect {
-                        draw_glow(ui, &painter, rect);
+                        draw_selection_outline(&painter, rect);
                     }
                 }
             } else {
@@ -496,7 +499,7 @@ impl StatComponent for TreemapChart {
                 }
 
                 for (&_root_idx, &rect) in &root_rects {
-                    draw_glow(ui, &painter, rect);
+                    draw_selection_outline(&painter, rect);
                 }
             }
         }
@@ -686,32 +689,17 @@ impl StatComponent for TreemapChart {
     }
 }
 
-fn draw_glow(ui: &eframe::egui::Ui, painter: &eframe::egui::Painter, rect: eframe::egui::Rect) {
-    let time = ui.input(|i| i.time);
-    let pulse = 0.5f64.mul_add((time * 6.0).sin(), 0.5);
-
-    // 1. Draw Outer Expanding Glow (grows and fades)
-    let glow_alpha = 0.20f64.mul_add(pulse, 0.1);
-    let glow_color = colors::get_glow_outer_base().gamma_multiply(glow_alpha as f32);
-    let glow_thickness = 6.0f32.mul_add(pulse as f32, 4.0); // Oscillates thickness
-    painter.rect(
-        rect,
-        0.0,
-        colors::COLOR_TRANSPARENT,
-        eframe::egui::Stroke::new(glow_thickness, glow_color),
-        eframe::egui::StrokeKind::Outside,
-    );
-
-    // 2. Draw Inner Sharp Contrast Core (stays crisp)
-    let core_color = colors::get_glow_inner_core();
-    let core_thickness = 1.0f32.mul_add(pulse as f32, 1.5);
-    painter.rect(
-        rect,
-        0.0,
-        colors::COLOR_TRANSPARENT,
-        eframe::egui::Stroke::new(core_thickness, core_color),
-        eframe::egui::StrokeKind::Inside,
-    );
+/// Outlines the selection: still, so an idle window has nothing to redraw.
+fn draw_selection_outline(painter: &eframe::egui::Painter, rect: eframe::egui::Rect) {
+    let (line, edge) = colors::get_selection_outline();
+    for (width, color) in [(5.0f32, edge), (2.5f32, line)] {
+        painter.rect_stroke(
+            rect,
+            0.0,
+            eframe::egui::Stroke::new(width, color),
+            eframe::egui::StrokeKind::Inside,
+        );
+    }
 }
 
 struct TreemapConfig<'a> {

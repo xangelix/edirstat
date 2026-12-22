@@ -1455,7 +1455,7 @@ fn draw_docker_environment(ui: &mut egui::Ui, environment: &DockerEnvironment) {
                         ui.small(root_scope_label(root.scope));
                         if root.accessible {
                             ui.colored_label(
-                                crate::colors::COLOR_SCAN_COMPLETE,
+                                crate::colors::get_color_scan_complete(),
                                 t!("docker-readable"),
                             );
                         } else {
@@ -1518,7 +1518,7 @@ fn draw_summary_band(ui: &mut egui::Ui, inventory: &DockerInventory) {
 
 fn summary_card(ui: &mut egui::Ui, label: &str, bytes: u64) {
     egui::Frame::new()
-        .fill(ui.visuals().selection.bg_fill.linear_multiply(0.12))
+        .fill(ui.visuals().selection.bg_fill.linear_multiply(0.5))
         .stroke(egui::Stroke::new(
             1.0,
             ui.visuals().selection.stroke.color.linear_multiply(0.35),
@@ -1668,6 +1668,7 @@ impl super::GuiApp {
                 .with_row_height(22.0)
                 .with_max_height(Some(ui.available_height()))
                 .with_striped(true)
+                .with_header_color(crate::colors::get_table_header())
                 .show_with_output(ui, |ui, cell_info, row_data, text_color| {
                     docker_custom_cell(ui, cell_info, row_data, text_color, inventory, section)
                 })

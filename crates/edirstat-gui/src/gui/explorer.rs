@@ -125,6 +125,16 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
         Some(t!(key))
     }
 
+    /// Everything but the name is a number, a size or a date: right-aligned, to compare down
+    /// the column.
+    fn column_halign(&self, index: usize) -> egui::Align {
+        if index == 0 {
+            egui::Align::Min
+        } else {
+            egui::Align::Max
+        }
+    }
+
     fn headers(&self) -> HeaderIter<'_> {
         HeaderIter::new(self)
     }
@@ -860,15 +870,14 @@ impl GuiApp {
         if is_selected {
             let fill_color = match get_current_theme() {
                 AppTheme::HighContrast => egui::Color32::from_rgb(80, 80, 0),
-                AppTheme::Light => egui::Color32::from_rgb(204, 229, 255),
-                AppTheme::Dark => ui.visuals().selection.bg_fill.linear_multiply(0.12),
+                AppTheme::Light | AppTheme::Dark => ui.visuals().selection.bg_fill,
             };
             ui.painter()
                 .set(bg_idx, egui::Shape::rect_filled(rect, 4.0, fill_color));
         } else if hovered {
             let hover_color = match get_current_theme() {
                 AppTheme::HighContrast => egui::Color32::from_rgb(65, 65, 65),
-                AppTheme::Light => egui::Color32::from_rgb(225, 238, 254),
+                AppTheme::Light => egui::Color32::from_rgb(236, 238, 244),
                 AppTheme::Dark => ui.visuals().widgets.hovered.bg_fill.linear_multiply(0.04),
             };
             ui.painter()
@@ -999,18 +1008,13 @@ impl GuiApp {
 
         let _ = self.table_state.flatten_tree(&provider);
 
-        if self.initial_name_col_width.is_none() {
-            let available_w = ui.available_width();
-            let other_cols_w = 740.0;
-            let table_padding_and_scrollbar = 240.0;
-            let computed_w = (available_w - other_cols_w - table_padding_and_scrollbar).max(320.0);
-            self.initial_name_col_width = Some(computed_w);
-        }
-
-        let name_col_width = self.initial_name_col_width.unwrap_or(320.0);
-
         let columns = vec![
-            egui_table_kit::layout::Column::new(name_col_width).resizable(true),
+            // The name takes the width the other columns leave, as panels open and close
+            egui_table_kit::layout::Column::new(320.0)
+                .range(200.0..=f32::INFINITY)
+                .resizable(true)
+                .remainder(true)
+                .shrinks(true),
             egui_table_kit::layout::Column::new(140.0)
                 .range(80.0..=400.0)
                 .resizable(true),
@@ -1038,6 +1042,7 @@ impl GuiApp {
             .id_salt("hierarchical_file_table")
             .num_rows(self.table_state.active_rows.len() as u64)
             .columns(columns)
+            .auto_size_mode(egui_table_kit::layout::AutoSizeMode::OnParentResize)
             .headers([egui_table_kit::layout::HeaderRow::new(row_height)]); // Aligned header row to 28.0
 
         if self.scroll_to_selected {
@@ -1079,19 +1084,6 @@ impl GuiApp {
         let docker_badge = self.docker_badge_context();
 
         let active_rows_count = active_rows.len();
-
-        let indent_levels: Vec<usize> = active_rows
-            .iter()
-            .map(|row_idx| {
-                let mut indent_level = 0;
-                let mut curr = snapshot.nodes[row_idx].parent;
-                while curr != crate::arena::NO_INDEX {
-                    indent_level += 1;
-                    curr = snapshot.nodes[curr as usize].parent;
-                }
-                indent_level
-            })
-            .collect();
 
         let custom_cell_ui = Box::new(
             move |ui: &mut egui::Ui,
@@ -1171,42 +1163,37 @@ impl GuiApp {
                     // Get the actual full cell rect directly from the cell's Ui
                     let cell_rect = ui.max_rect();
 
-                    let cell_width = cell_rect.width();
-                    let indent = indent_levels[cell_info.row_nr as usize];
-                    #[allow(clippy::cast_precision_loss)]
-                    let inset_x = (indent as f32 * 4.0).min(cell_width * 0.3);
+                    // The figure on the right, the bar in what's left of it
+                    let figure_width = 52.0;
+                    let is_selected = selected_rows.contains(row_idx as u32);
                     let mut bar_rect = cell_rect;
-                    bar_rect.min.x += inset_x;
-
-                    // Symmetric vertical centering math
-                    let bar_height = 14.0;
-                    let vertical_margin = (row_height - bar_height) / 2.0;
-                    bar_rect.min.y += vertical_margin;
+                    bar_rect.max.x = (cell_rect.max.x - figure_width).max(cell_rect.min.x);
+                    let bar_height = 6.0;
+                    bar_rect.min.y = (cell_rect.center().y - bar_height / 2.0).round();
                     bar_rect.max.y = bar_rect.min.y + bar_height;
+                    let rounding = bar_height / 2.0;
 
-                    let colored_width = bar_rect.width() * pct;
-                    let mut colored_rect = bar_rect;
-                    colored_rect.max.x = colored_rect.min.x + colored_width;
-
-                    let bg_color = match current_theme {
-                        AppTheme::HighContrast => egui::Color32::from_rgb(45, 45, 45),
-                        _ => ui.visuals().widgets.noninteractive.bg_fill,
-                    };
                     if current_theme == AppTheme::HighContrast {
                         ui.painter().rect(
                             bar_rect,
-                            0.0,
-                            bg_color,
+                            rounding,
+                            egui::Color32::from_rgb(45, 45, 45),
                             egui::Stroke::new(1.0, egui::Color32::from_rgb(235, 235, 235)),
                             egui::StrokeKind::Outside,
                         );
                     } else {
-                        ui.painter().rect_filled(bar_rect, 0.0, bg_color);
+                        ui.painter().rect_filled(
+                            bar_rect,
+                            rounding,
+                            ui.visuals().widgets.inactive.bg_fill,
+                        );
                     }
 
                     if pct > 0.0 {
-                        let ext_color = if node.is_directory() {
-                            egui::Color32::from_rgb(110, 120, 135)
+                        let color = if is_selected {
+                            theme::get_accent()
+                        } else if node.is_directory() {
+                            theme::get_folder_bar()
                         } else {
                             let name = snapshot_string_pool.get(node.name_id).unwrap_or("unknown");
                             let ext = std::path::Path::new(name)
@@ -1216,21 +1203,19 @@ impl GuiApp {
                                 });
                             theme::get_color_for_extension(&ext)
                         };
-                        paint_gradient_rect(
-                            ui.painter(),
-                            colored_rect,
-                            ext_color,
-                            ext_color.linear_multiply(0.75),
-                        );
+                        let mut filled = bar_rect;
+                        filled.max.x = bar_rect.width().mul_add(pct, bar_rect.min.x);
+                        // At least a sliver, so that a small share isn't an empty bar
+                        filled.max.x = filled.max.x.max(bar_rect.min.x + 2.0).min(bar_rect.max.x);
+                        ui.painter().rect_filled(filled, rounding, color);
                     }
 
-                    let text = format!("{:.1}%", pct * 100.0);
                     ui.painter().text(
-                        bar_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        text,
-                        egui::FontId::monospace(10.0),
-                        ui.visuals().widgets.active.text_color(),
+                        cell_rect.right_center(),
+                        egui::Align2::RIGHT_CENTER,
+                        format!("{:.1}%", pct * 100.0),
+                        egui::TextStyle::Body.resolve(ui.style()),
+                        text_color,
                     );
 
                     // Allocate the rect to let egui know we used the area and support hover tooltips
@@ -1242,14 +1227,30 @@ impl GuiApp {
                 if cell_info.col_nr >= 2
                     && let Some((val, _)) = row_data.cell(cell_info.col_nr)
                 {
+                    let is_selected = active_rows
+                        .get(cell_info.row_nr as usize)
+                        .is_some_and(|row| selected_rows.contains(row as u32));
+                    // Sizes lead; dates and "nothing to count" step back
+                    let color = if cell_info.col_nr == 2 {
+                        ui.visuals().strong_text_color()
+                    } else if !is_selected && (cell_info.col_nr >= 6 || val.as_ref() == "-") {
+                        ui.visuals().weak_text_color()
+                    } else {
+                        text_color
+                    };
+                    // Separators are for reading only: copied and filtered cells keep plain digits
+                    let text = match val.parse::<u64>() {
+                        Ok(count) if (3..=5).contains(&cell_info.col_nr) => {
+                            format_with_commas(count)
+                        }
+                        _ => val.to_string(),
+                    };
                     let response = ui
-                        .horizontal(|ui| {
+                        .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(val.as_ref()).color(text_color),
-                                )
-                                .selectable(false)
-                                .wrap_mode(egui::TextWrapMode::Truncate),
+                                egui::Label::new(egui::RichText::new(text).color(color))
+                                    .selectable(false)
+                                    .wrap_mode(egui::TextWrapMode::Truncate),
                             );
                         })
                         .response;
@@ -1281,15 +1282,21 @@ impl GuiApp {
         );
 
         delegate.header_menu_anchor = egui_table_kit::header::HeaderMenuAnchor::Cursor;
-        delegate.striped = true;
-        delegate.striping_color = Some(match current_theme {
-            AppTheme::HighContrast => egui::Color32::from_rgb(30, 30, 30),
-            AppTheme::Light => egui::Color32::from_rgb(235, 235, 240),
-            AppTheme::Dark => egui::Color32::from_rgb(32, 36, 48),
-        });
+        let high_contrast = current_theme == AppTheme::HighContrast;
+        delegate.striped = high_contrast;
+        delegate.striping_color = Some(egui::Color32::from_rgb(30, 30, 30));
+        delegate.header_bg_color = Some(theme::get_table_header());
+        // The selected row's edge and fill mark it already. The outline stays on the row last
+        // clicked, wherever the selection has gone since (from the treemap, say).
+        delegate.focus_outline = high_contrast;
+        delegate.selected_edge = Some(egui::Stroke::new(3.0, theme::get_accent()));
 
-        let bright_gray = egui::Color32::from_rgb(180, 180, 180);
-        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = bright_gray;
+        // The dividers show where columns can be resized; only high contrast makes them bright.
+        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = if high_contrast {
+            egui::Color32::from_rgb(180, 180, 180)
+        } else {
+            theme::get_stroke_border()
+        };
 
         delegate.row_height = row_height;
 
@@ -1301,7 +1308,16 @@ impl GuiApp {
             egui::vec2(ui.available_width(), table_height),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
+                let header = egui::Rect::from_min_size(
+                    ui.cursor().min,
+                    egui::vec2(ui.available_width(), row_height),
+                );
                 table.show(ui, &mut delegate);
+                ui.painter().hline(
+                    header.x_range(),
+                    header.bottom(),
+                    egui::Stroke::new(1.0, theme::get_stroke_border()),
+                );
             },
         );
 
@@ -1692,7 +1708,7 @@ impl GuiApp {
                                 |ui| {
                                     ui.set_min_width(ui.available_width());
                                     if is_dir {
-                                        ui.label(format!("{items_count}"));
+                                        ui.label(format_with_commas(u64::from(items_count)));
                                     } else {
                                         ui.label("-");
                                     }
@@ -1707,7 +1723,7 @@ impl GuiApp {
                                 |ui| {
                                     ui.set_min_width(ui.available_width());
                                     if is_dir {
-                                        ui.label(format!("{files_count}"));
+                                        ui.label(format_with_commas(u64::from(files_count)));
                                     } else {
                                         ui.label("-");
                                     }
@@ -1722,7 +1738,7 @@ impl GuiApp {
                                 |ui| {
                                     ui.set_min_width(ui.available_width());
                                     if is_dir {
-                                        ui.label(format!("{subdirs_count}"));
+                                        ui.label(format_with_commas(u64::from(subdirs_count)));
                                     } else {
                                         ui.label("-");
                                     }
@@ -2023,7 +2039,7 @@ fn get_unix_metadata(path_str: &str) -> Option<(String, String, String)> {
     Some((user, group, perm_str))
 }
 
-fn format_with_commas(n: u64) -> String {
+pub(crate) fn format_with_commas(n: u64) -> String {
     let s = n.to_string();
     let mut result = String::new();
     let len = s.len();
@@ -2034,38 +2050,6 @@ fn format_with_commas(n: u64) -> String {
         result.push(c);
     }
     result
-}
-
-fn paint_gradient_rect(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    left_color: egui::Color32,
-    right_color: egui::Color32,
-) {
-    let mut mesh = egui::Mesh::default();
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.left_top(),
-        uv: egui::epaint::WHITE_UV,
-        color: left_color,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.right_top(),
-        uv: egui::epaint::WHITE_UV,
-        color: right_color,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.right_bottom(),
-        uv: egui::epaint::WHITE_UV,
-        color: right_color,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.left_bottom(),
-        uv: egui::epaint::WHITE_UV,
-        color: left_color,
-    });
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    painter.add(mesh);
 }
 
 fn draw_action_button(

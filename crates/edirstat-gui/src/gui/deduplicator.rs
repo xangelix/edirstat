@@ -189,7 +189,7 @@ impl super::GuiApp {
                     );
                 } else if !progress_snap.name.is_empty() && progress_snap.name != "Deduplicator" {
                     ui.colored_label(
-                        crate::colors::COLOR_SCAN_COMPLETE,
+                        crate::colors::get_color_scan_complete(),
                         progress_snap.name.as_str(),
                     );
                 }
@@ -776,7 +776,7 @@ impl super::GuiApp {
                                 if is_original {
                                     // Display the original group-sum reclaimable value in standard green
                                     ui.colored_label(
-                                        crate::colors::COLOR_SCAN_COMPLETE,
+                                        crate::colors::get_color_scan_complete(),
                                         &reclaimable_str,
                                     );
                                 } else {
