@@ -43,6 +43,10 @@ impl ScanController for EngineScanController {
             tx,
         ) {
             Ok(_) => {
+                // Raised here, not only by the coordinator's thread: until that one runs, the
+                // window would take the scan it just started for a finished one.
+                self.shared_state.is_scanning.store(true, Ordering::SeqCst);
+
                 // Launch Coordinator in background
                 let mut coordinator = Coordinator::new(rx, self.shared_state.clone());
                 let shared_state = self.shared_state.clone();

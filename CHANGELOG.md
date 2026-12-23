@@ -23,10 +23,12 @@
 - **📦 egui v0.38:** Upgraded the UI stack to egui v0.38, with `egui_plot` v0.39, `egui-table-kit` v0.11, and `egui-async` v0.9. Icons and emoji keep egui's monochrome fonts (no longer on by default since egui v0.37), so they still take the interface's colors and look the same on every platform.
 - **🎨 New look:** The logo's colors on slate, Inter for the text, and an explorer table with right-aligned numbers, separators, and share bars with their figure beside them. The window no longer redraws without pause while something is selected.
 - **🗺️ Treemap with names:** Folders and files are labeled in the treemap, the six largest file extensions each have a color that color-blind readers can tell apart too, and folders of many small files show as one hatched block with their file count. Blocks are flat by default; the gradients are still in the View menu. A **Classic** button above the treemap brings back the old one, with its own colors and style.
+- **☀️ Light theme, reworked:** White content between gray bars, darker secondary text, dark toolbar icons, outlines on every button, checkbox and text field, and softer treemap colors. Warnings that were yellow on white can be read.
 - **🔤 System fonts for other scripts:** File names in scripts that Inter lacks are drawn with the operating system's fonts on Windows, macOS and Linux. The web version keeps its embedded Noto fonts.
 
 ### Fixed
 
+- **⏱️ Scan time of 0.000 s:** The window could take a scan it had just started for a finished one, and then showed no time for it and looked for cleanups in an empty scan.
 - **🔗 Hard links in MFT scans:** Every name of a hard-linked file is listed, including several names in one folder, which collapsed into one.
 - **📏 File sizes in MFT scans:** Files whose data lives in an MFT extension record (large, heavily fragmented files) show their size instead of 0 B, and sizes come from the file's data rather than the copy NTFS keeps, and lets go stale, in its name record.
 - **💽 4 KiB MFT records:** Volumes formatted with 4 KiB file records (common on 4Kn disks) are scanned; every record used to be rejected, and the scan found nothing.

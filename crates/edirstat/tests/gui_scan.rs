@@ -8,6 +8,31 @@ use edirstat::{
     traversal::TraversalEngine,
 };
 
+/// A scan counts as running from the moment it is started, so the window never takes it for a
+/// finished one before its threads are up.
+#[test]
+fn test_scan_is_running_once_started() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = std::env::current_dir()?
+        .join("target")
+        .join("test_scan_is_running");
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join("file.txt"), b"x")?;
+
+    for _ in 0..50 {
+        let shared_state = Arc::new(SharedState::new());
+        let engine = Arc::new(TraversalEngine::new(shared_state.scan_stats.clone()));
+        let scanner = EngineScanController::new(engine, shared_state.clone());
+        edirstat::gui::ScanController::start_scan(&scanner, dir.clone(), false);
+        assert!(
+            shared_state.is_scanning.load(Ordering::SeqCst)
+                || !shared_state.current_snapshot.load().nodes.is_empty(),
+            "started, but neither running nor done"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(())
+}
+
 /// Test a `GuiApp` given an initial directory path drives the native `ScanController`
 /// (traversal engine + coordinator) and receives the published snapshot.
 #[test]
