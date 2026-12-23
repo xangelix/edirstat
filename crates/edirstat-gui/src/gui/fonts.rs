@@ -4,8 +4,12 @@
 //!   font, subsetted by `scripts/subset_fonts.py` to the Latin, Greek and
 //!   Cyrillic scripts and the weights from regular to bold, with figures of one
 //!   width, so that numbers line up down a column.
-//! - Code is Hack, and icons are egui's emoji fonts and a subset of Noto's
-//!   symbols, tinted like text.
+//! - Icons are [Phosphor](https://phosphoricons.com)'s thin lines, tinted like
+//!   text. The app writes them as the emoji they are closest to, and
+//!   `scripts/subset_fonts.py` maps those to the icons, so any text can have
+//!   them, translations included.
+//! - Code is Hack, and symbols that aren't among the icons come from egui's
+//!   emoji fonts and a subset of Noto's.
 //! - Other scripts (Arabic, Bengali, Chinese, Devanagari, Japanese, Korean) come
 //!   from the operating system on native: eframe's `system_fonts` finds a font
 //!   for whatever a file name holds. A web page can't read those, so the web
@@ -18,6 +22,11 @@ use eframe::egui::{self, FontData, FontDefinitions, FontFamily, FontId, FontTwea
 
 /// Inter, variable from 400 to 700 (`wght`).
 const INTER: &[u8] = include_bytes!("../../assets/fonts/Inter-Variable.ttf");
+
+/// Phosphor's icons, under the characters the app writes them as.
+const ICONS: &[u8] = include_bytes!("../../assets/fonts/Phosphor-Regular.ttf");
+/// How far down they sit, as a share of their size, to be level with the text around them.
+const ICON_DROP: f32 = 0.16;
 
 /// Noto's symbols, subsetted to the app's own: key names (⌘, ⏎) and a few icons.
 const SYMBOLS: &[u8] = include_bytes!("../../assets/fonts/NotoSansSymbols2-Regular.ttf");
@@ -70,6 +79,13 @@ fn definitions() -> FontDefinitions {
     fonts
         .font_data
         .insert(SEMIBOLD_NAME.to_owned(), Arc::new(semibold));
+    fonts.font_data.insert(
+        "Phosphor-Regular".to_owned(),
+        Arc::new(FontData::from_static(ICONS).tweak(FontTweak {
+            y_offset_factor: ICON_DROP,
+            ..FontTweak::default()
+        })),
+    );
     // The scales are egui's own, which bring the icons to the size of the text around them.
     for (name, bytes, scale) in [
         ("Inter", INTER, 1.0),
@@ -87,6 +103,7 @@ fn definitions() -> FontDefinitions {
     }
 
     let icons = [
+        "Phosphor-Regular",
         "egui-icons",
         "NotoEmoji-Regular",
         "emoji-icon-font",
@@ -185,6 +202,24 @@ mod tests {
                     "Missing glyph in installed fonts for char {c:?} (U+{:04X}) from Fluent corpus! Run scripts/update_fonts.sh to update font subsets.",
                     c as u32
                 );
+            }
+        });
+    }
+
+    /// Phosphor draws every icon in the translations: one it lacks would come from another font,
+    /// in another style. It goes in `ICONS` in `scripts/subset_fonts.py`.
+    #[test]
+    fn icons_are_all_phosphor() {
+        let mut fonts = FontDefinitions::empty();
+        let data = FontData::from_static(ICONS);
+        fonts.font_data.insert("icons".to_owned(), data.into());
+        let family = FontFamily::Proportional;
+        fonts.families.insert(family, vec!["icons".to_owned()]);
+        context(fonts).fonts_mut(|fonts| {
+            let font_id = egui::FontId::proportional(14.0);
+            let is_icon = |c: &char| matches!(*c, 'ℹ' | '\u{2300}'..='\u{2bff}' | '\u{1f000}'..);
+            for c in crate::CHARSET.chars().filter(is_icon) {
+                assert!(fonts.has_glyph(&font_id, c), "{c:?} (U+{:04X})", c as u32);
             }
         });
     }

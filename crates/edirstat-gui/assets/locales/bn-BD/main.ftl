@@ -4,9 +4,9 @@ view = ভিউ
 help = সহায়তা
 
 # Menu Bar Actions
-new-scan = 📁 নতুন স্ক্যান
+new-scan = 🔍 নতুন স্ক্যান
 save-snapshot = 💾 স্ন্যাপশট সংরক্ষণ করুন
-load-snapshot = 📖 স্ন্যাপশট লোড করুন
+load-snapshot = 📂 স্ন্যাপশট লোড করুন
 
 # Menu Bar Status
 idle = নিষ্ক্রিয়
@@ -15,7 +15,7 @@ idle = নিষ্ক্রিয়
 monospace-paths = 🅰 মোনোস্পেস পাথ
 highlight-duplicates = ✨ ডুপ্লিকেট হাইলাইট করুন
 treemap-borders = 🔳 ট্রিম্যাপ বর্ডার
-treemap-style =  ট্রিম্যাপ স্টাইল
+treemap-style =  ট্রিম্যাপ স্টাইল
 treemap-classic = ক্লাসিক
 treemap-style-flat = সমতল
 treemap-style-vertical = উল্লম্ব গ্রেডিয়েন্ট
@@ -29,11 +29,10 @@ language = 💬 ভাষা
 layout-mode = লেআউট মোড:
 classic-layout = ক্লাসিক লেআউট
 windirstat-layout = WinDirStat লেআউট
-vis-mode-treemap = 📊 ট্রিম্যাপ
-vis-mode-plots = 📈 প্লট
+vis-mode-treemap = 🔲 ট্রিম্যাপ
+vis-mode-plots = 📊 প্লট
 select-plot-label = প্লট নির্বাচন করুন:
 vis-mode-deduplicator = 👥 ডুপ্লিকেট ফাইল অনুসন্ধানকারী
-search-filter-label = 🔍 ফিল্টার:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,25 +57,19 @@ web-not-available = ওয়েব সংস্করণে এই ফিচা
 
 # Status Indicators
 scanning-disk = ডিস্ক স্ক্যান করা হচ্ছে...
-scan-complete = স্ক্যান সম্পন্ন
+scan-complete = ✓ স্ক্যান সম্পন্ন
 scan-cancelled = স্ক্যান বাতিল করা হয়েছে
-path-label = পাথ: { $path }
 worker-threads = ⚡ { $count } ওয়ার্কার থ্রেড
 worker-threads-hover = ডিরেক্টরি ট্রাভার্সালের জন্য বরাদ্দ করা সমান্তরাল, ওয়ার্ক-স্টিলিং CPU কোরের সংখ্যা।
 
 # Stats Panel (Bottom)
-directories-count = 📁 ডিরেক্টরি: { $count }
-files-count = 📄 ফাইল: { $count }
-total-size = 💾 মোট আকার: { $size }
-elapsed-time = ⏱ সময়: { $time }
-scan-speed = ⚡ গতি: { $speed }/s
+directories-count = ডিরেক্টরি: { $count }
+files-count = ফাইল: { $count }
+total-size = { $size }
+elapsed-time = সময়: { $time }
+scan-speed = গতি: { $speed }/s
 
 # Selection Info
-selection-path = নির্বাচন: { $path }
-selection-items = নির্বাচন: { $count ->
-    [one] 1টি আইটেম
-   *[other] { $count }টি আইটেম
-}
 
 # Plot Types
 plot-size-distribution = 📊 ফাইলের আকারের বণ্টন
@@ -150,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ বিবরণ
 explorer-deselect-hover = আইটেমগুলোর নির্বাচন বাতিল করুন
-explorer-deselect-single-hover = আইটেমের নির্বাচন বাতিল করুন
 explorer-selected-items-count = { $count ->
     [one] 1টি আইটেম নির্বাচিত
    *[other] { $count }টি আইটেম নির্বাচিত
 }
-explorer-total-size = মোট আকার: { $size }
-explorer-files = ফাইল: { $count }
-explorer-directories = ডিরেক্টরি: { $count }
 explorer-actions-title = অ্যাকশন
 explorer-actions-operations = অপারেশন:
 explorer-action-refresh-hover = নির্বাচিত সব ডিরেক্টরি সাবট্রি রিফ্রেশ করুন
 explorer-grid-type = ধরন:
 explorer-grid-size = আকার:
-explorer-grid-bytes = বাইট:
 explorer-grid-items = আইটেম:
 explorer-grid-files = ফাইল:
 explorer-grid-subdirs = সাবডিরেক্টরি:
@@ -204,7 +191,7 @@ zoom-up-level = ⏶ এক স্তর উপরে যান
 zoom-empty-dir = ডিরেক্টরি খালি
 
 # --- Extensions Panel ---
-extensions-header = 📂 এক্সটেনশন
+extensions-header = এক্সটেনশন
 extensions-empty = এখনও কোনো পরিসংখ্যান সংগৃহীত হয়নি।
 extensions-hover-files = ফাইল: { $count }
 
@@ -518,7 +505,7 @@ badge-docker-vm = Docker ভার্চুয়াল ডিস্ক
 badge-docker-area = Docker { $area } স্টোরেজ
 
 # Cleanup
-vis-mode-cleanup = 🗑 পরিষ্কার
+vis-mode-cleanup = 🧹 পরিষ্কার
 cleanup-desc = এই স্ক্যানে পাওয়া পরিচিত ডিরেক্টরি যেগুলোর জায়গা ফেরত পাওয়া যায়: বিল্ড ফাইল ও ক্যাশ যা ট্র্যাশে সরানো যায়, এবং সিস্টেম ক্যাশ যা নিজস্ব টুল দিয়ে পরিষ্কার করাই ভালো।
 cleanup-summary = { $count }টি অবস্থান থেকে { $size } খালি করা যায়
 cleanup-regenerable-total = { $size } সরাসরি পুনরুদ্ধারযোগ্য
@@ -591,3 +578,20 @@ cleanup-hint-rebuild = প্রয়োজনে আবার তৈরি হ
 cleanup-hint-venv = প্রকল্পের প্রয়োজনীয়তা থেকে আবার তৈরি হয়।
 cleanup-hint-packages = আর ইনস্টল নেই এমন প্যাকেজ সরায়।
 cleanup-hint-journal = সর্বশেষ 100 MB রাখে।
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = ফাইল ও ফোল্ডার ফিল্টার করুন
+color-by = রঙের ভিত্তি
+color-by-type = ধরন
+color-by-age = বয়স
+color-by-folder = ফোল্ডার
+extensions-other = বাকি সব
+details-bytes = { $count } বাইট
+details-share = এই স্ক্যানের { $share }
+status-selected = { $size } নির্বাচিত
+age-month = ১ মাসের কম
+age-half-year = ১–৬ মাস
+age-year = ৬–১২ মাস
+age-two-years = ১–২ বছর
+age-older = ২ বছরের বেশি
+age-unknown = তারিখ নেই

@@ -450,6 +450,8 @@ impl GuiApp {
             self.table_state
                 .columns
                 .resize_with(8, egui_table_kit::header::ColumnState::default);
+            // A folder's entries come sorted by size, the largest first
+            self.table_state.columns[2].sort_up = Some(false);
         }
         let mut options = SearchOptions::empty();
         options.set(SearchOptions::CASE_INSENSITIVE, !self.filter_case_sensitive);
@@ -763,17 +765,20 @@ impl GuiApp {
         ui.style_mut().interaction.selectable_labels = false;
 
         let row_height = 28.0;
+        // Dates fit whatever their format, at 13 digits a side
+        let sample = crate::time_utils::format_epoch(1_999_999_999, &self.time_format);
+        let date_width = (super::text_width(ui, &sample) + 24.0).clamp(100.0, 300.0);
 
         let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
 
         let columns = vec![
             // The name takes the width the other columns leave, as panels open and close
             egui_table_kit::layout::Column::new(320.0)
-                .range(260.0..=f32::INFINITY)
+                .range(200.0..=f32::INFINITY)
                 .resizable(true)
                 .remainder(true)
                 .shrinks(true),
-            egui_table_kit::layout::Column::new(120.0)
+            egui_table_kit::layout::Column::new(148.0)
                 .range(80.0..=400.0)
                 .resizable(true),
             egui_table_kit::layout::Column::new(92.0)
@@ -788,10 +793,10 @@ impl GuiApp {
             egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(166.0)
+            egui_table_kit::layout::Column::new(date_width)
                 .range(100.0..=300.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(166.0)
+            egui_table_kit::layout::Column::new(date_width)
                 .range(100.0..=300.0)
                 .resizable(true),
         ];
@@ -867,17 +872,26 @@ impl GuiApp {
                         ),
                     );
 
-                    let cleaned_name = if node.parent_opt().is_none() {
+                    // The root's name is its whole path, which the header has already
+                    let is_root = node.parent_opt().is_none();
+                    let cleaned_name = if is_root {
                         crate::arena::clean_unc_path(name)
                     } else {
                         std::borrow::Cow::Borrowed(name)
                     };
-                    let mut rich_name = egui::RichText::new(&*cleaned_name);
+                    let shown_name = if is_root {
+                        super::chrome::last_part(&cleaned_name)
+                    } else {
+                        &cleaned_name
+                    };
+                    let mut rich_name = egui::RichText::new(shown_name);
                     if monospace_paths {
                         rich_name = rich_name.monospace();
+                    } else if is_root || is_selected {
+                        rich_name = rich_name.font(super::fonts::semibold(13.0));
                     }
                     if is_selected {
-                        rich_name = rich_name.strong().color(text_color);
+                        rich_name = rich_name.color(text_color);
                     } else if is_duplicate {
                         rich_name = rich_name.color(theme::get_light_red());
                     } else if node.is_dataless() {
@@ -896,7 +910,10 @@ impl GuiApp {
                                 egui::vec2(name_width, ui.spacing().interact_size.y),
                                 |ui| {
                                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                                    ui.label(rich_name);
+                                    let label = ui.label(rich_name);
+                                    if is_root {
+                                        label.on_hover_text(&*cleaned_name);
+                                    }
                                 },
                             );
                         })
@@ -1003,10 +1020,14 @@ impl GuiApp {
                         }
                         _ => val.to_string(),
                     };
+                    let mut text = egui::RichText::new(text);
+                    if cell_info.col_nr == 2 {
+                        text = text.font(super::fonts::semibold(13.0));
+                    }
                     let response = ui
                         .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add(
-                                egui::Label::new(egui::RichText::new(text).color(color))
+                                egui::Label::new(text.color(color))
                                     .selectable(false)
                                     .wrap_mode(egui::TextWrapMode::Truncate),
                             );
@@ -1044,17 +1065,19 @@ impl GuiApp {
         delegate.striped = high_contrast;
         delegate.striping_color = Some(egui::Color32::from_rgb(30, 30, 30));
         delegate.header_bg_color = Some(theme::get_table_header());
+        delegate.header_text_color = Some(theme::get_ink_weak());
         // The selected row's edge and fill mark it already. The outline stays on the row last
         // clicked, wherever the selection has gone since (from the treemap, say).
         delegate.focus_outline = high_contrast;
         delegate.selected_edge = Some(egui::Stroke::new(3.0, theme::get_accent()));
 
-        // The dividers show where columns can be resized; only high contrast makes them bright.
-        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = if high_contrast {
-            egui::Color32::from_rgb(180, 180, 180)
-        } else {
-            theme::get_stroke_border()
-        };
+        // The lines between columns only show under the pointer, where they can be dragged; high
+        // contrast has them all.
+        theme::hide_column_lines(ui);
+        if high_contrast {
+            ui.visuals_mut().widgets.noninteractive.bg_stroke.color =
+                egui::Color32::from_rgb(180, 180, 180);
+        }
 
         delegate.row_height = row_height;
 
@@ -1198,54 +1221,22 @@ impl GuiApp {
             }
         }
 
-        let total_size_str = prettier_bytes::ByteFormatter::new()
-            .format(total_size)
-            .to_string();
-
+        let title = t!("explorer-selected-items-count", { "count" => count });
         ui.vertical(|ui| {
-            ui.horizontal(|ui| {
-                ui.heading(
-                    egui::RichText::new(t!("explorer-details-header"))
-                        .strong()
-                        .color(ui.visuals().strong_text_color()),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let deselect_btn = ui
-                        .scope(|ui| {
-                            ui.style_mut().visuals.button_frame = false;
-                            ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                                egui::Stroke::new(1.0f32, egui::Color32::from_rgb(239, 68, 68));
-                            ui.button("❌")
-                        })
-                        .inner
-                        .on_hover_text(t!("explorer-deselect-hover"));
-                    if deselect_btn.clicked() {
-                        self.table_state.selected_rows.clear();
-                        self.focus_node_idx = None;
-                    }
-                });
-            });
-            ui.separator();
+            if details_header(ui, "☑", None, &title, &title) {
+                self.table_state.selected_rows.clear();
+                self.focus_node_idx = None;
+            }
 
             ui.vertical(|ui| {
-                ui.label(
-                    egui::RichText::new(t!("explorer-selected-items-count", {
-                        "count" => count
-                    }))
-                    .strong()
-                    .size(16.0),
-                );
-                ui.add_space(8.0);
-
-                ui.label(t!("explorer-total-size", {
-                    "size" => total_size_str.as_str()
-                }));
-                ui.label(t!("explorer-files", {
-                    "count" => format_with_commas(files)
-                }));
-                ui.label(t!("explorer-directories", {
-                    "count" => format_with_commas(directories)
-                }));
+                ui.set_max_width(ui.available_width() - 8.0);
+                details_size(ui, total_size, snapshot.nodes[0].size);
+                for (name, count) in [
+                    (t!("explorer-grid-files"), files),
+                    (t!("explorer-grid-subdirs"), directories),
+                ] {
+                    details_field(ui, &name, &format_with_commas(count));
+                }
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
@@ -1363,47 +1354,26 @@ impl GuiApp {
         };
 
         ui.vertical(|ui| {
-            // Header with Close Button
-            ui.horizontal(|ui| {
-                ui.heading(
-                    egui::RichText::new(t!("explorer-details-header"))
-                        .strong()
-                        .color(ui.visuals().strong_text_color()),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let deselect_btn = ui
-                        .scope(|ui| {
-                            ui.style_mut().visuals.button_frame = false;
-                            ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                                egui::Stroke::new(1.0f32, egui::Color32::from_rgb(239, 68, 68));
-                            ui.button("❌")
-                        })
-                        .inner
-                        .on_hover_text(t!("explorer-deselect-single-hover"));
-                    if deselect_btn.clicked() {
-                        self.table_state.selected_rows.clear();
-                        self.focus_node_idx = None;
-                    }
-                });
-            });
-            ui.separator();
+            // The name, and the button that closes the panel
+            let docker_badge = self.docker_badge_context();
+            let full_path = snapshot.get_full_path(node_idx);
+            let (icon, badge_tooltip) = node_badge(node, docker_badge.as_deref(), &full_path);
+            let title = if node.parent_opt().is_none() {
+                super::chrome::last_part(&cleaned_name)
+            } else {
+                &cleaned_name
+            };
+            if details_header(ui, icon, badge_tooltip, title, &cleaned_name) {
+                self.table_state.selected_rows.clear();
+                self.focus_node_idx = None;
+            }
 
             egui::ScrollArea::vertical().show(ui, |ui| {
+                // Room for the scroll bar
+                ui.set_max_width(ui.available_width() - 8.0);
                 ui.vertical(|ui| {
-                    // Large Icon and Name
-                    ui.horizontal(|ui| {
-                        let docker_badge = self.docker_badge_context();
-                        let full_path = snapshot.get_full_path(node_idx);
-                        let (icon, badge_tooltip) =
-                            node_badge(node, docker_badge.as_deref(), &full_path);
-                        let icon_label = ui.label(egui::RichText::new(icon).size(24.0));
-                        if let Some(tooltip) = badge_tooltip {
-                            icon_label.on_hover_text(tooltip);
-                        }
-                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-                        ui.label(egui::RichText::new(&*cleaned_name).strong().size(14.0));
-                    });
-                    ui.add_space(8.0);
+                    let whole = snapshot.nodes[0].size;
+                    details_size(ui, node.size, whole);
 
                     let files_count = if is_dir { node.file_count } else { 0 };
                     let subdirs_count = if is_dir {
@@ -1413,168 +1383,64 @@ impl GuiApp {
                     };
                     let items_count = files_count + subdirs_count;
 
-                    // Grid layout for fields to align nicely
-                    egui::Grid::new("file_details_grid")
-                        .num_columns(2)
-                        .spacing([12.0, 8.0])
-                        .striped(true)
-                        .show(ui, |ui| {
-                            // Type field
-                            ui.weak(t!("explorer-grid-type"));
-                            let type_str = if node.has_no_permission() {
-                                t!("badge-permission-denied")
-                            } else if node.is_dataless() {
-                                t!("badge-dataless-cloud")
-                            } else if is_sym {
-                                t!("type-symlink")
-                            } else if node.is_special() {
-                                t!("badge-special-file")
-                            } else if is_dir {
-                                t!("type-directory")
+                    let type_str = if node.has_no_permission() {
+                        t!("badge-permission-denied")
+                    } else if node.is_dataless() {
+                        t!("badge-dataless-cloud")
+                    } else if is_sym {
+                        t!("type-symlink")
+                    } else if node.is_special() {
+                        t!("badge-special-file")
+                    } else if is_dir {
+                        t!("type-directory")
+                    } else {
+                        t!("type-file")
+                    };
+
+                    let field = |ui: &mut egui::Ui, name: &str, value: &str| {
+                        details_field(ui, name, value);
+                    };
+                    // A plain folder's icon says what it is
+                    if !is_dir || node.has_no_permission() || is_sym {
+                        field(ui, &t!("explorer-grid-type"), &type_str);
+                    }
+                    if is_dir {
+                        for (name, count) in [
+                            (t!("explorer-grid-items"), items_count),
+                            (t!("explorer-grid-files"), files_count),
+                            (t!("explorer-grid-subdirs"), subdirs_count),
+                        ] {
+                            field(ui, &name, &format_with_commas(u64::from(count)));
+                        }
+                    }
+                    let modified =
+                        crate::time_utils::format_epoch(node.modified_timestamp, &self.time_format);
+                    field(ui, &t!("explorer-hdr-modified"), &modified);
+
+                    // Unix-only details (User, Group, Permissions)
+                    #[cfg(unix)]
+                    {
+                        // Retrieve or populate cache
+                        let needs_update = self
+                            .unix_metadata_cache
+                            .as_ref()
+                            .is_none_or(|(cached_idx, _, _, _)| *cached_idx != node_idx);
+
+                        if needs_update {
+                            let full_path = snapshot.get_full_path(node_idx);
+                            if let Some((user, group, perm)) = get_unix_metadata(&full_path) {
+                                self.unix_metadata_cache = Some((node_idx, user, group, perm));
                             } else {
-                                t!("type-file")
-                            };
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.label(type_str);
-                                },
-                            );
-                            ui.end_row();
-
-                            // Size field
-                            ui.weak(t!("explorer-grid-size"));
-                            let formatted_size = prettier_bytes::ByteFormatter::new()
-                                .format(node.size)
-                                .to_string();
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.label(formatted_size);
-                                },
-                            );
-                            ui.end_row();
-
-                            // Bytes field
-                            ui.weak(t!("explorer-grid-bytes"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.label(format_with_commas(node.size));
-                                },
-                            );
-                            ui.end_row();
-
-                            // Items
-                            ui.weak(t!("explorer-grid-items"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    if is_dir {
-                                        ui.label(format_with_commas(u64::from(items_count)));
-                                    } else {
-                                        ui.label("-");
-                                    }
-                                },
-                            );
-                            ui.end_row();
-
-                            // Files
-                            ui.weak(t!("explorer-grid-files"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    if is_dir {
-                                        ui.label(format_with_commas(u64::from(files_count)));
-                                    } else {
-                                        ui.label("-");
-                                    }
-                                },
-                            );
-                            ui.end_row();
-
-                            // Subdirs
-                            ui.weak(t!("explorer-grid-subdirs"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    if is_dir {
-                                        ui.label(format_with_commas(u64::from(subdirs_count)));
-                                    } else {
-                                        ui.label("-");
-                                    }
-                                },
-                            );
-                            ui.end_row();
-
-                            // Unix-only details (User, Group, Permissions)
-                            #[cfg(unix)]
-                            {
-                                // Retrieve or populate cache
-                                let needs_update = self
-                                    .unix_metadata_cache
-                                    .as_ref()
-                                    .is_none_or(|(cached_idx, _, _, _)| *cached_idx != node_idx);
-
-                                if needs_update {
-                                    let full_path = snapshot.get_full_path(node_idx);
-                                    if let Some((user, group, perm)) = get_unix_metadata(&full_path)
-                                    {
-                                        self.unix_metadata_cache =
-                                            Some((node_idx, user, group, perm));
-                                    } else {
-                                        self.unix_metadata_cache = None;
-                                    }
-                                }
-
-                                if let Some((_, user, group, perm)) = &self.unix_metadata_cache {
-                                    ui.weak(t!("explorer-grid-user"));
-                                    ui.allocate_ui(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            ui.spacing().interact_size.y,
-                                        ),
-                                        |ui| {
-                                            ui.set_min_width(ui.available_width());
-                                            ui.label(user);
-                                        },
-                                    );
-                                    ui.end_row();
-
-                                    ui.weak(t!("explorer-grid-group"));
-                                    ui.allocate_ui(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            ui.spacing().interact_size.y,
-                                        ),
-                                        |ui| {
-                                            ui.set_min_width(ui.available_width());
-                                            ui.label(group);
-                                        },
-                                    );
-                                    ui.end_row();
-
-                                    ui.weak(t!("explorer-grid-permissions"));
-                                    ui.allocate_ui(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            ui.spacing().interact_size.y,
-                                        ),
-                                        |ui| {
-                                            ui.set_min_width(ui.available_width());
-                                            ui.label(perm);
-                                        },
-                                    );
-                                    ui.end_row();
-                                }
+                                self.unix_metadata_cache = None;
                             }
-                        });
+                        }
+
+                        if let Some((_, user, group, permissions)) = &self.unix_metadata_cache {
+                            field(ui, &t!("explorer-grid-user"), user);
+                            field(ui, &t!("explorer-grid-group"), group);
+                            field(ui, &t!("explorer-grid-permissions"), permissions);
+                        }
+                    }
 
                     ui.add_space(12.0);
                     ui.separator();
@@ -1818,6 +1684,94 @@ pub(crate) fn format_with_commas(n: u64) -> String {
         result.push(c);
     }
     result
+}
+
+/// The top of the details: what is selected, and a button that ends that; whether it was clicked.
+fn details_header(
+    ui: &mut egui::Ui,
+    icon: &str,
+    icon_hint: Option<std::borrow::Cow<'static, str>>,
+    title: &str,
+    full_title: &str,
+) -> bool {
+    let row = ui.horizontal(|ui| {
+        let icon = ui.label(egui::RichText::new(icon).size(17.0).weak());
+        if let Some(hint) = icon_hint {
+            icon.on_hover_text(hint);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let close = ui
+                .scope(|ui| {
+                    ui.style_mut().visuals.button_frame = false;
+                    ui.style_mut().visuals.widgets.hovered.fg_stroke.color =
+                        theme::get_warning_red();
+                    ui.button("❌")
+                })
+                .inner
+                .on_hover_text(t!("explorer-deselect-hover"))
+                .clicked();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let title = egui::RichText::new(title)
+                    .font(super::fonts::semibold(15.0))
+                    .color(ui.visuals().strong_text_color());
+                ui.add(egui::Label::new(title).truncate())
+                    .on_hover_text(full_title);
+            });
+            close
+        })
+        .inner
+    });
+    ui.add_space(6.0);
+    row.inner
+}
+
+/// The size of the selection, and its share of the scan's `whole`.
+fn details_size(ui: &mut egui::Ui, size: u64, whole: u64) {
+    ui.spacing_mut().item_spacing.y = 4.0;
+    let formatted = prettier_bytes::ByteFormatter::new()
+        .format(size)
+        .to_string();
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(formatted)
+                .font(super::fonts::semibold(27.0))
+                .color(ui.visuals().strong_text_color()),
+        )
+        .truncate(),
+    );
+    ui.weak(t!("details-bytes", { "count" => format_with_commas(size) }));
+    ui.add_space(6.0);
+
+    #[allow(clippy::cast_precision_loss)]
+    let share = (size as f32 / whole.max(1) as f32).clamp(0.0, 1.0);
+    let (bar, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 6.0), egui::Sense::hover());
+    let track = ui.visuals().widgets.inactive.bg_fill;
+    ui.painter().rect_filled(bar, 3.0, track);
+    let mut filled = bar;
+    filled.max.x = (bar.width().mul_add(share, bar.min.x)).max(bar.min.x + 2.0);
+    ui.painter().rect_filled(filled, 3.0, theme::get_accent());
+    ui.add_space(2.0);
+    let share = format!("{:.1}%", share * 100.0);
+    ui.weak(t!("details-share", { "share" => share }));
+    ui.add_space(8.0);
+}
+
+/// A line of the details: its name on the left, its value on the right.
+fn details_field(ui: &mut egui::Ui, name: &str, value: &str) {
+    // The names end in a colon in some languages' style, which the two sides don't need
+    let name = name.trim_end_matches([':', '：', ' ', '\u{a0}', '\u{202f}']);
+    let size = egui::vec2(ui.available_width(), 21.0);
+    ui.allocate_ui_with_layout(
+        size,
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.weak(name);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(value).truncate());
+            });
+        },
+    );
 }
 
 fn draw_action_button(

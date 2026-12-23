@@ -750,6 +750,7 @@ impl super::GuiApp {
         let state = &mut self.cleanup_view.table_state;
         let command_tx = self.command_tx.clone();
         let is_native = crate::IS_NATIVE;
+        crate::colors::hide_column_lines(ui);
         let output = TableKit::new(CLEANUP_TABLE_ID, &provider, state)
             .with_columns(cleanup_table_columns())
             // 28px rows: the trash/delete action cells render scaled-down
@@ -759,6 +760,7 @@ impl super::GuiApp {
             .with_max_height(Some(ui.available_height()))
             .with_striped(true)
             .with_header_color(crate::colors::get_table_header())
+            .with_header_text_color(crate::colors::get_ink_weak())
             .show_with_output(ui, |ui, cell_info, row_data, text_color| {
                 cleanup_custom_cell(
                     ui,

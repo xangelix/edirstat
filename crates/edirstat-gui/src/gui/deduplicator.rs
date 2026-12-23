@@ -6,6 +6,7 @@ use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use fluent_zero::t;
 
+use super::theme;
 use crate::arena::FileArenaSnapshot;
 
 #[cfg(not(target_family = "wasm"))]
@@ -17,6 +18,113 @@ fn number_cell(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> egui::Respo
 }
 
 impl super::GuiApp {
+    /// The duplicate groups selected whole, the original included: a file's name and its copies.
+    pub(crate) fn fully_selected_groups(
+        &self,
+        snapshot: &FileArenaSnapshot,
+    ) -> Vec<(String, Vec<u32>)> {
+        if self.selected_duplicates.is_empty() {
+            return Vec::new();
+        }
+        let results = self.deduplicator_results.read();
+        let whole = |nodes: &[u32]| {
+            nodes
+                .iter()
+                .all(|idx| self.selected_duplicates.contains(idx))
+        };
+        results
+            .groups
+            .iter()
+            .filter(|group| whole(&group.nodes))
+            .filter_map(|group| {
+                let node = snapshot.nodes.get(*group.nodes.first()? as usize)?;
+                let name = snapshot.string_pool.get(node.name_id).unwrap_or("unknown");
+                Some((name.to_owned(), group.nodes.clone()))
+            })
+            .collect()
+    }
+
+    /// Warns that groups are selected with no copy left out.
+    pub(crate) fn draw_dedup_warning(&self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        let fully_selected_groups_info = self.fully_selected_groups(snapshot);
+        if fully_selected_groups_info.is_empty() {
+            return;
+        }
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(16));
+
+        let time = ui.input(|i| i.time);
+        #[allow(clippy::cast_possible_truncation)]
+        let pulse = 0.5f64.mul_add((time * 6.0).sin(), 0.5) as f32;
+        let alpha = 0.6f32.mul_add(pulse, 0.4);
+        let warning_red = theme::get_warning_red();
+        let glow_color = warning_red.linear_multiply(alpha * 0.15);
+        let text_color = warning_red.linear_multiply(0.4f32.mul_add(pulse, 0.6));
+
+        let frame = egui::Frame::new()
+            .fill(glow_color)
+            .stroke(egui::Stroke::new(
+                1.0f32,
+                warning_red.linear_multiply(alpha * 0.4),
+            ))
+            .inner_margin(egui::Margin::symmetric(8, 4))
+            .corner_radius(4.0);
+
+        let response = frame
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(t!("dedup-warning-title"))
+                            .strong()
+                            .color(text_color),
+                    );
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new(t!(
+                            "dedup-warning-desc",
+                            { "count" => fully_selected_groups_info.len() }
+                        ))
+                        .color(ui.visuals().text_color()),
+                    );
+                });
+            })
+            .response;
+
+        response.on_hover_ui(|ui| {
+            ui.set_max_width(450.0);
+            ui.heading(
+                egui::RichText::new(t!("dedup-warning-no-original"))
+                    .color(theme::get_warning_red())
+                    .strong(),
+            );
+            ui.label(t!("dedup-warning-details"));
+            ui.separator();
+
+            egui::ScrollArea::vertical()
+                .max_height(250.0)
+                .show(ui, |ui| {
+                    for (filename, nodes) in &fully_selected_groups_info {
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.colored_label(theme::get_warning_red(), "🔥");
+                                ui.strong(filename);
+                                ui.weak(t!(
+                                    "dedup-copies-selected",
+                                    { "count" => nodes.len() }
+                                ));
+                            });
+                            for &idx in nodes {
+                                let path = snapshot.get_full_path(idx);
+                                let cleaned_path = crate::arena::clean_unc_path(&path);
+                                ui.small(format!("  - {cleaned_path}"));
+                            }
+                            ui.add_space(4.0);
+                        });
+                    }
+                });
+        });
+    }
+
     pub(crate) fn render_deduplicator_tab(
         &mut self,
         ui: &mut egui::Ui,
@@ -607,7 +715,7 @@ impl super::GuiApp {
                     .header(24.0, |mut header| {
                         header.col(|_| {});
                         header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-filename"));
+                            ui.weak(t!("dedup-hdr-filename"));
                         });
                         header.col(|ui| {
                             ui.strong(t!("dedup-hdr-directory"));

@@ -4,9 +4,9 @@ view = Visualizza
 help = Aiuto
 
 # Menu Bar Actions
-new-scan = 📁 Nuova analisi
+new-scan = 🔍 Nuova analisi
 save-snapshot = 💾 Salva istantanea
-load-snapshot = 📖 Carica istantanea
+load-snapshot = 📂 Carica istantanea
 
 # Menu Bar Status
 idle = Inattivo
@@ -15,7 +15,7 @@ idle = Inattivo
 monospace-paths = 🅰 Percorsi a spaziatura fissa
 highlight-duplicates = ✨ Evidenzia duplicati
 treemap-borders = 🔳 Bordi della treemap
-treemap-style =  Stile della treemap
+treemap-style =  Stile della treemap
 treemap-classic = Classico
 treemap-style-flat = Piatto
 treemap-style-vertical = Gradiente verticale
@@ -29,11 +29,10 @@ language = 💬 Lingua
 layout-mode = Modalità layout:
 classic-layout = Layout classico
 windirstat-layout = Layout WinDirStat
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Grafici
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Grafici
 select-plot-label = Seleziona grafico:
 vis-mode-deduplicator = 👥 Ricerca duplicati
-search-filter-label = 🔍 Filtra:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,25 +57,19 @@ web-not-available = Funzionalità non disponibile nella versione web
 
 # Status Indicators
 scanning-disk = Analisi del disco...
-scan-complete = Analisi completata
+scan-complete = ✓ Analisi completata
 scan-cancelled = Analisi annullata
-path-label = Percorso: { $path }
 worker-threads = ⚡ { $count } Thread di lavoro
 worker-threads-hover = Il numero di core CPU paralleli con work-stealing allocati per l'esplorazione delle cartelle.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Cartelle: { $count }
-files-count = 📄 File: { $count }
-total-size = 💾 Dimensione totale: { $size }
-elapsed-time = ⏱ Tempo: { $time }
-scan-speed = ⚡ Velocità: { $speed }/s
+directories-count = Cartelle: { $count }
+files-count = File: { $count }
+total-size = { $size }
+elapsed-time = Tempo: { $time }
+scan-speed = Velocità: { $speed }/s
 
 # Selection Info
-selection-path = Selezione: { $path }
-selection-items = Selezione: { $count ->
-    [one] 1 elemento
-   *[other] { $count } elementi
-}
 
 # Plot Types
 plot-size-distribution = 📊 Distribuzione dimensioni file
@@ -150,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Dettagli
 explorer-deselect-hover = Deseleziona elementi
-explorer-deselect-single-hover = Deseleziona elemento
 explorer-selected-items-count = { $count ->
     [one] 1 elemento selezionato
    *[other] { $count } elementi selezionati
 }
-explorer-total-size = Dimensione totale: { $size }
-explorer-files = File: { $count }
-explorer-directories = Cartelle: { $count }
 explorer-actions-title = Azioni
 explorer-actions-operations = Operazioni:
 explorer-action-refresh-hover = Aggiorna tutte le sotto-cartelle selezionate
 explorer-grid-type = Tipo:
 explorer-grid-size = Dimensione:
-explorer-grid-bytes = Byte:
 explorer-grid-items = Elementi:
 explorer-grid-files = File:
 explorer-grid-subdirs = Sotto-cartelle:
@@ -204,7 +191,7 @@ zoom-up-level = ⏶ Sali di un livello
 zoom-empty-dir = La cartella è vuota
 
 # --- Extensions Panel ---
-extensions-header = 📂 Estensioni
+extensions-header = Estensioni
 extensions-empty = Nessuna statistica ancora raccolta.
 extensions-hover-files = File: { $count }
 
@@ -518,7 +505,7 @@ badge-docker-vm = Disco virtuale Docker
 badge-docker-area = Archivio Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Pulizia
+vis-mode-cleanup = 🧹 Pulizia
 cleanup-desc = Cartelle note di questa analisi il cui spazio può essere recuperato: file di build e cache che puoi spostare nel cestino, più cache di sistema da svuotare preferibilmente con i loro strumenti.
 cleanup-summary = Posizioni: { $count }, si possono liberare { $size }
 cleanup-regenerable-total = { $size } recuperabili direttamente
@@ -591,3 +578,20 @@ cleanup-hint-rebuild = Viene ricreata quando serve.
 cleanup-hint-venv = Si ricrea dai requisiti del progetto.
 cleanup-hint-packages = Rimuove i pacchetti non più installati.
 cleanup-hint-journal = Conserva gli ultimi 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Filtra file e cartelle
+color-by = Colore per
+color-by-type = Tipo
+color-by-age = Età
+color-by-folder = Cartella
+extensions-other = Tutto il resto
+details-bytes = { $count } byte
+details-share = { $share } di questa scansione
+status-selected = { $size } selezionati
+age-month = Meno di un mese
+age-half-year = 1–6 mesi
+age-year = 6–12 mesi
+age-two-years = 1–2 anni
+age-older = Oltre 2 anni
+age-unknown = Senza data

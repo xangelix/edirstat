@@ -618,7 +618,7 @@ impl TableOperation for CopyNameOp {
     }
 
     fn icon(&self) -> &'static str {
-        "📋"
+        "🏷"
     }
 
     fn enabled(&self) -> TableOperationEnablement {

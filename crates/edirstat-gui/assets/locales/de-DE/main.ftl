@@ -4,9 +4,9 @@ view = Ansicht
 help = Hilfe
 
 # Menu Bar Actions
-new-scan = 📁 Neuer Scan
+new-scan = 🔍 Neuer Scan
 save-snapshot = 💾 Snapshot speichern
-load-snapshot = 📖 Snapshot laden
+load-snapshot = 📂 Snapshot laden
 
 # Menu Bar Status
 idle = Bereit
@@ -15,7 +15,7 @@ idle = Bereit
 monospace-paths = 🅰 Monospace-Pfade
 highlight-duplicates = ✨ Duplikate hervorheben
 treemap-borders = 🔳 Treemap-Rahmen
-treemap-style =  Treemap-Stil
+treemap-style =  Treemap-Stil
 treemap-classic = Klassisch
 treemap-style-flat = Flach
 treemap-style-vertical = Vertikaler Verlauf
@@ -29,11 +29,10 @@ language = 💬 Sprache
 layout-mode = Layout-Modus:
 classic-layout = Klassisches Layout
 windirstat-layout = WinDirStat-Layout
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Diagramme
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Diagramme
 select-plot-label = Diagramm auswählen:
 vis-mode-deduplicator = 👥 Duplikatsuche
-search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,25 +57,19 @@ web-not-available = In der Web-Version nicht verfügbar
 
 # Status Indicators
 scanning-disk = Dateisystem wird gescannt...
-scan-complete = Scan abgeschlossen
+scan-complete = ✓ Scan abgeschlossen
 scan-cancelled = Scan abgebrochen
-path-label = Pfad: { $path }
 worker-threads = ⚡ { $count } Arbeiter-Threads
 worker-threads-hover = Die Anzahl der parallelen Prozessorkerne für das Durchsuchen des Verzeichnisses (Work-Stealing).
 
 # Stats Panel (Bottom)
-directories-count = 📁 Ordner: { $count }
-files-count = 📄 Dateien: { $count }
-total-size = 💾 Gesamtgröße: { $size }
-elapsed-time = ⏱ Zeit: { $time }
-scan-speed = ⚡ Geschwindigkeit: { $speed }/s
+directories-count = Ordner: { $count }
+files-count = Dateien: { $count }
+total-size = { $size }
+elapsed-time = Zeit: { $time }
+scan-speed = Geschwindigkeit: { $speed }/s
 
 # Selection Info
-selection-path = Auswahl: { $path }
-selection-items = Auswahl: { $count ->
-    [one] 1 Element
-   *[other] { $count } Elemente
-}
 
 # Plot Types
 plot-size-distribution = 📊 Dateigrößenverteilung
@@ -150,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Details
 explorer-deselect-hover = Auswahl aufheben
-explorer-deselect-single-hover = Auswahl aufheben
 explorer-selected-items-count = { $count ->
     [one] 1 ausgewähltes Element
    *[other] { $count } ausgewählte Elemente
 }
-explorer-total-size = Gesamtgröße: { $size }
-explorer-files = Dateien: { $count }
-explorer-directories = Ordner: { $count }
 explorer-actions-title = Aktionen
 explorer-actions-operations = Operationen:
 explorer-action-refresh-hover = Alle ausgewählten Unterverzeichnisse aktualisieren
 explorer-grid-type = Typ:
 explorer-grid-size = Größe:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Elemente:
 explorer-grid-files = Dateien:
 explorer-grid-subdirs = Unterordner:
@@ -204,7 +191,7 @@ zoom-up-level = ⏶ Eine Ebene nach oben
 zoom-empty-dir = Verzeichnis ist leer
 
 # --- Extensions Panel ---
-extensions-header = 📂 Erweiterungen
+extensions-header = Erweiterungen
 extensions-empty = Noch keine Statistiken erfasst.
 extensions-hover-files = Dateien: { $count }
 
@@ -518,7 +505,7 @@ badge-docker-vm = Docker-VM-Datenträger
 badge-docker-area = Docker-{ $area }-Speicher
 
 # Cleanup
-vis-mode-cleanup = 🗑 Aufräumen
+vis-mode-cleanup = 🧹 Aufräumen
 cleanup-desc = Bekannte Ordner in diesem Scan, deren Speicherplatz sich freigeben lässt: Build-Dateien und Caches, die Sie in den Papierkorb verschieben können, sowie System-Caches, die am besten mit ihren eigenen Werkzeugen geleert werden.
 cleanup-summary = Fundorte: { $count }, bis zu { $size } können frei werden
 cleanup-regenerable-total = { $size } direkt freigebbar
@@ -591,3 +578,20 @@ cleanup-hint-rebuild = Wird bei Bedarf neu erstellt.
 cleanup-hint-venv = Lässt sich aus den Abhängigkeiten des Projekts neu erstellen.
 cleanup-hint-packages = Entfernt Pakete, die nicht mehr installiert sind.
 cleanup-hint-journal = Behält die neuesten 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Dateien und Ordner filtern
+color-by = Farbe nach
+color-by-type = Typ
+color-by-age = Alter
+color-by-folder = Ordner
+extensions-other = Alles andere
+details-bytes = { $count } Bytes
+details-share = { $share } dieses Scans
+status-selected = { $size } ausgewählt
+age-month = Unter 1 Monat
+age-half-year = 1–6 Monate
+age-year = 6–12 Monate
+age-two-years = 1–2 Jahre
+age-older = Über 2 Jahre
+age-unknown = Ohne Datum

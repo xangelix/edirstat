@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subset Inter, the text font, and the Noto fallback fonts.
+"""Subset Inter, the text font, Phosphor, the icons, and the Noto fallback fonts.
 
 Usage: subset_fonts.py <charset-corpus> <fonts-dir> <output-dir>
 
@@ -11,7 +11,8 @@ name, keeping all OpenType layout features so complex-script shaping
 (Devanagari/Bengali conjuncts) keeps working.
 
 Inter draws file names too, so it keeps whole scripts instead of the corpus: see
-subset_inter.
+subset_inter. Phosphor keeps the icons in ICONS, under the characters the app writes
+them as.
 
 Exit status is non-zero if any expected font is missing or fails to subset.
 The GUI build relies on this: absent fonts are skipped gracefully by build.rs
@@ -24,7 +25,8 @@ import sys
 from pathlib import Path
 
 from fontTools import subset
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 # Expected sources in <fonts-dir> (downloaded by scripts/fetch_fonts.sh).
 # To cover another script, add the font here and to fetch_fonts.sh.
@@ -50,9 +52,93 @@ INTER_RANGES = [
     (0x1E00, 0x1EFF),
     (0x2000, 0x209F),
     (0x20A0, 0x20BF),
-    (0x2100, 0x214F),
-    (0x2190, 0x22FF),
+    # Without ℹ, which is an icon
+    (0x2100, 0x2138),
+    (0x213A, 0x214F),
+    # Without ↗, another icon
+    (0x2190, 0x2196),
+    (0x2198, 0x22FF),
 ]
+
+ICON_FONT = "Phosphor-Regular.ttf"
+# The icons' size next to that of the text around them.
+ICON_SCALE = 1.18
+# The characters the app and its translations write icons as, and the Phosphor icon drawn for
+# each: its codepoint in the source font (its name is at https://phosphoricons.com).
+ICONS = {
+    "↗": 0xE5DE,  # arrow-square-out
+    "⏏": 0xE532,  # arrows-in-line-vertical
+    "⏱": 0xE492,  # timer
+    "⏳": 0xE2B2,  # hourglass
+    "⏴": 0xE138,  # caret-left
+    "⏵": 0xE13A,  # caret-right
+    "⏶": 0xE08E,  # arrow-up
+    "⏷": 0xE136,  # caret-down
+    "▶": 0xE13A,  # caret-right
+    "◀": 0xE138,  # caret-left
+    "☁": 0xE1AA,  # cloud
+    "☑": 0xE186,  # check-square
+    "♻": 0xE010,  # tray-arrow-down
+    "⚙": 0xE270,  # gear
+    "⚠": 0xE4E0,  # warning
+    "⚡": 0xE2DE,  # lightning
+    "✅": 0xE184,  # check-circle
+    "✓": 0xE182,  # check
+    "✔": 0xE182,  # check
+    "✨": 0xE6A2,  # sparkle
+    "❌": 0xE4F6,  # x
+    "❎": 0xE4FA,  # x-square
+    "➕": 0xE3D4,  # plus
+    "⭐": 0xE46A,  # star
+    "ℹ": 0xE2CE,  # info
+    "\ue629": 0xE6F0,  # paint-brush
+    "🅰": 0xE6EE,  # text-aa
+    "🌌": 0xEAAC,  # chart-scatter
+    "🍰": 0xE15A,  # chart-pie-slice
+    "🎨": 0xE6C8,  # palette
+    "🎯": 0xE47C,  # target
+    "🏠": 0xE2C2,  # house
+    "🏷": 0xE478,  # tag
+    "👁": 0xE220,  # eye
+    "👥": 0xE1CA,  # copy
+    "💬": 0xE4A2,  # translate
+    "💻": 0xEAE8,  # terminal-window
+    "💽": 0xE29E,  # hard-drive
+    "💾": 0xE248,  # floppy-disk
+    "📁": 0xE24A,  # folder
+    "📂": 0xE256,  # folder-open
+    "📄": 0xE230,  # file
+    "📈": 0xE154,  # chart-line
+    "📊": 0xE150,  # chart-bar
+    "📋": 0xE198,  # clipboard-text
+    "📍": 0xE316,  # map-pin
+    "📎": 0xE2E2,  # link
+    "📖": 0xE256,  # folder-open
+    "📜": 0xEB7A,  # scroll
+    "📥": 0xE010,  # tray-arrow-down
+    "📦": 0xE1DA,  # cube
+    "🔁": 0xE094,  # arrows-clockwise
+    "🔄": 0xE036,  # arrow-clockwise
+    "🔌": 0xE946,  # plug
+    "🔍": 0xE30C,  # magnifying-glass
+    "🔒": 0xE2FA,  # lock
+    "🔗": 0xE2E2,  # link
+    "🔥": 0xE242,  # fire
+    "🔲": 0xE6D6,  # layout
+    "🔳": 0xEC8C,  # grid-nine
+    # egui-table-kit's marks for a column sorted from its largest and from its smallest value
+    "🔺": 0xE03E,  # arrow-down
+    "🔻": 0xE08E,  # arrow-up
+    "🕒": 0xE19A,  # clock
+    "🖥": 0xE32E,  # monitor
+    "🖼": 0xE2CA,  # image
+    "🗁": 0xE24A,  # folder
+    "🗄": 0xE29E,  # hard-drive
+    "🗑": 0xE4A6,  # trash
+    "🛠": 0xE5D4,  # wrench
+    "🛡": 0xE40A,  # shield
+    "🧹": 0xEC54,  # broom
+}
 
 KEYBOARD_SYMBOLS = "⌥⌫⏎⇧⌘⎋⬅⬆⮨☁🔒⛓⮡⚡🛠"
 
@@ -135,6 +221,41 @@ def subset_inter(src: Path, dst: Path) -> tuple[int, int]:
     return len(font.getBestCmap()), font["maxp"].numGlyphs
 
 
+def subset_icons(src: Path, dst: Path) -> tuple[int, int]:
+    """Keep Phosphor's glyphs for ICONS, under their characters; return (codepoints, glyphs) kept."""
+    font = TTFont(src, recalcTimestamp=False)
+    cmap = font.getBestCmap()
+    icons = {ord(char): cmap[codepoint] for char, codepoint in ICONS.items()}
+    table = newTable("cmap")
+    table.tableVersion = 0
+    table.tables = []
+    # A table for the first plane's characters and one for all: some readers want both
+    for encoding, table_format in [(3, 4), (10, 12)]:
+        subtable = CmapSubtable.newSubtable(table_format)
+        subtable.platformID, subtable.platEncID, subtable.language = 3, encoding, 0
+        subtable.cmap = {c: glyph for c, glyph in icons.items() if table_format == 12 or c <= 0xFFFF}
+        table.tables.append(subtable)
+    font["cmap"] = table
+    # Larger next to the text; egui's own scaling of a font leaves gaps after its glyphs
+    font["head"].unitsPerEm = round(font["head"].unitsPerEm / ICON_SCALE)
+
+    options = subset.Options()
+    options.layout_features = []  # Ligatures, from the icons' names
+    options.hinting = False
+    options.recalc_timestamp = False
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=icons)
+    subsetter.subset(font)
+    # The source says that every glyph starts at 0, which puts the icons too far to the left
+    glyphs = font["glyf"]
+    for glyph in icons.values():
+        glyphs[glyph].recalcBounds(glyphs)
+        advance, _ = font["hmtx"][glyph]
+        font["hmtx"][glyph] = (advance, glyphs[glyph].xMin)
+    font.save(dst)
+    return len(font.getBestCmap()), font["maxp"].numGlyphs
+
+
 def find_charset_corpus(repo_root: Path) -> Path | None:
     """Finds the most recently generated fluent_charset.txt in cargo's target directory."""
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR") or repo_root / "target")
@@ -181,7 +302,7 @@ def main(argv: list[str]) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     failures = []
-    for name in [INTER, *FONTS]:
+    for name in [INTER, ICON_FONT, *FONTS]:
         src = fonts_dir / name
         if not src.is_file():
             print(
@@ -194,6 +315,8 @@ def main(argv: list[str]) -> int:
         try:
             if name == INTER:
                 codepoints, glyphs = subset_inter(src, dst)
+            elif name == ICON_FONT:
+                codepoints, glyphs = subset_icons(src, dst)
             else:
                 codepoints, glyphs = subset_font(corpus, src, dst)
         except Exception as e:  # noqa: BLE001 — report per font, then fail the run
@@ -209,7 +332,7 @@ def main(argv: list[str]) -> int:
 
     if failures:
         print(
-            f"error: {len(failures)}/{len(FONTS) + 1} fonts failed: {', '.join(failures)}",
+            f"error: {len(failures)}/{len(FONTS) + 2} fonts failed: {', '.join(failures)}",
             file=sys.stderr,
         )
         return 1

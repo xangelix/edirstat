@@ -7,15 +7,17 @@ pub struct TimeFormat(pub String);
 
 impl Default for TimeFormat {
     fn default() -> Self {
-        Self(CommonTimeFormat::Iso8601.as_str().to_string())
+        Self(CommonTimeFormat::default().as_str().to_string())
     }
 }
 
 /// Common international date/time display formats for UI selection.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum CommonTimeFormat {
-    /// ISO 8601 — `2024-06-13 12:04:05`  (international default)
+    /// ISO 8601 to the minute — `2024-06-13 12:04`  (international default)
     #[default]
+    Iso8601Minutes,
+    /// ISO 8601 — `2024-06-13 12:04:05`
     Iso8601,
     /// ISO 8601 with T separator — `2024-06-13T12:04:05`
     Iso8601T,
@@ -40,6 +42,7 @@ pub enum CommonTimeFormat {
 impl CommonTimeFormat {
     /// All variants in display order
     pub const ALL: &'static [Self] = &[
+        Self::Iso8601Minutes,
         Self::Iso8601,
         Self::Iso8601T,
         Self::EuropeanSlash,
@@ -56,6 +59,7 @@ impl CommonTimeFormat {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Iso8601Minutes => "YYYY-MM-DD HH:MM",
             Self::Iso8601 => "YYYY-MM-DD HH:MM:SS",
             Self::Iso8601T => "YYYY-MM-DDTHH:MM:SS",
             Self::EuropeanSlash => "DD/MM/YYYY HH:MM:SS",
@@ -73,6 +77,7 @@ impl CommonTimeFormat {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Iso8601Minutes => "%Y-%m-%d %H:%M",
             Self::Iso8601 => "%Y-%m-%d %H:%M:%S",
             Self::Iso8601T => "%Y-%m-%dT%H:%M:%S",
             Self::EuropeanSlash => "%d/%m/%Y %H:%M:%S",
@@ -109,6 +114,12 @@ pub fn format_epoch(epoch_secs: u32, fmt: &TimeFormat) -> String {
     Utc.timestamp_opt(epoch_secs as i64, 0)
         .single()
         .map_or_else(|| "Unknown".to_string(), |dt| dt.format(&fmt.0).to_string())
+}
+
+/// The current time in seconds since the Unix Epoch, in the browser too.
+#[must_use]
+pub fn unix_timestamp_now() -> u32 {
+    u32::try_from(Utc::now().timestamp().max(0)).unwrap_or(u32::MAX)
 }
 
 /// Translates `SystemTime` to seconds since Unix Epoch.
@@ -232,10 +243,11 @@ mod tests {
 
     #[test]
     fn test_common_time_format_all_complete_and_unique() {
-        assert_eq!(CommonTimeFormat::ALL.len(), 10);
+        assert_eq!(CommonTimeFormat::ALL.len(), 11);
 
         // Every enum variant is listed in ALL.
         for variant in [
+            CommonTimeFormat::Iso8601Minutes,
             CommonTimeFormat::Iso8601,
             CommonTimeFormat::Iso8601T,
             CommonTimeFormat::EuropeanSlash,
@@ -262,7 +274,7 @@ mod tests {
     fn test_time_format_default_and_custom_format() {
         assert_eq!(
             TimeFormat::default(),
-            TimeFormat("%Y-%m-%d %H:%M:%S".to_string())
+            TimeFormat("%Y-%m-%d %H:%M".to_string())
         );
 
         let custom = TimeFormat("%Y".to_string());

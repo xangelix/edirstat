@@ -1675,12 +1675,14 @@ impl super::GuiApp {
 
         let output = {
             let state = self.docker_view.table_state_mut(section);
+            crate::colors::hide_column_lines(ui);
             TableKit::new(table_id, &provider, state)
                 .with_columns(columns)
                 .with_row_height(22.0)
                 .with_max_height(Some(ui.available_height()))
                 .with_striped(true)
                 .with_header_color(crate::colors::get_table_header())
+                .with_header_text_color(crate::colors::get_ink_weak())
                 .show_with_output(ui, |ui, cell_info, row_data, text_color| {
                     docker_custom_cell(ui, cell_info, row_data, text_color, inventory, section)
                 })

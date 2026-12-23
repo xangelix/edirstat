@@ -4,9 +4,9 @@ view = Вид
 help = Справка
 
 # Menu Bar Actions
-new-scan = 📁 Новое сканирование
+new-scan = 🔍 Новое сканирование
 save-snapshot = 💾 Сохранить снимок
-load-snapshot = 📖 Загрузить снимок
+load-snapshot = 📂 Загрузить снимок
 
 # Menu Bar Status
 idle = Ожидание
@@ -15,7 +15,7 @@ idle = Ожидание
 monospace-paths = 🅰 Моноширинные пути
 highlight-duplicates = ✨ Подсветка дубликатов
 treemap-borders = 🔳 Границы древовидной карты
-treemap-style =  Стиль древовидной карты
+treemap-style =  Стиль древовидной карты
 treemap-classic = Классический
 treemap-style-flat = Плоский
 treemap-style-vertical = Вертикальный градиент
@@ -29,11 +29,10 @@ language = 💬 Язык
 layout-mode = Режим компоновки:
 classic-layout = Классическая компоновка
 windirstat-layout = Компоновка WinDirStat
-vis-mode-treemap = 📊 Древовидная карта
-vis-mode-plots = 📈 Графики
+vis-mode-treemap = 🔲 Древовидная карта
+vis-mode-plots = 📊 Графики
 select-plot-label = Выберите график:
 vis-mode-deduplicator = 👥 Поиск дубликатов файлов
-search-filter-label = 🔍 Фильтр:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,27 +57,19 @@ web-not-available = Функция недоступна в веб-версии
 
 # Status Indicators
 scanning-disk = Сканирование диска...
-scan-complete = Сканирование завершено
+scan-complete = ✓ Сканирование завершено
 scan-cancelled = Сканирование отменено
-path-label = Путь: { $path }
 worker-threads = ⚡ Рабочие потоки: { $count }
 worker-threads-hover = Количество параллельных ядер ЦП с перехватом задач, выделенных для обхода каталогов.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Папок: { $count }
-files-count = 📄 Файлов: { $count }
-total-size = 💾 Общий размер: { $size }
-elapsed-time = ⏱ Время: { $time }
-scan-speed = ⚡ Скорость: { $speed }/с
+directories-count = Папок: { $count }
+files-count = Файлов: { $count }
+total-size = { $size }
+elapsed-time = Время: { $time }
+scan-speed = Скорость: { $speed }/с
 
 # Selection Info
-selection-path = Выбрано: { $path }
-selection-items = Выбрано: { $count ->
-    [one] { $count } элемент
-    [few] { $count } элемента
-    [many] { $count } элементов
-   *[other] { $count } элемента
-}
 
 # Plot Types
 plot-size-distribution = 📊 Распределение размеров файлов
@@ -156,24 +147,18 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Сведения
 explorer-deselect-hover = Снять выделение с элементов
-explorer-deselect-single-hover = Снять выделение с элемента
 explorer-selected-items-count = { $count ->
     [one] Выбран { $count } элемент
     [few] Выбрано { $count } элемента
     [many] Выбрано { $count } элементов
    *[other] Выбрано { $count } элемента
 }
-explorer-total-size = Общий размер: { $size }
-explorer-files = Файлов: { $count }
-explorer-directories = Папок: { $count }
 explorer-actions-title = Действия
 explorer-actions-operations = Операции:
 explorer-action-refresh-hover = Обновить все поддеревья выбранных папок
 explorer-grid-type = Тип:
 explorer-grid-size = Размер:
-explorer-grid-bytes = Байт:
 explorer-grid-items = Элементов:
 explorer-grid-files = Файлов:
 explorer-grid-subdirs = Подпапок:
@@ -212,7 +197,7 @@ zoom-up-level = ⏶ На один уровень вверх
 zoom-empty-dir = Каталог пуст
 
 # --- Extensions Panel ---
-extensions-header = 📂 Расширения
+extensions-header = Расширения
 extensions-empty = Статистика еще не собрана.
 extensions-hover-files = Файлов: { $count }
 
@@ -530,7 +515,7 @@ badge-docker-vm = Виртуальный диск Docker
 badge-docker-area = Хранилище Docker ({ $area })
 
 # Cleanup
-vis-mode-cleanup = 🗑 Очистка
+vis-mode-cleanup = 🧹 Очистка
 cleanup-desc = Известные папки этого сканирования, место в которых можно освободить: файлы сборки и кэши, которые можно переместить в корзину, а также системные кэши, которые лучше очищать их собственными инструментами.
 cleanup-summary = Мест: { $count }, можно освободить { $size }
 cleanup-regenerable-total = { $size } можно освободить сразу
@@ -603,3 +588,20 @@ cleanup-hint-rebuild = При необходимости создаётся сн
 cleanup-hint-venv = Воссоздаётся по зависимостям проекта.
 cleanup-hint-packages = Удаляет пакеты, которые больше не установлены.
 cleanup-hint-journal = Оставляет последние 100 МБ.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Фильтр файлов и папок
+color-by = Цвет по
+color-by-type = Тип
+color-by-age = Возраст
+color-by-folder = Папка
+extensions-other = Всё остальное
+details-bytes = { $count } Б
+details-share = { $share } от этого сканирования
+status-selected = Выбрано { $size }
+age-month = Меньше месяца
+age-half-year = 1–6 месяцев
+age-year = 6–12 месяцев
+age-two-years = 1–2 года
+age-older = Больше 2 лет
+age-unknown = Без даты

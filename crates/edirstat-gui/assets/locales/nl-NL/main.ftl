@@ -4,9 +4,9 @@ view = Weergave
 help = Help
 
 # Menu Bar Actions
-new-scan = 📁 Nieuwe scan
+new-scan = 🔍 Nieuwe scan
 save-snapshot = 💾 Snapshot opslaan
-load-snapshot = 📖 Snapshot laden
+load-snapshot = 📂 Snapshot laden
 
 # Menu Bar Status
 idle = Inactief
@@ -15,7 +15,7 @@ idle = Inactief
 monospace-paths = 🅰 Monospace paden
 highlight-duplicates = ✨ Duplicaten markeren
 treemap-borders = 🔳 Randen van treemap
-treemap-style =  Stijl van treemap
+treemap-style =  Stijl van treemap
 treemap-classic = Klassiek
 treemap-style-flat = Vlak
 treemap-style-vertical = Verticale gradiënt
@@ -29,11 +29,10 @@ language = 💬 Taal
 layout-mode = Lay-outmodus:
 classic-layout = Klassieke lay-out
 windirstat-layout = WinDirStat lay-out
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Grafieken
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Grafieken
 select-plot-label = Selecteer grafiek:
 vis-mode-deduplicator = 👥 Duplicatenzoeker
-search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,25 +57,19 @@ web-not-available = Functie niet beschikbaar in de webversie
 
 # Status Indicators
 scanning-disk = Schijf scannen...
-scan-complete = Scan voltooid
+scan-complete = ✓ Scan voltooid
 scan-cancelled = Scan geannuleerd
-path-label = Pad: { $path }
 worker-threads = ⚡ { $count } Worker-threads
 worker-threads-hover = Het aantal parallelle, work-stealing CPU-kernen toegewezen voor het doorzoeken van de map.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Mappen: { $count }
-files-count = 📄 Bestanden: { $count }
-total-size = 💾 Totale grootte: { $size }
-elapsed-time = ⏱ Tijd: { $time }
-scan-speed = ⚡ Snelheid: { $speed }/s
+directories-count = Mappen: { $count }
+files-count = Bestanden: { $count }
+total-size = { $size }
+elapsed-time = Tijd: { $time }
+scan-speed = Snelheid: { $speed }/s
 
 # Selection Info
-selection-path = Selectie: { $path }
-selection-items = Selectie: { $count ->
-    [one] 1 item
-   *[other] { $count } items
-}
 
 # Plot Types
 plot-size-distribution = 📊 Bestandsgrootteverdeling
@@ -150,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Details
 explorer-deselect-hover = Selectie van elementen wissen
-explorer-deselect-single-hover = Selectie van element wissen
 explorer-selected-items-count = { $count ->
     [one] 1 Geselecteerd item
    *[other] { $count } Geselecteerde items
 }
-explorer-total-size = Totale grootte: { $size }
-explorer-files = Bestanden: { $count }
-explorer-directories = Mappen: { $count }
 explorer-actions-title = Acties
 explorer-actions-operations = Bewerkingen:
 explorer-action-refresh-hover = Vernieuw alle geselecteerde map-subbomen
 explorer-grid-type = Type:
 explorer-grid-size = Grootte:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Items:
 explorer-grid-files = Bestanden:
 explorer-grid-subdirs = Submappen:
@@ -204,7 +191,7 @@ zoom-up-level = ⏶ Een niveau omhoog
 zoom-empty-dir = Map is leeg
 
 # --- Extensions Panel ---
-extensions-header = 📂 Extensies
+extensions-header = Extensies
 extensions-empty = Nog geen statistieken verzameld.
 extensions-hover-files = Bestanden: { $count }
 
@@ -518,7 +505,7 @@ badge-docker-vm = Docker-virtuele schijf
 badge-docker-area = Docker-{ $area }-opslag
 
 # Cleanup
-vis-mode-cleanup = 🗑 Opruimen
+vis-mode-cleanup = 🧹 Opruimen
 cleanup-desc = Bekende mappen in deze scan waarvan de ruimte terug te winnen is: buildbestanden en caches die je naar de prullenbak kunt verplaatsen, en systeemcaches die je beter met hun eigen hulpmiddelen opruimt.
 cleanup-summary = Locaties: { $count }, { $size } vrij te maken
 cleanup-regenerable-total = { $size } direct terug te winnen
@@ -591,3 +578,20 @@ cleanup-hint-rebuild = Wordt opnieuw gemaakt wanneer nodig.
 cleanup-hint-venv = Opnieuw te maken uit de vereisten van het project.
 cleanup-hint-packages = Verwijdert pakketten die niet meer geïnstalleerd zijn.
 cleanup-hint-journal = Bewaart de laatste 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Bestanden en mappen filteren
+color-by = Kleur op
+color-by-type = Type
+color-by-age = Leeftijd
+color-by-folder = Map
+extensions-other = Al het andere
+details-bytes = { $count } bytes
+details-share = { $share } van deze scan
+status-selected = { $size } geselecteerd
+age-month = Minder dan een maand
+age-half-year = 1–6 maanden
+age-year = 6–12 maanden
+age-two-years = 1–2 jaar
+age-older = Meer dan 2 jaar
+age-unknown = Geen datum

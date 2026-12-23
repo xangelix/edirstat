@@ -4,9 +4,9 @@ view = 视图
 help = 帮助
 
 # Menu Bar Actions
-new-scan = 📁 新建扫描
+new-scan = 🔍 新建扫描
 save-snapshot = 💾 保存快照
-load-snapshot = 📖 加载快照
+load-snapshot = 📂 加载快照
 
 # Menu Bar Status
 idle = 空闲
@@ -15,7 +15,7 @@ idle = 空闲
 monospace-paths = 🅰 等宽路径
 highlight-duplicates = ✨ 高亮重复文件
 treemap-borders = 🔳 矩形树图边框
-treemap-style =  矩形树图样式
+treemap-style =  矩形树图样式
 treemap-classic = 经典
 treemap-style-flat = 纯色
 treemap-style-vertical = 垂直渐变
@@ -29,11 +29,10 @@ language = 💬 语言
 layout-mode = 布局模式：
 classic-layout = 经典布局
 windirstat-layout = WinDirStat 布局
-vis-mode-treemap = 📊 矩形树图
-vis-mode-plots = 📈 图表
+vis-mode-treemap = 🔲 矩形树图
+vis-mode-plots = 📊 图表
 select-plot-label = 选择图表：
 vis-mode-deduplicator = 👥 重复文件查找器
-search-filter-label = 🔍 筛选：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,24 +57,19 @@ web-not-available = 此功能在网页版中不可用
 
 # Status Indicators
 scanning-disk = 正在扫描磁盘…
-scan-complete = 扫描完成
+scan-complete = ✓ 扫描完成
 scan-cancelled = 扫描已取消
-path-label = 路径：{ $path }
 worker-threads = ⚡ { $count } 个工作线程
 worker-threads-hover = 分配给目录遍历的并行工作窃取式 CPU 核心数量。
 
 # Stats Panel (Bottom)
-directories-count = 📁 目录：{ $count }
-files-count = 📄 文件：{ $count }
-total-size = 💾 总大小：{ $size }
-elapsed-time = ⏱ 时间：{ $time }
-scan-speed = ⚡ 速度：{ $speed }/s
+directories-count = 目录：{ $count }
+files-count = 文件：{ $count }
+total-size = { $size }
+elapsed-time = 时间：{ $time }
+scan-speed = 速度：{ $speed }/s
 
 # Selection Info
-selection-path = 选中：{ $path }
-selection-items = 选中：{ $count ->
-   *[other] { $count } 个项目
-}
 
 # Plot Types
 plot-size-distribution = 📊 文件大小分布
@@ -147,21 +141,15 @@ dedup-copies-selected = （{ $count ->
 }）
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 详细信息
 explorer-deselect-hover = 取消选择项目
-explorer-deselect-single-hover = 取消选择该项目
 explorer-selected-items-count = { $count ->
    *[other] 已选中 { $count } 个项目
 }
-explorer-total-size = 总大小：{ $size }
-explorer-files = 文件：{ $count }
-explorer-directories = 目录：{ $count }
 explorer-actions-title = 操作
 explorer-actions-operations = 操作：
 explorer-action-refresh-hover = 刷新所有选中的目录子树
 explorer-grid-type = 类型：
 explorer-grid-size = 大小：
-explorer-grid-bytes = 字节数：
 explorer-grid-items = 项目数：
 explorer-grid-files = 文件数：
 explorer-grid-subdirs = 子目录数：
@@ -200,7 +188,7 @@ zoom-up-level = ⏶ 向上级目录
 zoom-empty-dir = 目录为空
 
 # --- Extensions Panel ---
-extensions-header = 📂 扩展名
+extensions-header = 扩展名
 extensions-empty = 尚未收集到统计数据。
 extensions-hover-files = 文件：{ $count }
 
@@ -512,7 +500,7 @@ badge-docker-vm = Docker 虚拟磁盘
 badge-docker-area = Docker { $area } 存储
 
 # Cleanup
-vis-mode-cleanup = 🗑 清理
+vis-mode-cleanup = 🧹 清理
 cleanup-desc = 本次扫描中可回收空间的常见目录：可移至回收站的构建产物和缓存，以及最好用自带工具清理的系统缓存。
 cleanup-summary = { $count } 个位置可释放 { $size }
 cleanup-regenerable-total = { $size } 可直接回收
@@ -585,3 +573,20 @@ cleanup-hint-rebuild = 需要时会重新创建。
 cleanup-hint-venv = 可根据项目依赖重新创建。
 cleanup-hint-packages = 移除不再安装的软件包。
 cleanup-hint-journal = 保留最近的 100 MB。
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = 筛选文件和文件夹
+color-by = 着色依据
+color-by-type = 类型
+color-by-age = 时间
+color-by-folder = 文件夹
+extensions-other = 其他全部
+details-bytes = { $count } 字节
+details-share = 占本次扫描的 { $share }
+status-selected = 已选择 { $size }
+age-month = 不到 1 个月
+age-half-year = 1–6 个月
+age-year = 6–12 个月
+age-two-years = 1–2 年
+age-older = 2 年以上
+age-unknown = 无日期

@@ -4,9 +4,9 @@ view = 檢視
 help = 說明
 
 # Menu Bar Actions
-new-scan = 📁 新掃瞄
+new-scan = 🔍 新掃瞄
 save-snapshot = 💾 儲存快照
-load-snapshot = 📖 載入快照
+load-snapshot = 📂 載入快照
 
 # Menu Bar Status
 idle = 閒置
@@ -15,7 +15,7 @@ idle = 閒置
 monospace-paths = 🅰 等寬路徑
 highlight-duplicates = ✨ 醒目顯示重複檔案
 treemap-borders = 🔳 矩形樹圖框線
-treemap-style =  矩形樹圖樣式
+treemap-style =  矩形樹圖樣式
 treemap-classic = 傳統
 treemap-style-flat = 純色
 treemap-style-vertical = 垂直漸層
@@ -29,11 +29,10 @@ language = 💬 語言
 layout-mode = 版面配置模式：
 classic-layout = 傳統版面配置
 windirstat-layout = WinDirStat 版面配置
-vis-mode-treemap = 📊 矩形樹圖
-vis-mode-plots = 📈 圖表
+vis-mode-treemap = 🔲 矩形樹圖
+vis-mode-plots = 📊 圖表
 select-plot-label = 選取圖表：
 vis-mode-deduplicator = 👥 重複檔案搜尋器
-search-filter-label = 🔍 篩選：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,24 +57,19 @@ web-not-available = 此功能在網頁版本中無法使用
 
 # Status Indicators
 scanning-disk = 正在掃瞄磁碟…
-scan-complete = 掃瞄完成
+scan-complete = ✓ 掃瞄完成
 scan-cancelled = 掃瞄已取消
-path-label = 路徑：{ $path }
 worker-threads = ⚡ { $count } 個工作線程
 worker-threads-hover = 分配用於目錄遍歷的平行、工作竊取 CPU 核心數目。
 
 # Stats Panel (Bottom)
-directories-count = 📁 目錄：{ $count }
-files-count = 📄 檔案：{ $count }
-total-size = 💾 總大小：{ $size }
-elapsed-time = ⏱ 時間：{ $time }
-scan-speed = ⚡ 速度：{ $speed }/s
+directories-count = 目錄：{ $count }
+files-count = 檔案：{ $count }
+total-size = { $size }
+elapsed-time = 時間：{ $time }
+scan-speed = 速度：{ $speed }/s
 
 # Selection Info
-selection-path = 選取項目：{ $path }
-selection-items = 選取項目：{ $count ->
-   *[other] { $count } 個項目
-}
 
 # Plot Types
 plot-size-distribution = 📊 檔案大小分佈
@@ -147,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 詳細資料
 explorer-deselect-hover = 取消選取項目
-explorer-deselect-single-hover = 取消選取此項目
 explorer-selected-items-count = { $count ->
    *[other] 已選取 { $count } 個項目
 }
-explorer-total-size = 總大小：{ $size }
-explorer-files = 檔案：{ $count }
-explorer-directories = 目錄：{ $count }
 explorer-actions-title = 動作
 explorer-actions-operations = 操作：
 explorer-action-refresh-hover = 重新整理所有選取的目錄子樹
 explorer-grid-type = 類型：
 explorer-grid-size = 大小：
-explorer-grid-bytes = 位元組：
 explorer-grid-items = 項目：
 explorer-grid-files = 檔案：
 explorer-grid-subdirs = 子目錄：
@@ -200,7 +188,7 @@ zoom-up-level = ⏶ 向上級目錄
 zoom-empty-dir = 目錄為空
 
 # --- Extensions Panel ---
-extensions-header = 📂 副檔名
+extensions-header = 副檔名
 extensions-empty = 尚未收集統計資料。
 extensions-hover-files = 檔案：{ $count }
 
@@ -512,7 +500,7 @@ badge-docker-vm = Docker 虛擬磁碟
 badge-docker-area = Docker { $area } 儲存
 
 # Cleanup
-vis-mode-cleanup = 🗑 清理
+vis-mode-cleanup = 🧹 清理
 cleanup-desc = 今次掃瞄中可回收空間的常見目錄：可移至回收站的建置檔案和快取，以及最好用其自帶工具清理的系統快取。
 cleanup-summary = { $count } 個位置可釋放 { $size }
 cleanup-regenerable-total = { $size } 可直接回收
@@ -585,3 +573,20 @@ cleanup-hint-rebuild = 需要時會重新建立。
 cleanup-hint-venv = 可根據專案的相依套件重新建立。
 cleanup-hint-packages = 移除不再安裝的套件。
 cleanup-hint-journal = 保留最近的 100 MB。
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = 篩選檔案和資料夾
+color-by = 着色依據
+color-by-type = 類型
+color-by-age = 時間
+color-by-folder = 資料夾
+extensions-other = 其他全部
+details-bytes = { $count } 位元組
+details-share = 佔本次掃描的 { $share }
+status-selected = 已選取 { $size }
+age-month = 不到 1 個月
+age-half-year = 1–6 個月
+age-year = 6–12 個月
+age-two-years = 1–2 年
+age-older = 2 年以上
+age-unknown = 無日期

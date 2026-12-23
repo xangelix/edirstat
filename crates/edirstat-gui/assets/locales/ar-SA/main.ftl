@@ -4,9 +4,9 @@ view = عرض
 help = تعليمات
 
 # Menu Bar Actions
-new-scan = 📁 فحص جديد
+new-scan = 🔍 فحص جديد
 save-snapshot = 💾 حفظ لقطة
-load-snapshot = 📖 تحميل لقطة
+load-snapshot = 📂 تحميل لقطة
 
 # Menu Bar Status
 idle = خامل
@@ -15,7 +15,7 @@ idle = خامل
 monospace-paths = 🅰 مسارات بخط أحادي المسافة
 highlight-duplicates = ✨ تمييز الملفات المكررة
 treemap-borders = 🔳 حدود الخريطة الشجرية
-treemap-style =  نمط الخريطة الشجرية
+treemap-style =  نمط الخريطة الشجرية
 treemap-classic = كلاسيكي
 treemap-style-flat = مسطح
 treemap-style-vertical = تدرج عمودي
@@ -29,11 +29,10 @@ language = 💬 اللغة
 layout-mode = وضع التخطيط:
 classic-layout = التخطيط الكلاسيكي
 windirstat-layout = تخطيط WinDirStat
-vis-mode-treemap = 📊 الخريطة الشجرية
-vis-mode-plots = 📈 الرسوم البيانية
+vis-mode-treemap = 🔲 الخريطة الشجرية
+vis-mode-plots = 📊 الرسوم البيانية
 select-plot-label = اختر الرسم البياني:
 vis-mode-deduplicator = 👥 كاشف الملفات المكررة
-search-filter-label = 🔍 تصفية:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,29 +57,19 @@ web-not-available = الميزة غير متوفرة في إصدار الويب
 
 # Status Indicators
 scanning-disk = جارٍ فحص القرص...
-scan-complete = اكتمل الفحص
+scan-complete = ✓ اكتمل الفحص
 scan-cancelled = تم إلغاء الفحص
-path-label = المسار: { $path }
 worker-threads = ⚡ { $count } مؤشرات ترابط العمل
 worker-threads-hover = عدد أنوية المعالج المتوازية العاملة بمبدأ «سرقة المهام» والمخصصة لاجتياز المجلدات.
 
 # Stats Panel (Bottom)
-directories-count = 📁 المجلدات: { $count }
-files-count = 📄 الملفات: { $count }
-total-size = 💾 الحجم الإجمالي: { $size }
-elapsed-time = ⏱ الوقت: { $time }
-scan-speed = ⚡ السرعة: { $speed }/s
+directories-count = المجلدات: { $count }
+files-count = الملفات: { $count }
+total-size = { $size }
+elapsed-time = الوقت: { $time }
+scan-speed = السرعة: { $speed }/s
 
 # Selection Info
-selection-path = التحديد: { $path }
-selection-items = التحديد: { $count ->
-    [zero] لا عناصر
-    [one] عنصر واحد
-    [two] عنصران
-    [few] { $count } عناصر
-    [many] { $count } عنصرًا
-   *[other] { $count } عنصر
-}
 
 # Plot Types
 plot-size-distribution = 📊 توزيع أحجام الملفات
@@ -161,9 +150,7 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ التفاصيل
 explorer-deselect-hover = إلغاء تحديد العناصر
-explorer-deselect-single-hover = إلغاء تحديد العنصر
 explorer-selected-items-count = { $count ->
     [zero] لا عناصر محددة
     [one] عنصر محدد واحد
@@ -172,15 +159,11 @@ explorer-selected-items-count = { $count ->
     [many] { $count } عنصرًا محددًا
    *[other] { $count } عنصر محدد
 }
-explorer-total-size = الحجم الإجمالي: { $size }
-explorer-files = الملفات: { $count }
-explorer-directories = المجلدات: { $count }
 explorer-actions-title = الإجراءات
 explorer-actions-operations = العمليات:
 explorer-action-refresh-hover = تحديث جميع الأشجار الفرعية للمجلدات المحددة
 explorer-grid-type = النوع:
 explorer-grid-size = الحجم:
-explorer-grid-bytes = بايت:
 explorer-grid-items = العناصر:
 explorer-grid-files = الملفات:
 explorer-grid-subdirs = المجلدات الفرعية:
@@ -219,7 +202,7 @@ zoom-up-level = ⏶ الانتقال إلى مستوى أعلى
 zoom-empty-dir = المجلد فارغ
 
 # --- Extensions Panel ---
-extensions-header = 📂 الامتدادات
+extensions-header = الامتدادات
 extensions-empty = لم يتم جمع إحصاءات بعد.
 extensions-hover-files = الملفات: { $count }
 
@@ -539,7 +522,7 @@ badge-docker-vm = قرص Docker الافتراضي
 badge-docker-area = تخزين Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 التنظيف
+vis-mode-cleanup = 🧹 التنظيف
 cleanup-desc = مجلدات معروفة يمكن استرداد مساحتها في هذا الفحص: مخرجات بناء وذاكرات تخزين مؤقت يمكنك نقلها إلى سلة المهملات، وذاكرات خاصة بالنظام يُفضّل تنظيفها بأدواتها.
 cleanup-summary = المواقع: { $count }، ويمكن تحرير { $size }
 cleanup-regenerable-total = { $size } يمكن استردادها مباشرة
@@ -612,3 +595,20 @@ cleanup-hint-rebuild = يُعاد إنشاؤها عند الحاجة.
 cleanup-hint-venv = يُعاد إنشاؤها من متطلبات المشروع.
 cleanup-hint-packages = يزيل الحزم التي لم تعد مثبتة.
 cleanup-hint-journal = يُبقي أحدث 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = تصفية الملفات والمجلدات
+color-by = التلوين حسب
+color-by-type = النوع
+color-by-age = العمر
+color-by-folder = المجلد
+extensions-other = كل ما تبقى
+details-bytes = { $count } بايت
+details-share = { $share } من هذا الفحص
+status-selected = { $size } محدد
+age-month = أقل من شهر
+age-half-year = 1–6 أشهر
+age-year = 6–12 شهرًا
+age-two-years = 1–2 سنة
+age-older = أكثر من سنتين
+age-unknown = بلا تاريخ

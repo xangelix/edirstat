@@ -4,9 +4,9 @@ view = Ver
 help = Ajuda
 
 # Menu Bar Actions
-new-scan = 📁 Nova análise
+new-scan = 🔍 Nova análise
 save-snapshot = 💾 Guardar captura instantânea
-load-snapshot = 📖 Carregar captura instantânea
+load-snapshot = 📂 Carregar captura instantânea
 
 # Menu Bar Status
 idle = Inativo
@@ -15,7 +15,7 @@ idle = Inativo
 monospace-paths = 🅰 Caminhos monoespaçados
 highlight-duplicates = ✨ Destacar duplicados
 treemap-borders = 🔳 Bordas do mapa de árvore
-treemap-style =  Estilo do mapa de árvore
+treemap-style =  Estilo do mapa de árvore
 treemap-classic = Clássico
 treemap-style-flat = Plano
 treemap-style-vertical = Gradiente vertical
@@ -29,11 +29,10 @@ language = 💬 Idioma
 layout-mode = Modo de esquema:
 classic-layout = Esquema clássico
 windirstat-layout = Esquema WinDirStat
-vis-mode-treemap = 📊 Mapa de árvore
-vis-mode-plots = 📈 Gráficos
+vis-mode-treemap = 🔲 Mapa de árvore
+vis-mode-plots = 📊 Gráficos
 select-plot-label = Selecionar gráfico:
 vis-mode-deduplicator = 👥 Localizador de duplicados
-search-filter-label = 🔍 Filtrar:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,25 +57,19 @@ web-not-available = Funcionalidade não disponível na versão web
 
 # Status Indicators
 scanning-disk = A analisar disco...
-scan-complete = Análise concluída
+scan-complete = ✓ Análise concluída
 scan-cancelled = Análise cancelada
-path-label = Caminho: { $path }
 worker-threads = ⚡ { $count } Threads de trabalho
 worker-threads-hover = O número de núcleos de CPU paralelos com roubo de trabalho (work-stealing) alocados para o percurso do diretório.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Diretórios: { $count }
-files-count = 📄 Ficheiros: { $count }
-total-size = 💾 Tamanho total: { $size }
-elapsed-time = ⏱ Tempo: { $time }
-scan-speed = ⚡ Velocidade: { $speed }/s
+directories-count = Diretórios: { $count }
+files-count = Ficheiros: { $count }
+total-size = { $size }
+elapsed-time = Tempo: { $time }
+scan-speed = Velocidade: { $speed }/s
 
 # Selection Info
-selection-path = Seleção: { $path }
-selection-items = Seleção: { $count ->
-    [one] 1 item
-   *[other] { $count } itens
-}
 
 # Plot Types
 plot-size-distribution = 📊 Distribuição do tamanho do ficheiro
@@ -150,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Detalhes
 explorer-deselect-hover = Desmarcar itens
-explorer-deselect-single-hover = Desmarcar item
 explorer-selected-items-count = { $count ->
     [one] 1 item selecionado
    *[other] { $count } itens selecionados
 }
-explorer-total-size = Tamanho total: { $size }
-explorer-files = Ficheiros: { $count }
-explorer-directories = Diretórios: { $count }
 explorer-actions-title = Ações
 explorer-actions-operations = Operações:
 explorer-action-refresh-hover = Atualizar todas as subárvores de diretórios selecionadas
 explorer-grid-type = Tipo:
 explorer-grid-size = Tamanho:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Itens:
 explorer-grid-files = Ficheiros:
 explorer-grid-subdirs = Subdiretórios:
@@ -204,7 +191,7 @@ zoom-up-level = ⏶ Subir um nível
 zoom-empty-dir = O diretório está vazio
 
 # --- Extensions Panel ---
-extensions-header = 📂 Extensões
+extensions-header = Extensões
 extensions-empty = Nenhuma estatística recolhida ainda.
 extensions-hover-files = Ficheiros: { $count }
 
@@ -518,7 +505,7 @@ badge-docker-vm = Disco virtual do Docker
 badge-docker-area = Armazenamento Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Limpeza
+vis-mode-cleanup = 🧹 Limpeza
 cleanup-desc = Diretórios conhecidos desta análise cujo espaço pode ser recuperado: ficheiros de compilação e caches que pode mover para o lixo, e caches do sistema que é melhor limpar com as próprias ferramentas.
 cleanup-summary = Localizações: { $count }, podem libertar { $size }
 cleanup-regenerable-total = { $size } recuperáveis diretamente
@@ -591,3 +578,20 @@ cleanup-hint-rebuild = Recriado quando necessário.
 cleanup-hint-venv = Recriado a partir dos requisitos do projeto.
 cleanup-hint-packages = Remove pacotes que já não estão instalados.
 cleanup-hint-journal = Mantém os 100 MB mais recentes.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Filtrar ficheiros e pastas
+color-by = Cor por
+color-by-type = Tipo
+color-by-age = Idade
+color-by-folder = Pasta
+extensions-other = Tudo o resto
+details-bytes = { $count } bytes
+details-share = { $share } desta análise
+status-selected = { $size } selecionados
+age-month = Menos de um mês
+age-half-year = 1–6 meses
+age-year = 6–12 meses
+age-two-years = 1–2 anos
+age-older = Mais de 2 anos
+age-unknown = Sem data

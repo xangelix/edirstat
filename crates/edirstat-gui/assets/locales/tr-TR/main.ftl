@@ -4,9 +4,9 @@ view = Görünüm
 help = Yardım
 
 # Menu Bar Actions
-new-scan = 📁 Yeni tarama
+new-scan = 🔍 Yeni tarama
 save-snapshot = 💾 Anlık görüntüyü kaydet
-load-snapshot = 📖 Anlık görüntü yükle
+load-snapshot = 📂 Anlık görüntü yükle
 
 # Menu Bar Status
 idle = Boşta
@@ -15,7 +15,7 @@ idle = Boşta
 monospace-paths = 🅰 Eş aralıklı yollar
 highlight-duplicates = ✨ Yinelenenleri vurgula
 treemap-borders = 🔳 Treemap kenarlıkları
-treemap-style =  Treemap stili
+treemap-style =  Treemap stili
 treemap-classic = Klasik
 treemap-style-flat = Düz
 treemap-style-vertical = Dikey geçiş
@@ -29,11 +29,10 @@ language = 💬 Dil
 layout-mode = Yerleşim modu:
 classic-layout = Klasik yerleşim
 windirstat-layout = WinDirStat yerleşimi
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Grafikler
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Grafikler
 select-plot-label = Grafik seç:
 vis-mode-deduplicator = 👥 Yinelenen dosya bulucu
-search-filter-label = 🔍 Filtrele:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,24 +57,19 @@ web-not-available = Bu özellik web sürümünde kullanılamaz
 
 # Status Indicators
 scanning-disk = Disk taranıyor...
-scan-complete = Tarama tamamlandı
+scan-complete = ✓ Tarama tamamlandı
 scan-cancelled = Tarama iptal edildi
-path-label = Yol: { $path }
 worker-threads = ⚡ { $count } çalışma iş parçacığı
 worker-threads-hover = Dizin taraması için ayrılan paralel, iş çalan CPU çekirdeği sayısı.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Dizinler: { $count }
-files-count = 📄 Dosyalar: { $count }
-total-size = 💾 Toplam boyut: { $size }
-elapsed-time = ⏱ Süre: { $time }
-scan-speed = ⚡ Hız: { $speed }/sn
+directories-count = Dizinler: { $count }
+files-count = Dosyalar: { $count }
+total-size = { $size }
+elapsed-time = Süre: { $time }
+scan-speed = Hız: { $speed }/sn
 
 # Selection Info
-selection-path = Seçim: { $path }
-selection-items = Seçim: { $count ->
-   *[other] { $count } öğe
-}
 
 # Plot Types
 plot-size-distribution = 📊 Dosya boyutu dağılımı
@@ -147,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Ayrıntılar
 explorer-deselect-hover = Öğelerin seçimini kaldır
-explorer-deselect-single-hover = Öğenin seçimini kaldır
 explorer-selected-items-count = { $count ->
    *[other] { $count } öğe seçildi
 }
-explorer-total-size = Toplam boyut: { $size }
-explorer-files = Dosyalar: { $count }
-explorer-directories = Dizinler: { $count }
 explorer-actions-title = İşlemler
 explorer-actions-operations = İşlemler:
 explorer-action-refresh-hover = Seçili tüm dizin alt ağaçlarını yenile
 explorer-grid-type = Tür:
 explorer-grid-size = Boyut:
-explorer-grid-bytes = Bayt:
 explorer-grid-items = Öğeler:
 explorer-grid-files = Dosyalar:
 explorer-grid-subdirs = Alt dizinler:
@@ -200,7 +188,7 @@ zoom-up-level = ⏶ Bir Düzey Yukarı
 zoom-empty-dir = Dizin boş
 
 # --- Extensions Panel ---
-extensions-header = 📂 Uzantılar
+extensions-header = Uzantılar
 extensions-empty = Henüz istatistik toplanmadı.
 extensions-hover-files = Dosyalar: { $count }
 
@@ -513,7 +501,7 @@ badge-docker-vm = Docker Sanal Diski
 badge-docker-area = Docker { $area } Deposu
 
 # Cleanup
-vis-mode-cleanup = 🗑 Temizlik
+vis-mode-cleanup = 🧹 Temizlik
 cleanup-desc = Bu taramada bulunan ve yeri geri kazanılabilecek bilinen dizinler: çöp kutusuna taşıyabileceğiniz derleme dosyaları ve önbellekler ile kendi araçlarıyla temizlenmesi daha iyi olan sistem önbellekleri.
 cleanup-summary = { $count } konumda { $size } boşaltılabilir
 cleanup-regenerable-total = { $size } doğrudan geri kazanılabilir
@@ -586,3 +574,20 @@ cleanup-hint-rebuild = Gerektiğinde yeniden oluşturulur.
 cleanup-hint-venv = Projenin gereksinimlerinden yeniden oluşturulur.
 cleanup-hint-packages = Artık kurulu olmayan paketleri kaldırır.
 cleanup-hint-journal = En son 100 MB'ı tutar.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Dosya ve klasörleri filtrele
+color-by = Renk ölçütü
+color-by-type = Tür
+color-by-age = Yaş
+color-by-folder = Klasör
+extensions-other = Diğer her şey
+details-bytes = { $count } bayt
+details-share = Bu taramanın { $share } kadarı
+status-selected = { $size } seçildi
+age-month = 1 aydan az
+age-half-year = 1–6 ay
+age-year = 6–12 ay
+age-two-years = 1–2 yıl
+age-older = 2 yıldan fazla
+age-unknown = Tarihsiz

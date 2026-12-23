@@ -4,9 +4,9 @@ view = दृश्य
 help = मदद
 
 # Menu Bar Actions
-new-scan = 📁 नया स्कैन
+new-scan = 🔍 नया स्कैन
 save-snapshot = 💾 स्नैपशॉट सहेजें
-load-snapshot = 📖 स्नैपशॉट लोड करें
+load-snapshot = 📂 स्नैपशॉट लोड करें
 
 # Menu Bar Status
 idle = निष्क्रिय
@@ -15,7 +15,7 @@ idle = निष्क्रिय
 monospace-paths = 🅰 मोनोस्पेस पथ
 highlight-duplicates = ✨ डुप्लिकेट हाइलाइट करें
 treemap-borders = 🔳 ट्रीमैप बॉर्डर
-treemap-style =  ट्रीमैप शैली
+treemap-style =  ट्रीमैप शैली
 treemap-classic = क्लासिक
 treemap-style-flat = सपाट
 treemap-style-vertical = ऊर्ध्वाधर ग्रेडिएंट
@@ -29,11 +29,10 @@ language = 💬 भाषा
 layout-mode = लेआउट मोड:
 classic-layout = क्लासिक लेआउट
 windirstat-layout = WinDirStat लेआउट
-vis-mode-treemap = 📊 ट्रीमैप
-vis-mode-plots = 📈 प्लॉट
+vis-mode-treemap = 🔲 ट्रीमैप
+vis-mode-plots = 📊 प्लॉट
 select-plot-label = प्लॉट चुनें:
 vis-mode-deduplicator = 👥 डुप्लिकेट फ़ाइल खोजक
-search-filter-label = 🔍 फ़िल्टर:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,25 +57,19 @@ web-not-available = वेब संस्करण में यह सुव�
 
 # Status Indicators
 scanning-disk = डिस्क स्कैन की जा रही है...
-scan-complete = स्कैन पूर्ण
+scan-complete = ✓ स्कैन पूर्ण
 scan-cancelled = स्कैन रद्द
-path-label = पथ: { $path }
 worker-threads = ⚡ { $count } वर्कर थ्रेड
 worker-threads-hover = निर्देशिका ट्रैवर्सल के लिए आवंटित समानांतर, वर्क-स्टीलिंग CPU कोर की संख्या।
 
 # Stats Panel (Bottom)
-directories-count = 📁 निर्देशिकाएँ: { $count }
-files-count = 📄 फ़ाइलें: { $count }
-total-size = 💾 कुल आकार: { $size }
-elapsed-time = ⏱ समय: { $time }
-scan-speed = ⚡ गति: { $speed }/s
+directories-count = निर्देशिकाएँ: { $count }
+files-count = फ़ाइलें: { $count }
+total-size = { $size }
+elapsed-time = समय: { $time }
+scan-speed = गति: { $speed }/s
 
 # Selection Info
-selection-path = चयन: { $path }
-selection-items = चयन: { $count ->
-    [one] 1 आइटम
-   *[other] { $count } आइटम
-}
 
 # Plot Types
 plot-size-distribution = 📊 फ़ाइल आकार वितरण
@@ -150,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ विवरण
 explorer-deselect-hover = आइटम अचयनित करें
-explorer-deselect-single-hover = आइटम अचयनित करें
 explorer-selected-items-count = { $count ->
     [one] 1 चयनित आइटम
    *[other] { $count } चयनित आइटम
 }
-explorer-total-size = कुल आकार: { $size }
-explorer-files = फ़ाइलें: { $count }
-explorer-directories = निर्देशिकाएँ: { $count }
 explorer-actions-title = क्रियाएँ
 explorer-actions-operations = संक्रियाएँ:
 explorer-action-refresh-hover = सभी चयनित निर्देशिका सबट्री रीफ़्रेश करें
 explorer-grid-type = प्रकार:
 explorer-grid-size = आकार:
-explorer-grid-bytes = बाइट:
 explorer-grid-items = आइटम:
 explorer-grid-files = फ़ाइलें:
 explorer-grid-subdirs = उपनिर्देशिकाएँ:
@@ -204,7 +191,7 @@ zoom-up-level = ⏶ एक स्तर ऊपर जाएँ
 zoom-empty-dir = निर्देशिका खाली है
 
 # --- Extensions Panel ---
-extensions-header = 📂 एक्सटेंशन
+extensions-header = एक्सटेंशन
 extensions-empty = अभी तक कोई आँकड़े एकत्र नहीं हुए।
 extensions-hover-files = फ़ाइलें: { $count }
 
@@ -518,7 +505,7 @@ badge-docker-vm = Docker वर्चुअल डिस्क
 badge-docker-area = Docker { $area } स्टोरेज
 
 # Cleanup
-vis-mode-cleanup = 🗑 सफ़ाई
+vis-mode-cleanup = 🧹 सफ़ाई
 cleanup-desc = इस स्कैन में मिली जानी-पहचानी निर्देशिकाएँ जिनकी जगह वापस पाई जा सकती है: बिल्ड फ़ाइलें और कैश जिन्हें आप ट्रैश में ले जा सकते हैं, और सिस्टम कैश जिन्हें उनके अपने टूल से साफ़ करना बेहतर है।
 cleanup-summary = { $count } स्थानों से { $size } खाली हो सकता है
 cleanup-regenerable-total = { $size } सीधे पुनः प्राप्त योग्य
@@ -591,3 +578,20 @@ cleanup-hint-rebuild = ज़रूरत पड़ने पर फिर ब�
 cleanup-hint-venv = प्रोजेक्ट की आवश्यकताओं से फिर बनाया जा सकता है।
 cleanup-hint-packages = ऐसे पैकेज हटाता है जो अब इंस्टॉल नहीं हैं।
 cleanup-hint-journal = नवीनतम 100 MB रखता है।
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = फ़ाइलें और फ़ोल्डर फ़िल्टर करें
+color-by = रंग का आधार
+color-by-type = प्रकार
+color-by-age = आयु
+color-by-folder = फ़ोल्डर
+extensions-other = बाकी सब
+details-bytes = { $count } बाइट
+details-share = इस स्कैन का { $share }
+status-selected = { $size } चयनित
+age-month = 1 महीने से कम
+age-half-year = 1–6 महीने
+age-year = 6–12 महीने
+age-two-years = 1–2 साल
+age-older = 2 साल से ज़्यादा
+age-unknown = कोई तारीख नहीं

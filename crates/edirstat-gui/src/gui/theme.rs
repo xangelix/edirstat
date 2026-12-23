@@ -8,7 +8,7 @@ use crate::arena::with_lowercase_ext;
 
 // UI Status Indicators
 pub const COLOR_SCANNING: Color32 = Color32::from_rgb(167, 139, 250); // The brand's violet, light enough to read
-pub const COLOR_SCAN_COMPLETE: Color32 = Color32::from_rgb(34, 197, 94); // Green
+pub const COLOR_SCAN_COMPLETE: Color32 = Color32::from_rgb(111, 211, 154); // Green
 
 // Names of selected duplicates in the explorer, and the newest line of the timelines
 pub const GLOW_INNER_CORE: Color32 = Color32::from_rgb(253, 181, 181); // Light red
@@ -30,6 +30,8 @@ pub const INDENT_GUIDELINE: Color32 = Color32::from_gray(65);
 pub const BG_PANEL_SLATE: Color32 = Color32::from_rgb(17, 19, 26);
 pub const BG_WINDOW_SLATE: Color32 = Color32::from_rgb(24, 27, 37);
 pub const STROKE_BORDER_SLATE: Color32 = Color32::from_rgb(38, 42, 56);
+
+const DARK_INK_WEAK: Color32 = Color32::from_rgb(154, 160, 180);
 
 /// The outline of controls in the dark theme, which has to be seen on its own (3:1 on its panels).
 const DARK_OUTLINE: Color32 = Color32::from_rgb(98, 106, 130);
@@ -81,12 +83,12 @@ const EXTENSION_COLORS: [ExtensionColor; 6] = [
     ExtensionColor::new([217, 119, 6], [240, 169, 63], [180, 83, 9]),
     // Cyan
     ExtensionColor::new([14, 159, 181], [95, 192, 208], [10, 138, 163]),
-    // Rust
-    ExtensionColor::new([194, 87, 12], [233, 138, 98], [180, 72, 10]),
-    // The brand's violet
-    ExtensionColor::new([139, 92, 246], [180, 151, 246], [124, 77, 235]),
     // Lime
     ExtensionColor::new([111, 160, 25], [168, 201, 90], [95, 144, 18]),
+    // The brand's violet
+    ExtensionColor::new([139, 92, 246], [180, 151, 246], [124, 77, 235]),
+    // Rust
+    ExtensionColor::new([194, 87, 12], [233, 138, 98], [180, 72, 10]),
 ];
 
 // Bright blue button styling (for select items button)
@@ -183,6 +185,68 @@ pub fn get_bg_window() -> Color32 {
     }
 }
 
+/// Quiet controls on a panel or a bar: the toolbar's buttons, the tabs' background.
+#[must_use]
+pub fn get_bg_raised() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark => BG_WINDOW_SLATE,
+        AppTheme::HighContrast => Color32::from_rgb(0, 0, 0),
+        AppTheme::Light => LIGHT_CHROME,
+    }
+}
+
+/// The filter's field.
+#[must_use]
+pub fn get_bg_field() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark => BG_WINDOW_SLATE,
+        AppTheme::HighContrast => Color32::from_rgb(45, 45, 45),
+        AppTheme::Light => LIGHT_PANEL,
+    }
+}
+
+/// The outline of controls whose icon or text shows where they are by itself.
+#[must_use]
+pub fn get_control_border() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark => Color32::from_rgb(44, 49, 66),
+        AppTheme::HighContrast => Color32::from_rgb(235, 235, 235),
+        AppTheme::Light => LIGHT_OUTLINE,
+    }
+}
+
+/// The picked one of a few choices side by side: its fill, outline and text.
+#[must_use]
+pub fn get_picked() -> (Color32, egui::Stroke, Color32) {
+    match get_current_theme() {
+        AppTheme::Dark => (
+            Color32::from_rgb(52, 59, 79),
+            egui::Stroke::NONE,
+            COLOR_WHITE,
+        ),
+        AppTheme::HighContrast => {
+            let yellow = Color32::from_rgb(255, 255, 0);
+            let fill = Color32::from_rgb(80, 80, 0);
+            (fill, egui::Stroke::new(1.0, yellow), yellow)
+        }
+        AppTheme::Light => (
+            LIGHT_PANEL,
+            egui::Stroke::new(1.0, LIGHT_OUTLINE),
+            LIGHT_INK,
+        ),
+    }
+}
+
+/// Text that steps back: labels, notes, column titles.
+#[must_use]
+pub fn get_ink_weak() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark => DARK_INK_WEAK,
+        AppTheme::HighContrast => Color32::from_rgb(235, 235, 235),
+        AppTheme::Light => LIGHT_INK_WEAK,
+    }
+}
+
 /// The bars at the window's top and bottom.
 #[must_use]
 pub fn get_bg_chrome() -> Color32 {
@@ -254,7 +318,15 @@ pub fn ink_on(fill: Color32) -> Color32 {
 pub fn get_table_header() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(60, 60, 60),
-        AppTheme::Dark | AppTheme::Light => get_bg_chrome(),
+        AppTheme::Dark | AppTheme::Light => get_bg_panel(),
+    }
+}
+
+/// Leaves out the lines between a table's columns, which then only show under the pointer, where
+/// they can be dragged. High contrast keeps them.
+pub fn hide_column_lines(ui: &mut egui::Ui) {
+    if get_current_theme() != AppTheme::HighContrast {
+        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = Color32::TRANSPARENT;
     }
 }
 
@@ -638,6 +710,52 @@ pub fn get_extension_outline(ext: &str) -> Option<Color32> {
     Some(with_lowercase_ext(ext, ranked_color).map_or(LIGHT_OUTLINE, |color| color.light_mark))
 }
 
+/// How many ranks have a color of their own.
+pub const RANKED_COLORS: usize = EXTENSION_COLORS.len();
+
+/// The color of the `rank`th largest of the folders the treemap tells apart, or of the rest.
+#[must_use]
+pub fn get_folder_color(rank: usize) -> Color32 {
+    EXTENSION_COLORS
+        .get(rank)
+        .map_or_else(get_ext_other_color, |color| {
+            if get_current_theme() == AppTheme::Light {
+                color.light
+            } else {
+                color.dark
+            }
+        })
+}
+
+/// The colors of files by when they changed, the newest first: one blue, further from the
+/// background the newer the files are.
+const AGE_COLORS: [[[u8; 3]; 2]; 5] = [
+    // Dark themes, light themes
+    [[196, 221, 254], [27, 58, 158]],
+    [[138, 184, 252], [42, 87, 208]],
+    [[82, 144, 246], [76, 123, 234]],
+    [[53, 112, 216], [114, 153, 242]],
+    [[42, 84, 159], [152, 182, 246]],
+];
+
+/// How many ages [`get_age_color`] tells apart.
+pub const AGE_BANDS: usize = AGE_COLORS.len();
+
+/// The color of the files in an age band, 0 the newest, or of those with no date.
+#[must_use]
+pub fn get_age_color(band: usize) -> Color32 {
+    AGE_COLORS
+        .get(band)
+        .map_or_else(get_ext_other_color, |&[dark, light]| {
+            let [r, g, b] = if get_current_theme() == AppTheme::Light {
+                light
+            } else {
+                dark
+            };
+            Color32::from_rgb(r, g, b)
+        })
+}
+
 /// [`get_color_for_extension`] for plots, whose legends name each extension they show: outside the
 /// largest, a muted color of its own.
 #[must_use]
@@ -681,7 +799,7 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
             v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0f32, STROKE_BORDER_SLATE);
             v.extreme_bg_color = Color32::from_rgb(12, 14, 20);
             v.faint_bg_color = Color32::from_rgb(22, 25, 34);
-            v.weak_text_color = Some(Color32::from_rgb(154, 160, 180));
+            v.weak_text_color = Some(DARK_INK_WEAK);
             // Brighter table text in Dark theme
             v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(222, 224, 232);
             v.widgets.inactive.fg_stroke.color = Color32::from_rgb(201, 204, 218);
@@ -811,6 +929,15 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
     visuals.widgets.hovered.expansion = 0.0;
     visuals.widgets.active.expansion = 0.0;
     visuals.widgets.open.expansion = 0.0;
+    for widget in [
+        &mut visuals.widgets.noninteractive,
+        &mut visuals.widgets.inactive,
+        &mut visuals.widgets.hovered,
+        &mut visuals.widgets.active,
+        &mut visuals.widgets.open,
+    ] {
+        widget.corner_radius = egui::CornerRadius::same(4);
+    }
 
     ctx.set_visuals(visuals);
 }

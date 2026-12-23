@@ -31,8 +31,94 @@ const DOMINANT_SAMPLE: usize = 256;
 
 pub struct TreemapBlock {
     pub rect: Rect,
+    /// The file or folder, or the folder that `rest` is of.
     pub node_idx: u32,
     pub color: Color32,
+    /// Set where the block stands for the files of a folder that are too small to show.
+    rest: Option<Rest>,
+}
+
+/// The files in a folder that share one block.
+#[derive(Clone, Copy)]
+struct Rest {
+    files: u64,
+    size: u64,
+}
+
+impl TreemapBlock {
+    const fn new(rect: Rect, node_idx: u32, color: Color32) -> Self {
+        Self {
+            rect,
+            node_idx,
+            color,
+            rest: None,
+        }
+    }
+}
+
+/// What the colors of the labeled treemap tell apart.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ColorBy {
+    /// The largest file extensions.
+    #[default]
+    Type,
+    /// When files last changed.
+    Age,
+    /// The largest folders at the map's top.
+    Folder,
+}
+
+impl ColorBy {
+    pub const ALL: [Self; 3] = [Self::Type, Self::Age, Self::Folder];
+
+    #[must_use]
+    pub fn label(self) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::Type => t!("color-by-type"),
+            Self::Age => t!("color-by-age"),
+            Self::Folder => t!("color-by-folder"),
+        }
+    }
+}
+
+/// A color in the treemap's legend.
+pub struct LegendEntry {
+    pub name: String,
+    pub color: Color32,
+    pub size: u64,
+    /// The folder it stands for, if it is one.
+    pub node_idx: Option<u32>,
+}
+
+/// The folders that [`ColorBy::Folder`] gives colors to.
+#[derive(Default)]
+struct TopFolders {
+    /// The folder they are in: the map's root, or the first one below it with more than one entry.
+    parent: u32,
+    /// The largest, by rank.
+    ranked: Vec<u32>,
+}
+
+/// The age band of a file changed at `modified`, in days before `now`; `None` without a date.
+fn age_band(modified: u32, now: u32) -> Option<usize> {
+    const DAY: u32 = 24 * 60 * 60;
+    if modified == 0 {
+        return None;
+    }
+    let days = now.saturating_sub(modified) / DAY;
+    let band = [31, 183, 365, 730].iter().position(|&limit| days <= limit);
+    Some(band.unwrap_or(colors::AGE_BANDS - 1))
+}
+
+fn age_band_name(band: Option<usize>) -> std::borrow::Cow<'static, str> {
+    match band {
+        Some(0) => t!("age-month"),
+        Some(1) => t!("age-half-year"),
+        Some(2) => t!("age-year"),
+        Some(3) => t!("age-two-years"),
+        Some(_) => t!("age-older"),
+        None => t!("age-unknown"),
+    }
 }
 
 /// A folder's name strip, above its contents.
@@ -82,6 +168,15 @@ pub struct TreemapChart {
     /// Folders' main extensions, for the snapshot at `last_snapshot_ptr`.
     dominant: RefCell<HashMap<u32, CompactString>>,
     last_color_generation: u64,
+    /// What the colors tell apart, outside the classic look.
+    pub color_by: ColorBy,
+    last_color_by: ColorBy,
+    top_folders: TopFolders,
+    /// The time ages are told from: when the map was opened.
+    now: u32,
+    legend: Vec<LegendEntry>,
+    /// What `legend` was made from: the snapshot, the zoom, the colors' meaning and generation.
+    legend_of: (usize, u32, ColorBy, u64),
 }
 
 impl TreemapStyle {
@@ -111,6 +206,12 @@ impl TreemapChart {
             folder_blocks: Vec::new(),
             dominant: RefCell::default(),
             last_color_generation: 0,
+            color_by: ColorBy::default(),
+            last_color_by: ColorBy::default(),
+            top_folders: TopFolders::default(),
+            now: crate::time_utils::unix_timestamp_now(),
+            legend: Vec::new(),
+            legend_of: (0, 0, ColorBy::default(), 0),
         }
     }
 }
@@ -217,21 +318,31 @@ impl StatComponent for TreemapChart {
             || snapshot_ptr != self.last_snapshot_ptr
             || rect != self.last_rect
             || self.zoom_root != self.last_zoom_root
-            || self.last_color_generation != colors::color_generation();
+            || self.last_color_generation != colors::color_generation()
+            || self.color_by != self.last_color_by;
 
         if needs_rebuild {
             if snapshot_ptr != self.last_snapshot_ptr {
                 self.dominant.borrow_mut().clear();
+                self.now = crate::time_utils::unix_timestamp_now();
             }
             let classic = colors::is_classic_treemap();
             let mut blocks = Vec::new();
             let headers = if snapshot.nodes.is_empty() {
                 Vec::new()
             } else {
+                self.top_folders = if !classic && self.color_by == ColorBy::Folder {
+                    top_folders(&snapshot.nodes, self.zoom_root)
+                } else {
+                    TopFolders::default()
+                };
                 let config = TreemapConfig {
                     folders: (!classic).then(|| FolderLooks {
                         headers: RefCell::default(),
                         dominant: &self.dominant,
+                        color_by: self.color_by,
+                        top: &self.top_folders,
+                        now: self.now,
                     }),
                     ..TreemapConfig::new(&snapshot.nodes, &snapshot.string_pool)
                 };
@@ -253,7 +364,10 @@ impl StatComponent for TreemapChart {
                 self.labels = block_labels(snapshot, &blocks);
                 self.folder_blocks = blocks
                     .iter()
-                    .filter(|block| snapshot.nodes[block.node_idx as usize].is_directory())
+                    .filter(|block| {
+                        block.rest.is_some()
+                            || snapshot.nodes[block.node_idx as usize].is_directory()
+                    })
                     .map(|block| block.rect)
                     .filter(|rect| rect.width() > 24.0 && rect.height() > 24.0)
                     .collect();
@@ -263,6 +377,21 @@ impl StatComponent for TreemapChart {
             self.last_color_generation = colors::color_generation();
             self.last_snapshot_ptr = snapshot_ptr;
             self.last_rect = rect;
+            // The legend only depends on what is on the map, not on its size
+            let legend_changed = snapshot_ptr != self.legend_of.0
+                || self.legend_of.1 != self.zoom_root
+                || self.legend_of.2 != self.color_by
+                || self.legend_of.3 != self.last_color_generation;
+            if legend_changed && !classic {
+                self.legend = self.build_legend(snapshot);
+                self.legend_of = (
+                    snapshot_ptr,
+                    self.zoom_root,
+                    self.color_by,
+                    self.last_color_generation,
+                );
+            }
+            self.last_color_by = self.color_by;
             self.last_zoom_root = self.zoom_root;
         }
 
@@ -785,9 +914,11 @@ impl StatComponent for TreemapChart {
         // Draw tooltip
         if let Some(block) = hovered_block {
             let path_str = snapshot.get_full_path(block.node_idx);
-            let size_str = prettier_bytes::ByteFormatter::new()
-                .format(snapshot.nodes[block.node_idx as usize].size)
-                .to_string();
+            let size = block.rest.map_or_else(
+                || snapshot.nodes[block.node_idx as usize].size,
+                |rest| rest.size,
+            );
+            let size_str = format_size(size);
             eframe::egui::Tooltip::always_open(
                 ui.ctx().clone(),
                 ui.layer_id(),
@@ -799,6 +930,9 @@ impl StatComponent for TreemapChart {
                 let cleaned_path = crate::arena::clean_unc_path(&path_str);
                 ui.label(format!("📁 {cleaned_path}"));
                 ui.label(format!("💾 {} {size_str}", t!("explorer-grid-size")));
+                if let Some(rest) = block.rest {
+                    ui.label(format!("📄 {}", files_text(rest.files)));
+                }
             });
         }
     }
@@ -807,7 +941,7 @@ impl StatComponent for TreemapChart {
 /// Outlines the selection: still, so an idle window has nothing to redraw.
 fn draw_selection_outline(painter: &eframe::egui::Painter, rect: eframe::egui::Rect) {
     let (line, edge) = colors::get_selection_outline();
-    for (width, color) in [(5.0f32, edge), (2.5f32, line)] {
+    for (width, color) in [(4.0f32, edge), (2.0f32, line)] {
         painter.rect_stroke(
             rect,
             0.0,
@@ -835,7 +969,7 @@ fn paint_text(
 /// Diagonal lines over a folder drawn as one block: many files, none of them shown.
 fn hatch(painter: &egui::Painter, rect: Rect) {
     const STEP: f32 = 7.0;
-    let stroke = egui::Stroke::new(1.0, Color32::from_black_alpha(44));
+    let stroke = egui::Stroke::new(1.2, Color32::from_black_alpha(64));
     let lines = ((rect.width() + rect.height()) / STEP) as usize;
     for line in 1..=lines {
         #[allow(clippy::cast_precision_loss)]
@@ -853,6 +987,12 @@ fn hatch(painter: &egui::Painter, rect: Rect) {
         };
         painter.line_segment([from, to], stroke);
     }
+}
+
+/// "1,234 files", in the interface's language.
+fn files_text(count: u64) -> String {
+    let text = crate::gui::explorer::format_with_commas(count);
+    t!("extensions-hover-files", { "n" => count, "count" => text }).into_owned()
 }
 
 fn format_size(bytes: u64) -> String {
@@ -874,10 +1014,18 @@ fn block_labels(
         .map(|block| {
             let node = &snapshot.nodes[block.node_idx as usize];
             let mut lines = SmallVec::new();
+            if let Some(rest) = block.rest {
+                lines.push(format_size(rest.size));
+                return BlockLabel {
+                    rect: block.rect,
+                    ink: colors::ink_on(block.color),
+                    name: files_text(rest.files),
+                    lines,
+                };
+            }
             lines.push(format_size(node.size));
             if node.is_directory() && block.rect.height() >= LABEL_MIN_SIZE.y + 14.0 {
-                let count = crate::gui::explorer::format_with_commas(u64::from(node.file_count));
-                lines.push(t!("extensions-hover-files", { "count" => count }).into_owned());
+                lines.push(files_text(u64::from(node.file_count)));
             }
             BlockLabel {
                 rect: block.rect,
@@ -894,6 +1042,84 @@ fn block_labels(
 }
 
 impl TreemapChart {
+    /// What the map's colors mean, by age or by folder; empty by type, which has the list of
+    /// extensions.
+    #[must_use]
+    pub fn legend(&self) -> &[LegendEntry] {
+        &self.legend
+    }
+
+    fn build_legend(&self, snapshot: &crate::arena::FileArenaSnapshot) -> Vec<LegendEntry> {
+        let nodes = &snapshot.nodes;
+        let Some(root) = nodes.get(self.zoom_root as usize) else {
+            return Vec::new();
+        };
+        match self.color_by {
+            ColorBy::Type => Vec::new(),
+            ColorBy::Age => {
+                let mut sizes = [0u64; colors::AGE_BANDS + 1];
+                let mut add = |node: &FileNode| {
+                    if !node.is_directory() {
+                        let band = age_band(node.modified_timestamp, self.now);
+                        sizes[band.unwrap_or(colors::AGE_BANDS)] += node.size;
+                    }
+                };
+                if self.zoom_root == 0 {
+                    nodes.iter().for_each(&mut add);
+                } else {
+                    let mut stack = vec![self.zoom_root];
+                    while let Some(folder) = stack.pop() {
+                        for idx in children(nodes, folder) {
+                            let node = &nodes[idx as usize];
+                            add(node);
+                            if node.is_directory() {
+                                stack.push(idx);
+                            }
+                        }
+                    }
+                }
+                (0..sizes.len())
+                    .map(|band| (Some(band).filter(|&b| b < colors::AGE_BANDS), sizes[band]))
+                    // Files without a date are only worth a mention if there are any
+                    .filter(|&(band, size)| band.is_some() || size > 0)
+                    .map(|(band, size)| LegendEntry {
+                        name: age_band_name(band).into_owned(),
+                        color: age_color(band),
+                        size,
+                        node_idx: None,
+                    })
+                    .collect()
+            }
+            ColorBy::Folder => {
+                let mut rest = root.size;
+                let mut legend: Vec<LegendEntry> = Vec::new();
+                for (rank, &idx) in self.top_folders.ranked.iter().enumerate() {
+                    let node = &nodes[idx as usize];
+                    rest = rest.saturating_sub(node.size);
+                    legend.push(LegendEntry {
+                        name: snapshot
+                            .string_pool
+                            .get(node.name_id)
+                            .unwrap_or("")
+                            .to_owned(),
+                        color: colors::get_folder_color(rank),
+                        size: node.size,
+                        node_idx: Some(idx),
+                    });
+                }
+                if rest > 0 {
+                    legend.push(LegendEntry {
+                        name: t!("extensions-other").into_owned(),
+                        color: colors::get_ext_other_color(),
+                        size: rest,
+                        node_idx: None,
+                    });
+                }
+                legend
+            }
+        }
+    }
+
     fn draw_labels(&self, painter: &egui::Painter) {
         use crate::gui::fonts::semibold;
 
@@ -950,6 +1176,9 @@ struct TreemapConfig<'a> {
 struct FolderLooks<'a> {
     headers: RefCell<Vec<FolderHeader>>,
     dominant: &'a RefCell<HashMap<u32, CompactString>>,
+    color_by: ColorBy,
+    top: &'a TopFolders,
+    now: u32,
 }
 
 impl<'a> TreemapConfig<'a> {
@@ -969,23 +1198,42 @@ impl<'a> TreemapConfig<'a> {
     }
 
     /// The color of a node drawn as one block: its extension's, or, for a folder, that of the
-    /// extension that fills most of it.
+    /// extension that fills most of it. By age or by folder, the same goes for those.
     fn color(&self, node_idx: u32) -> Color32 {
-        if !self.nodes[node_idx as usize].is_directory() {
-            return colors::get_color_for_extension(crate::arena::get_ext_slice(
-                self.name(node_idx),
-            ));
-        }
-        self.folders.as_ref().map_or_else(
-            || colors::get_treemap_dir_color(self.name(node_idx)),
-            |folders| {
+        let node = &self.nodes[node_idx as usize];
+        let Some(folders) = &self.folders else {
+            return if node.is_directory() {
+                colors::get_treemap_dir_color(self.name(node_idx))
+            } else {
+                colors::get_color_for_extension(crate::arena::get_ext_slice(self.name(node_idx)))
+            };
+        };
+        match folders.color_by {
+            ColorBy::Type if !node.is_directory() => {
+                colors::get_color_for_extension(crate::arena::get_ext_slice(self.name(node_idx)))
+            }
+            ColorBy::Type => {
                 let mut dominant = folders.dominant.borrow_mut();
                 let ext = dominant
                     .entry(node_idx)
                     .or_insert_with(|| dominant_extension(self, node_idx));
                 colors::get_color_for_extension(ext)
-            },
-        )
+            }
+            ColorBy::Age if !node.is_directory() => {
+                age_color(age_band(node.modified_timestamp, folders.now))
+            }
+            ColorBy::Age => age_color(dominant_age(self, node_idx, folders.now)),
+            ColorBy::Folder => {
+                let up = |&idx: &u32| self.nodes.get(idx as usize)?.parent_opt();
+                let top = std::iter::successors(Some(node_idx), up)
+                    .find(|&idx| self.nodes[idx as usize].parent == folders.top.parent);
+                let rank = top.and_then(|top| {
+                    let mut ranked = folders.top.ranked.iter();
+                    ranked.position(|&folder| folder == top)
+                });
+                colors::get_folder_color(rank.unwrap_or(usize::MAX))
+            }
+        }
     }
 
     /// The only child of a folder, if it has just one with anything in it.
@@ -1013,11 +1261,7 @@ impl<'a> TreemapConfig<'a> {
         }
         let strip = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER_HEIGHT));
         folders.headers.borrow_mut().push(FolderHeader {
-            strip: TreemapBlock {
-                rect: strip,
-                node_idx,
-                color: Color32::TRANSPARENT,
-            },
+            strip: TreemapBlock::new(strip, node_idx, Color32::TRANSPARENT),
             full: rect,
             top_level: depth == 1,
             name: self.name(node_idx).to_owned(),
@@ -1030,9 +1274,8 @@ impl<'a> TreemapConfig<'a> {
     }
 }
 
-/// The extension that takes most of a folder, from its first [`DOMINANT_SAMPLE`] entries.
-fn dominant_extension(config: &TreemapConfig, folder: u32) -> CompactString {
-    let mut sizes: HashMap<CompactString, u64> = HashMap::default();
+/// Calls `visit` with the first [`DOMINANT_SAMPLE`] entries of a folder that are files.
+fn sample_files(config: &TreemapConfig, folder: u32, mut visit: impl FnMut(u32, &FileNode)) {
     let mut stack = vec![config.nodes[folder as usize].first_child];
     let mut seen = 0;
     while let Some(idx) = stack.pop() {
@@ -1047,12 +1290,20 @@ fn dominant_extension(config: &TreemapConfig, folder: u32) -> CompactString {
         if node.is_directory() {
             stack.push(node.first_child);
         } else {
-            let ext = crate::arena::get_ext_slice(config.name(idx));
-            crate::arena::with_lowercase_ext(ext, |ext| {
-                *sizes.entry(CompactString::new(ext)).or_default() += node.size;
-            });
+            visit(idx, node);
         }
     }
+}
+
+/// The extension that takes most of a folder, from its first [`DOMINANT_SAMPLE`] entries.
+fn dominant_extension(config: &TreemapConfig, folder: u32) -> CompactString {
+    let mut sizes: HashMap<CompactString, u64> = HashMap::default();
+    sample_files(config, folder, |idx, node| {
+        let ext = crate::arena::get_ext_slice(config.name(idx));
+        crate::arena::with_lowercase_ext(ext, |ext| {
+            *sizes.entry(CompactString::new(ext)).or_default() += node.size;
+        });
+    });
     sizes
         .into_iter()
         .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
@@ -1060,6 +1311,51 @@ fn dominant_extension(config: &TreemapConfig, folder: u32) -> CompactString {
             || CompactString::new(crate::arena::NO_EXTENSION),
             |(ext, _)| ext,
         )
+}
+
+/// The age band that takes most of a folder, from its first [`DOMINANT_SAMPLE`] entries.
+fn dominant_age(config: &TreemapConfig, folder: u32, now: u32) -> Option<usize> {
+    let mut sizes = [0u64; colors::AGE_BANDS + 1];
+    sample_files(config, folder, |_, node| {
+        let band = age_band(node.modified_timestamp, now).unwrap_or(colors::AGE_BANDS);
+        sizes[band] += node.size;
+    });
+    let most = (0..sizes.len()).rev().max_by_key(|&band| sizes[band])?;
+    (most < colors::AGE_BANDS).then_some(most)
+}
+
+fn age_color(band: Option<usize>) -> Color32 {
+    colors::get_age_color(band.unwrap_or(usize::MAX))
+}
+
+/// The entries of a folder.
+fn children(nodes: &[FileNode], folder: u32) -> impl Iterator<Item = u32> {
+    let known = |idx: u32| ((idx as usize) < nodes.len()).then_some(idx);
+    let first = nodes
+        .get(folder as usize)
+        .map_or(NO_INDEX, |n| n.first_child);
+    std::iter::successors(known(first), move |&idx| {
+        known(nodes[idx as usize].next_sibling)
+    })
+}
+
+/// The largest folders under the map's root, or under the first folder below it that holds more
+/// than another folder.
+fn top_folders(nodes: &[FileNode], root: u32) -> TopFolders {
+    let mut parent = root;
+    for _ in 0..64 {
+        let mut filled = children(nodes, parent).filter(|&idx| nodes[idx as usize].size > 0);
+        match (filled.next(), filled.next()) {
+            (Some(only), None) if nodes[only as usize].is_directory() => parent = only,
+            _ => break,
+        }
+    }
+    let mut ranked: Vec<u32> = children(nodes, parent)
+        .filter(|&idx| nodes[idx as usize].is_directory() && nodes[idx as usize].size > 0)
+        .collect();
+    ranked.sort_by_key(|&idx| std::cmp::Reverse(nodes[idx as usize].size));
+    ranked.truncate(colors::RANKED_COLORS);
+    TopFolders { parent, ranked }
 }
 
 fn worst_aspect_ratio(row: &[f64], w: f64) -> f64 {
@@ -1109,11 +1405,11 @@ fn recurse_child(
         || child_rect.height() < MIN_PIXEL_DIM;
 
     if is_leaf_or_too_small {
-        blocks.push(TreemapBlock {
-            rect: child_rect,
-            node_idx: child_idx,
-            color: config.color(child_idx),
-        });
+        blocks.push(TreemapBlock::new(
+            child_rect,
+            child_idx,
+            config.color(child_idx),
+        ));
         return;
     }
 
@@ -1137,6 +1433,37 @@ pub fn is_descendant(nodes: &[FileNode], child_idx: u32, ancestor_idx: u32) -> b
     false
 }
 
+/// The block that stands for `entries`, the smallest ones of `folder`.
+fn rest_block(config: &TreemapConfig, folder: u32, entries: &[u32], rect: Rect) -> TreemapBlock {
+    let nodes = entries.iter().map(|&idx| &config.nodes[idx as usize]);
+    let (mut files, mut size) = (0, 0);
+    for node in nodes {
+        files += if node.is_directory() {
+            u64::from(node.file_count)
+        } else {
+            1
+        };
+        size += node.size;
+    }
+    // Their color is that of most of them; the first few are as good as any
+    let mut colors: SmallVec<[(Color32, u64); 8]> = SmallVec::new();
+    for &idx in entries.iter().take(DOMINANT_SAMPLE) {
+        let (color, size) = (config.color(idx), config.nodes[idx as usize].size);
+        match colors.iter_mut().find(|(known, _)| *known == color) {
+            Some((_, total)) => *total += size,
+            None => colors.push((color, size)),
+        }
+    }
+    let color = colors
+        .iter()
+        .max_by_key(|(_, size)| *size)
+        .map_or_else(|| config.color(folder), |&(color, _)| color);
+    TreemapBlock {
+        rest: Some(Rest { files, size }),
+        ..TreemapBlock::new(rect, folder, color)
+    }
+}
+
 fn build_treemap(
     config: &TreemapConfig,
     node_idx: u32,
@@ -1145,6 +1472,9 @@ fn build_treemap(
     blocks: &mut Vec<TreemapBlock>,
 ) {
     const MIN_AVG_CHILD_AREA: f64 = 16.0;
+    /// The largest block, and the fewest, that are drawn as one when the rest are smaller yet.
+    const REST_AREA: f64 = 28.0;
+    const REST_COUNT: usize = 12;
 
     // A stale or corrupt index (e.g. a cached layout referencing indices
     // from a snapshot that shrank after a full re-scan) must never panic
@@ -1162,11 +1492,7 @@ fn build_treemap(
     }
 
     if !node.is_directory() || depth >= config.max_depth {
-        blocks.push(TreemapBlock {
-            rect,
-            node_idx,
-            color: config.color(node_idx),
-        });
+        blocks.push(TreemapBlock::new(rect, node_idx, config.color(node_idx)));
         return;
     }
 
@@ -1178,11 +1504,7 @@ fn build_treemap(
                 break;
             };
             if !config.nodes[child as usize].is_directory() {
-                blocks.push(TreemapBlock {
-                    rect,
-                    node_idx: child,
-                    color: config.color(child),
-                });
+                blocks.push(TreemapBlock::new(rect, child, config.color(child)));
                 return;
             }
             inner = child;
@@ -1203,11 +1525,7 @@ fn build_treemap(
     }
 
     if children.is_empty() {
-        blocks.push(TreemapBlock {
-            rect,
-            node_idx,
-            color: config.color(node_idx),
-        });
+        blocks.push(TreemapBlock::new(rect, node_idx, config.color(node_idx)));
         return;
     }
 
@@ -1217,11 +1535,7 @@ fn build_treemap(
     let avg_area_per_child = area / children.len() as f64;
 
     if avg_area_per_child < MIN_AVG_CHILD_AREA {
-        blocks.push(TreemapBlock {
-            rect,
-            node_idx,
-            color: config.color(node_idx),
-        });
+        blocks.push(TreemapBlock::new(rect, node_idx, config.color(node_idx)));
         return;
     }
 
@@ -1266,6 +1580,20 @@ fn build_treemap(
     let mut i = 0;
 
     while i < active_children.len() {
+        // The rest of a folder's files, once they are too small to tell apart, are one block
+        if config.folders.is_some()
+            && child_areas[i] < REST_AREA
+            && active_children.len() - i >= REST_COUNT
+        {
+            blocks.push(rest_block(
+                config,
+                node_idx,
+                &active_children[i..],
+                remaining_rect,
+            ));
+            break;
+        }
+
         let w = (remaining_rect.width().min(remaining_rect.height())) as f64;
         if w <= 0.0 {
             break;
@@ -1813,17 +2141,31 @@ mod tests {
         (nodes, pool)
     }
 
+    /// The labeled map's config, on a day 1,000 days into the epoch.
+    fn config_by<'a>(
+        nodes: &'a [FileNode],
+        pool: &'a StringPool,
+        color_by: ColorBy,
+        dominant: &'a RefCell<HashMap<u32, CompactString>>,
+        top: &'a TopFolders,
+    ) -> TreemapConfig<'a> {
+        TreemapConfig {
+            folders: Some(FolderLooks {
+                headers: RefCell::default(),
+                dominant,
+                color_by,
+                top,
+                now: 1000 * 86400,
+            }),
+            ..TreemapConfig::new(nodes, pool)
+        }
+    }
+
     #[test]
     fn folders_get_name_strips_that_their_files_stay_clear_of() {
         let (nodes, pool) = named_tree();
-        let dominant = RefCell::default();
-        let config = TreemapConfig {
-            folders: Some(FolderLooks {
-                headers: RefCell::default(),
-                dominant: &dominant,
-            }),
-            ..TreemapConfig::new(&nodes, &pool)
-        };
+        let (dominant, top) = (RefCell::default(), TopFolders::default());
+        let config = config_by(&nodes, &pool, ColorBy::Type, &dominant, &top);
         let rect = Rect::from_min_size(eframe::egui::Pos2::ZERO, vec2(400.0, 200.0));
         let mut blocks = Vec::new();
         build_treemap(&config, 0, rect, 0, &mut blocks);
@@ -1852,5 +2194,94 @@ mod tests {
         let config = TreemapConfig::new(&nodes, &pool);
         assert_eq!(dominant_extension(&config, 0), "bin");
         assert_eq!(dominant_extension(&config, 4), "txt");
+    }
+
+    #[test]
+    fn ages_fall_into_bands() {
+        let day = 86400;
+        let now = 1000 * day;
+        let band = |days: u32| age_band(now - days * day, now);
+        assert_eq!([0, 31, 32, 183].map(band), [0, 0, 1, 1].map(Some));
+        assert_eq!([184, 365, 366, 730].map(band), [2, 2, 3, 3].map(Some));
+        assert_eq!(band(731), Some(colors::AGE_BANDS - 1));
+        // A clock that was ahead makes a file new; no date is no age
+        assert_eq!(age_band(now + day, now), Some(0));
+        assert_eq!(age_band(0, now), None);
+    }
+
+    #[test]
+    fn blocks_take_the_color_of_their_age_or_of_their_folder() {
+        let (mut nodes, pool) = named_tree();
+        nodes[2].modified_timestamp = 999 * 86400; // the larger file in "big"
+        nodes[3].modified_timestamp = 86400;
+        let dominant = RefCell::default();
+        let top = top_folders(&nodes, 0);
+        assert_eq!((top.parent, top.ranked.as_slice()), (0, &[1, 4][..]));
+
+        let by_age = config_by(&nodes, &pool, ColorBy::Age, &dominant, &top);
+        assert_eq!(by_age.color(2), colors::get_age_color(0));
+        assert_eq!(by_age.color(3), colors::get_age_color(3 + 1));
+        assert_eq!(by_age.color(1), colors::get_age_color(0));
+        assert_eq!(by_age.color(6), colors::get_ext_other_color());
+
+        let by_folder = config_by(&nodes, &pool, ColorBy::Folder, &dominant, &top);
+        assert_eq!(by_folder.color(3), colors::get_folder_color(0));
+        assert_eq!(by_folder.color(6), colors::get_folder_color(1));
+        assert_eq!(by_folder.color(0), colors::get_ext_other_color());
+
+        // From inside "outer" there is only one folder on the way to its file
+        let inside = top_folders(&nodes, 4);
+        assert_eq!((inside.parent, inside.ranked.len()), (5, 0));
+    }
+
+    #[test]
+    fn a_legend_adds_up_to_the_map() {
+        let (mut nodes, pool) = named_tree();
+        nodes[2].modified_timestamp = u32::MAX;
+        let snapshot = FileArenaSnapshot {
+            extensions: crate::extensions::ExtensionStore::default(),
+            nodes: Arc::new(NodeStorage::Owned(nodes)),
+            string_pool: Arc::new(pool),
+            dir_counts: Arc::default(),
+        };
+        let mut chart = TreemapChart::new();
+        for color_by in [ColorBy::Age, ColorBy::Folder] {
+            for zoom_root in [0, 1] {
+                chart.color_by = color_by;
+                chart.zoom_root = zoom_root;
+                chart.top_folders = top_folders(&snapshot.nodes, zoom_root);
+                let legend = chart.build_legend(&snapshot);
+                let sum: u64 = legend.iter().map(|entry| entry.size).sum();
+                assert_eq!(sum, snapshot.nodes[zoom_root as usize].size, "{color_by:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn files_too_small_to_tell_apart_share_a_block() {
+        let mut pool = StringPool::new();
+        let root = pool.get_or_insert(b"root");
+        let name = pool.get_or_insert(b"a.bin");
+        let mut nodes = vec![FileNode::new(root, None, true, false, 0, 0)];
+        nodes[0].first_child = 1;
+        // One large file and 400 small ones, a hundredth of the map between them
+        for i in 1..=401 {
+            let mut node = FileNode::new(name, Some(0), false, false, 0, 0);
+            node.size = if i == 1 { 39_600 } else { 1 };
+            node.next_sibling = if i == 401 { NO_INDEX } else { i + 1 };
+            nodes[0].size += node.size;
+            nodes.push(node);
+        }
+        let (dominant, top) = (RefCell::default(), TopFolders::default());
+        let config = config_by(&nodes, &pool, ColorBy::Type, &dominant, &top);
+        let rect = Rect::from_min_size(eframe::egui::Pos2::ZERO, vec2(400.0, 200.0));
+        let mut blocks = Vec::new();
+        build_treemap(&config, 0, rect, 0, &mut blocks);
+
+        assert_eq!(blocks.len(), 2);
+        let shared = blocks[1].rest.map(|rest| (rest.files, rest.size));
+        assert_eq!((blocks[1].node_idx, shared), (0, Some((400, 400))));
+        let area = |block: &TreemapBlock| block.rect.area();
+        assert!((area(&blocks[1]) / area(&blocks[0]) - 400.0 / 39_600.0).abs() < 1e-3);
     }
 }

@@ -4,9 +4,9 @@ view = 보기
 help = 도움말
 
 # Menu Bar Actions
-new-scan = 📁 새 검사
+new-scan = 🔍 새 검사
 save-snapshot = 💾 스냅샷 저장
-load-snapshot = 📖 스냅샷 불러오기
+load-snapshot = 📂 스냅샷 불러오기
 
 # Menu Bar Status
 idle = 대기 중
@@ -15,7 +15,7 @@ idle = 대기 중
 monospace-paths = 🅰 고정폭 경로
 highlight-duplicates = ✨ 중복 강조 표시
 treemap-borders = 🔳 트리맵 테두리
-treemap-style =  트리맵 스타일
+treemap-style =  트리맵 스타일
 treemap-classic = 클래식
 treemap-style-flat = 단색
 treemap-style-vertical = 세로 그라데이션
@@ -29,11 +29,10 @@ language = 💬 언어
 layout-mode = 레이아웃 모드:
 classic-layout = 클래식 레이아웃
 windirstat-layout = WinDirStat 레이아웃
-vis-mode-treemap = 📊 트리맵
-vis-mode-plots = 📈 차트
+vis-mode-treemap = 🔲 트리맵
+vis-mode-plots = 📊 차트
 select-plot-label = 차트 선택:
 vis-mode-deduplicator = 👥 중복 파일 찾기
-search-filter-label = 🔍 필터:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,24 +57,19 @@ web-not-available = 웹 버전에서는 사용할 수 없는 기능입니다
 
 # Status Indicators
 scanning-disk = 디스크를 검사하는 중입니다...
-scan-complete = 검사가 완료되었습니다
+scan-complete = ✓ 검사가 완료되었습니다
 scan-cancelled = 검사가 취소되었습니다
-path-label = 경로: { $path }
 worker-threads = ⚡ { $count }개의 작업 스레드
 worker-threads-hover = 디렉터리 탐색에 할당된 병렬 작업 가로채기 CPU 코어 수입니다.
 
 # Stats Panel (Bottom)
-directories-count = 📁 디렉터리: { $count }
-files-count = 📄 파일: { $count }
-total-size = 💾 총 크기: { $size }
-elapsed-time = ⏱ 시간: { $time }
-scan-speed = ⚡ 속도: { $speed }/s
+directories-count = 디렉터리: { $count }
+files-count = 파일: { $count }
+total-size = { $size }
+elapsed-time = 시간: { $time }
+scan-speed = 속도: { $speed }/s
 
 # Selection Info
-selection-path = 선택: { $path }
-selection-items = 선택: { $count ->
-   *[other] { $count }개 항목
-}
 
 # Plot Types
 plot-size-distribution = 📊 파일 크기 분포
@@ -147,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 세부 정보
 explorer-deselect-hover = 선택한 항목 모두 해제
-explorer-deselect-single-hover = 선택한 항목 해제
 explorer-selected-items-count = { $count ->
    *[other] { $count }개 항목 선택됨
 }
-explorer-total-size = 총 크기: { $size }
-explorer-files = 파일: { $count }
-explorer-directories = 디렉터리: { $count }
 explorer-actions-title = 작업
 explorer-actions-operations = 작업:
 explorer-action-refresh-hover = 선택한 모든 디렉터리 하위 트리를 새로 고칩니다
 explorer-grid-type = 유형:
 explorer-grid-size = 크기:
-explorer-grid-bytes = 바이트:
 explorer-grid-items = 항목:
 explorer-grid-files = 파일:
 explorer-grid-subdirs = 하위 디렉터리:
@@ -200,7 +188,7 @@ zoom-up-level = ⏶ 한 수준 위로
 zoom-empty-dir = 디렉터리가 비어 있습니다
 
 # --- Extensions Panel ---
-extensions-header = 📂 확장자
+extensions-header = 확장자
 extensions-empty = 아직 수집된 통계가 없습니다.
 extensions-hover-files = 파일: { $count }
 
@@ -512,7 +500,7 @@ badge-docker-vm = Docker 가상 디스크
 badge-docker-area = Docker { $area } 스토리지
 
 # Cleanup
-vis-mode-cleanup = 🗑 정리
+vis-mode-cleanup = 🧹 정리
 cleanup-desc = 이 검사에서 찾은, 공간을 되찾을 수 있는 알려진 디렉터리입니다. 휴지통으로 옮길 수 있는 빌드 결과물과 캐시, 그리고 전용 도구로 정리하는 편이 좋은 시스템 캐시가 있습니다.
 cleanup-summary = { $count }곳에서 { $size } 확보 가능
 cleanup-regenerable-total = { $size } 바로 확보 가능
@@ -585,3 +573,20 @@ cleanup-hint-rebuild = 필요할 때 다시 만들어집니다.
 cleanup-hint-venv = 프로젝트 요구 사항으로 다시 만들 수 있습니다.
 cleanup-hint-packages = 더 이상 설치되어 있지 않은 패키지를 제거합니다.
 cleanup-hint-journal = 최근 100 MB를 유지합니다.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = 파일 및 폴더 필터
+color-by = 색상 기준
+color-by-type = 유형
+color-by-age = 기간
+color-by-folder = 폴더
+extensions-other = 나머지 전체
+details-bytes = { $count } 바이트
+details-share = 이 스캔의 { $share }
+status-selected = { $size } 선택됨
+age-month = 1개월 미만
+age-half-year = 1~6개월
+age-year = 6~12개월
+age-two-years = 1~2년
+age-older = 2년 이상
+age-unknown = 날짜 없음

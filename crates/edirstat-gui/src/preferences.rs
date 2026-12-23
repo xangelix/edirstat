@@ -8,7 +8,7 @@ use directories::ProjectDirs;
 
 use crate::{
     gui::{Locale, theme::ThemePreference},
-    stats::treemap::TreemapStyle,
+    stats::treemap::{ColorBy, TreemapStyle},
     time_utils::TimeFormat,
 };
 
@@ -41,6 +41,9 @@ pub struct UserPreferences {
     pub classic_treemap_style: TreemapStyle,
     #[serde(default)]
     pub labeled_treemap_style: TreemapStyle,
+    /// What the labeled treemap's colors tell apart.
+    #[serde(default)]
+    pub treemap_color_by: ColorBy,
     #[serde(default)]
     pub locale: Option<Locale>,
 }
@@ -76,6 +79,7 @@ impl Default for UserPreferences {
             classic_treemap: false,
             classic_treemap_style: default_classic_style(),
             labeled_treemap_style: TreemapStyle::default(),
+            treemap_color_by: ColorBy::default(),
             locale: None,
         }
     }

@@ -4,9 +4,9 @@ view = View
 help = Help
 
 # Menu Bar Actions
-new-scan = 📁 New Scan
-save-snapshot = 💾 Save Snapshot
-load-snapshot = 📖 Load Snapshot
+new-scan = 🔍 New scan
+save-snapshot = 💾 Save snapshot
+load-snapshot = 📂 Load snapshot
 
 # Menu Bar Status
 idle = Idle
@@ -15,7 +15,7 @@ idle = Idle
 monospace-paths = 🅰 Monospace Paths
 highlight-duplicates = ✨ Highlight Duplicates
 treemap-borders = 🔳 Treemap Borders
-treemap-style =  Treemap Style
+treemap-style =  Treemap Style
 treemap-classic = Classic
 treemap-style-flat = Flat
 treemap-style-vertical = Vertical Gradient
@@ -29,11 +29,10 @@ language = 💬 Language
 layout-mode = Layout Mode:
 classic-layout = Classic Layout
 windirstat-layout = WinDirStat Layout
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Plots
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Plots
 select-plot-label = Select Plot:
 vis-mode-deduplicator = 👥 Duplicate File Finder
-search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -57,26 +56,26 @@ about = ℹ About
 web-not-available = Feature not available in the web version
 
 # Status Indicators
-scanning-disk = Scanning Disk...
-scan-complete = Scan Complete
-scan-cancelled = Scan Cancelled
-path-label = Path: { $path }
-worker-threads = ⚡ { $count } Worker Threads
+scanning-disk = Scanning disk...
+scan-complete = ✓ Scan complete
+scan-cancelled = Scan cancelled
+worker-threads = ⚡ { $count } worker threads
 worker-threads-hover = The number of parallel, work-stealing CPU cores allocated for directory traversal.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Directories: { $count }
-files-count = 📄 Files: { $count }
-total-size = 💾 Total Size: { $size }
-elapsed-time = ⏱ Time: { $time }
-scan-speed = ⚡ Speed: { $speed }/s
+directories-count = { $n ->
+    [one] { $count } directory
+   *[other] { $count } directories
+}
+files-count = { $n ->
+    [one] { $count } file
+   *[other] { $count } files
+}
+total-size = { $size }
+elapsed-time = Time: { $time }
+scan-speed = Speed: { $speed }/s
 
 # Selection Info
-selection-path = Selection: { $path }
-selection-items = Selection: { $count ->
-    [one] 1 item
-   *[other] { $count } items
-}
 
 # Plot Types
 plot-size-distribution = 📊 File Size Distribution
@@ -150,22 +149,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Details
 explorer-deselect-hover = Deselect items
-explorer-deselect-single-hover = Deselect item
 explorer-selected-items-count = { $count ->
     [one] 1 Selected Item
    *[other] { $count } Selected Items
 }
-explorer-total-size = Total Size: { $size }
-explorer-files = Files: { $count }
-explorer-directories = Directories: { $count }
 explorer-actions-title = Actions
 explorer-actions-operations = Operations:
 explorer-action-refresh-hover = Refresh all selected directory subtrees
 explorer-grid-type = Type:
 explorer-grid-size = Size:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Items:
 explorer-grid-files = Files:
 explorer-grid-subdirs = Subdirs:
@@ -189,7 +182,7 @@ explorer-action-delete-permanently = 🗑 Delete Permanently
 explorer-action-refresh-directory = 🔄 Refresh Directory
 
 # Explorer Empty State
-explorer-empty-state = Click 'New Scan' to explore disk usage.
+explorer-empty-state = Click 'New scan' to explore disk usage.
 explorer-no-matches = No names match “{ $query }”.
 choose-an-option = Choose an Option
 load-demo = 👁 Load Sample Demo Snapshot
@@ -204,9 +197,12 @@ zoom-up-level = ⏶ Go Up One Level
 zoom-empty-dir = Directory is empty
 
 # --- Extensions Panel ---
-extensions-header = 📂 Extensions
+extensions-header = Extensions
 extensions-empty = No statistics gathered yet.
-extensions-hover-files = Files: { $count }
+extensions-hover-files = { $n ->
+    [one] { $count } file
+   *[other] { $count } files
+}
 
 # --- Operations (Context Actions) ---
 op-up-one-level = Up One Level
@@ -518,7 +514,7 @@ badge-docker-vm = Docker virtual disk
 badge-docker-area = Docker { $area } storage
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
+vis-mode-cleanup = 🧹 Cleanup
 cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
 cleanup-summary = { $count } locations can free up { $size }
 cleanup-regenerable-total = { $size } directly reclaimable
@@ -591,3 +587,20 @@ cleanup-hint-rebuild = Created again when needed.
 cleanup-hint-venv = Recreated from the project's requirements.
 cleanup-hint-packages = Removes packages that are no longer installed.
 cleanup-hint-journal = Keeps the latest 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Filter files and folders
+color-by = Color by
+color-by-type = Type
+color-by-age = Age
+color-by-folder = Folder
+extensions-other = Everything else
+details-bytes = { $count } bytes
+details-share = { $share } of this scan
+status-selected = { $size } selected
+age-month = Under a month
+age-half-year = 1–6 months
+age-year = 6–12 months
+age-two-years = 1–2 years
+age-older = Over 2 years
+age-unknown = No date

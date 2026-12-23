@@ -4,9 +4,9 @@ view = 表示
 help = ヘルプ
 
 # Menu Bar Actions
-new-scan = 📁 新規スキャン
+new-scan = 🔍 新規スキャン
 save-snapshot = 💾 スナップショットを保存
-load-snapshot = 📖 スナップショットを読み込み
+load-snapshot = 📂 スナップショットを読み込み
 
 # Menu Bar Status
 idle = 待機中
@@ -15,7 +15,7 @@ idle = 待機中
 monospace-paths = 🅰 等幅パス
 highlight-duplicates = ✨ 重複を強調表示
 treemap-borders = 🔳 ツリーマップの境界線
-treemap-style =  ツリーマップのスタイル
+treemap-style =  ツリーマップのスタイル
 treemap-classic = クラシック
 treemap-style-flat = フラット
 treemap-style-vertical = 垂直グラデーション
@@ -29,11 +29,10 @@ language = 💬 言語
 layout-mode = レイアウトモード：
 classic-layout = クラシックレイアウト
 windirstat-layout = WinDirStat レイアウト
-vis-mode-treemap = 📊 ツリーマップ
-vis-mode-plots = 📈 グラフ
+vis-mode-treemap = 🔲 ツリーマップ
+vis-mode-plots = 📊 グラフ
 select-plot-label = グラフを選択：
 vis-mode-deduplicator = 👥 重複ファイル検索
-search-filter-label = 🔍 フィルター：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,24 +57,19 @@ web-not-available = この機能は Web 版では利用できません
 
 # Status Indicators
 scanning-disk = ディスクをスキャンしています…
-scan-complete = スキャンが完了しました
+scan-complete = ✓ スキャンが完了しました
 scan-cancelled = スキャンがキャンセルされました
-path-label = パス： { $path }
 worker-threads = ⚡ { $count } ワーカースレッド
 worker-threads-hover = ディレクトリ走査に割り当てられる、ワークスティーリング方式の並列 CPU コアの数。
 
 # Stats Panel (Bottom)
-directories-count = 📁 ディレクトリ： { $count }
-files-count = 📄 ファイル： { $count }
-total-size = 💾 合計サイズ： { $size }
-elapsed-time = ⏱ 時間： { $time }
-scan-speed = ⚡ 速度： { $speed }/s
+directories-count = ディレクトリ： { $count }
+files-count = ファイル： { $count }
+total-size = { $size }
+elapsed-time = 時間： { $time }
+scan-speed = 速度： { $speed }/s
 
 # Selection Info
-selection-path = 選択： { $path }
-selection-items = 選択： { $count ->
-   *[other] { $count } 個の項目
-}
 
 # Plot Types
 plot-size-distribution = 📊 ファイルサイズ分布
@@ -147,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 詳細
 explorer-deselect-hover = 項目の選択を解除
-explorer-deselect-single-hover = この項目の選択を解除
 explorer-selected-items-count = { $count ->
    *[other] { $count } 個の選択項目
 }
-explorer-total-size = 合計サイズ： { $size }
-explorer-files = ファイル： { $count }
-explorer-directories = ディレクトリ： { $count }
 explorer-actions-title = 操作
 explorer-actions-operations = 操作：
 explorer-action-refresh-hover = 選択したすべてのディレクトリのサブツリーを更新
 explorer-grid-type = 種類：
 explorer-grid-size = サイズ：
-explorer-grid-bytes = バイト数：
 explorer-grid-items = 項目数：
 explorer-grid-files = ファイル数：
 explorer-grid-subdirs = サブディレクトリ数：
@@ -200,7 +188,7 @@ zoom-up-level = ⏶ 1つ上の階層へ
 zoom-empty-dir = ディレクトリは空です
 
 # --- Extensions Panel ---
-extensions-header = 📂 拡張子
+extensions-header = 拡張子
 extensions-empty = 統計はまだ収集されていません。
 extensions-hover-files = ファイル： { $count }
 
@@ -512,7 +500,7 @@ badge-docker-vm = Docker 仮想ディスク
 badge-docker-area = Docker { $area } ストレージ
 
 # Cleanup
-vis-mode-cleanup = 🗑 クリーンアップ
+vis-mode-cleanup = 🧹 クリーンアップ
 cleanup-desc = このスキャンで見つかった、容量を空けられる既知のディレクトリです。ゴミ箱に移動できるビルド成果物やキャッシュと、専用ツールでの整理が適したシステムキャッシュがあります。
 cleanup-summary = { $count } か所で { $size } を解放できます
 cleanup-regenerable-total = { $size } をすぐに解放可能
@@ -585,3 +573,20 @@ cleanup-hint-rebuild = 必要なときに再作成されます。
 cleanup-hint-venv = プロジェクトの依存関係から再作成できます。
 cleanup-hint-packages = インストールされていないパッケージを削除します。
 cleanup-hint-journal = 最新の 100 MB を残します。
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = ファイルとフォルダーを絞り込む
+color-by = 色分け
+color-by-type = 種類
+color-by-age = 古さ
+color-by-folder = フォルダー
+extensions-other = その他すべて
+details-bytes = { $count } バイト
+details-share = このスキャンの { $share }
+status-selected = { $size } を選択中
+age-month = 1か月未満
+age-half-year = 1～6か月
+age-year = 6～12か月
+age-two-years = 1～2年
+age-older = 2年以上
+age-unknown = 日付なし

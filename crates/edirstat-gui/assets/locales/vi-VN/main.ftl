@@ -4,9 +4,9 @@ view = Xem
 help = Trợ giúp
 
 # Menu Bar Actions
-new-scan = 📁 Quét mới
+new-scan = 🔍 Quét mới
 save-snapshot = 💾 Lưu bản chụp nhanh
-load-snapshot = 📖 Mở bản chụp nhanh
+load-snapshot = 📂 Mở bản chụp nhanh
 
 # Menu Bar Status
 idle = Rảnh
@@ -15,7 +15,7 @@ idle = Rảnh
 monospace-paths = 🅰 Đường dẫn đơn cách
 highlight-duplicates = ✨ Tô sáng tệp trùng lặp
 treemap-borders = 🔳 Viền treemap
-treemap-style =  Kiểu treemap
+treemap-style =  Kiểu treemap
 treemap-classic = Cổ điển
 treemap-style-flat = Phẳng
 treemap-style-vertical = Chuyển màu dọc
@@ -29,11 +29,10 @@ language = 💬 Ngôn ngữ
 layout-mode = Chế độ bố cục:
 classic-layout = Bố cục cổ điển
 windirstat-layout = Bố cục WinDirStat
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Biểu đồ
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Biểu đồ
 select-plot-label = Chọn biểu đồ:
 vis-mode-deduplicator = 👥 Trình tìm tệp trùng lặp
-search-filter-label = 🔍 Lọc:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
@@ -58,22 +57,19 @@ web-not-available = Tính năng không khả dụng trong phiên bản web
 
 # Status Indicators
 scanning-disk = Đang quét đĩa...
-scan-complete = Quét hoàn tất
+scan-complete = ✓ Quét hoàn tất
 scan-cancelled = Đã hủy quét
-path-label = Đường dẫn: { $path }
 worker-threads = ⚡ { $count } luồng làm việc
 worker-threads-hover = Số nhân CPU song song, theo cơ chế work-stealing, được cấp phát cho việc duyệt thư mục.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Thư mục: { $count }
-files-count = 📄 Tệp: { $count }
-total-size = 💾 Tổng dung lượng: { $size }
-elapsed-time = ⏱ Thời gian: { $time }
-scan-speed = ⚡ Tốc độ: { $speed }/s
+directories-count = Thư mục: { $count }
+files-count = Tệp: { $count }
+total-size = { $size }
+elapsed-time = Thời gian: { $time }
+scan-speed = Tốc độ: { $speed }/s
 
 # Selection Info
-selection-path = Lựa chọn: { $path }
-selection-items = Lựa chọn: { $count } mục
 
 # Plot Types
 plot-size-distribution = 📊 Phân bố kích thước tệp
@@ -141,19 +137,13 @@ dedup-hdr-modified = Ngày sửa đổi
 dedup-copies-selected = (đã chọn { $count } bản sao)
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Chi tiết
 explorer-deselect-hover = Bỏ chọn các mục
-explorer-deselect-single-hover = Bỏ chọn mục
 explorer-selected-items-count = { $count } mục đã chọn
-explorer-total-size = Tổng dung lượng: { $size }
-explorer-files = Tệp: { $count }
-explorer-directories = Thư mục: { $count }
 explorer-actions-title = Hành động
 explorer-actions-operations = Thao tác:
 explorer-action-refresh-hover = Làm mới tất cả các cây thư mục con đã chọn
 explorer-grid-type = Loại:
 explorer-grid-size = Kích thước:
-explorer-grid-bytes = Byte:
 explorer-grid-items = Mục:
 explorer-grid-files = Tệp:
 explorer-grid-subdirs = Thư mục con:
@@ -192,7 +182,7 @@ zoom-up-level = ⏶ Đi lên một cấp
 zoom-empty-dir = Thư mục trống
 
 # --- Extensions Panel ---
-extensions-header = 📂 Phần mở rộng
+extensions-header = Phần mở rộng
 extensions-empty = Chưa thu thập được thống kê nào.
 extensions-hover-files = Tệp: { $count }
 
@@ -500,7 +490,7 @@ badge-docker-vm = Đĩa ảo Docker
 badge-docker-area = Lưu trữ Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Dọn dẹp
+vis-mode-cleanup = 🧹 Dọn dẹp
 cleanup-desc = Các thư mục quen thuộc trong lần quét này có thể thu hồi dung lượng: tệp biên dịch và bộ nhớ đệm bạn có thể chuyển vào Thùng Rác, cùng bộ nhớ đệm hệ thống nên dọn bằng công cụ riêng của chúng.
 cleanup-summary = { $count } vị trí có thể giải phóng { $size }
 cleanup-regenerable-total = { $size } thu hồi được ngay
@@ -573,3 +563,20 @@ cleanup-hint-rebuild = Tạo lại khi cần.
 cleanup-hint-venv = Tạo lại từ các yêu cầu của dự án.
 cleanup-hint-packages = Gỡ các gói không còn được cài đặt.
 cleanup-hint-journal = Giữ lại 100 MB mới nhất.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Lọc tệp và thư mục
+color-by = Tô màu theo
+color-by-type = Loại
+color-by-age = Tuổi
+color-by-folder = Thư mục
+extensions-other = Mọi thứ khác
+details-bytes = { $count } byte
+details-share = { $share } của lần quét này
+status-selected = Đã chọn { $size }
+age-month = Dưới 1 tháng
+age-half-year = 1–6 tháng
+age-year = 6–12 tháng
+age-two-years = 1–2 năm
+age-older = Trên 2 năm
+age-unknown = Không có ngày
