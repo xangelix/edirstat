@@ -24,7 +24,7 @@ atomic-progress = { version = "0.1.6", default-features = false, features = [
 ] }
 compact_str = "0.10.0"
 egui = { version = "0.38.0", default-features = false }
-egui-table-kit = "0.11.0"
+egui-table-kit = "0.12.0"
 egui_extras = { version = "0.38.0", features = ["image"] }
 egui_plot = "0.39.0"
 # The fonts `gui::fonts` takes from egui: Hack for code, and the emoji and icon fonts, since
