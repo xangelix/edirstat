@@ -158,7 +158,7 @@ pub struct BatchBuilder {
     last_ext: Option<(CompactString, u64, u32)>,
     files: usize,
     dirs: usize,
-    bytes: usize,
+    bytes: u64,
 }
 
 impl Default for BatchBuilder {
@@ -238,9 +238,7 @@ impl BatchBuilder {
         node.name_id = self.name_id(name);
         if !node.is_directory() {
             self.files += 1;
-            self.bytes = self
-                .bytes
-                .saturating_add(usize::try_from(node.size).unwrap_or(usize::MAX));
+            self.bytes = self.bytes.saturating_add(node.size);
             let ext = crate::arena::get_ext_slice(name);
             match &mut self.last_ext {
                 Some((last, size, files)) if last == ext => {
@@ -299,9 +297,7 @@ impl BatchBuilder {
         for node in &self.batch.nodes[self.listing_start..] {
             if !node.is_directory() {
                 self.files -= 1;
-                self.bytes = self
-                    .bytes
-                    .saturating_sub(usize::try_from(node.size).unwrap_or(usize::MAX));
+                self.bytes = self.bytes.saturating_sub(node.size);
             }
         }
         self.batch.nodes.truncate(self.listing_start);

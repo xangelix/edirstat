@@ -165,7 +165,7 @@ fn walk_dir(dir_path: &std::path::Path, parent_idx: u32, dir_idx: u32, ctx: &mut
                 .fetch_add(1, Ordering::SeqCst);
             ctx.traversal_stats
                 .bytes_scanned
-                .fetch_add(meta.len as usize, Ordering::SeqCst);
+                .fetch_add(meta.len, Ordering::SeqCst);
 
             // Propagate size and count upwards through parent indices up to dir_idx
             let mut current_idx = Some(parent_idx);
@@ -395,7 +395,7 @@ impl GuiApp {
         self.shared_state
             .scan_stats
             .bytes_scanned
-            .fetch_sub(bytes_to_remove as usize, Ordering::SeqCst);
+            .fetch_sub(bytes_to_remove, Ordering::SeqCst);
 
         // Clear chart caches to force re-computation
         self.size_dist_chart.cached_counts = None;
@@ -2706,7 +2706,7 @@ impl GuiApp {
                     .fetch_sub(dirs_removed, Ordering::SeqCst);
                 traversal_stats
                     .bytes_scanned
-                    .fetch_sub(old_size as usize, Ordering::SeqCst);
+                    .fetch_sub(old_size, Ordering::SeqCst);
 
                 // Isolate old descendants
                 for &idx in &descendants {

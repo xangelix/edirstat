@@ -58,7 +58,7 @@ fn scan_mft<S: ReadAt>(
             "MFT size descriptor is invalid or excessively large",
         ));
     }
-    let record_size = mft.record_size() as usize;
+    let record_size = u64::from(mft.record_size());
     let mut scanned = 0usize;
     let threads = std::thread::available_parallelism()
         .map_or(4, std::num::NonZeroUsize::get)
@@ -69,7 +69,7 @@ fn scan_mft<S: ReadAt>(
         stats.files_scanned.store(scanned, Ordering::Relaxed);
         stats
             .bytes_scanned
-            .store(scanned * record_size, Ordering::Relaxed);
+            .store(scanned as u64 * record_size, Ordering::Relaxed);
     }) {
         Ok(usage) => usage,
         Err(ntfs_ng::Error::Cancelled) => return Ok(()),

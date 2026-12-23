@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **🧮 Totals over 4 GiB in the web viewer:** The scanned total in the web version wrapped around every 4 GiB, so a 17.5 GiB snapshot showed 1.5 GiB. It is counted in 64 bits now.
 - **⏱️ Scan time of 0.000 s:** The window could take a scan it had just started for a finished one, and then showed no time for it and looked for cleanups in an empty scan.
 - **🔗 Hard links in MFT scans:** Every name of a hard-linked file is listed, including several names in one folder, which collapsed into one.
 - **📏 File sizes in MFT scans:** Files whose data lives in an MFT extension record (large, heavily fragmented files) show their size instead of 0 B, and sizes come from the file's data rather than the copy NTFS keeps, and lets go stale, in its name record.

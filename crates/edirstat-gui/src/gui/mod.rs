@@ -817,7 +817,7 @@ impl GuiApp {
         self.shared_state
             .scan_stats
             .bytes_scanned
-            .store(total_bytes as usize, Ordering::SeqCst);
+            .store(total_bytes, Ordering::SeqCst);
 
         let mut stats: Vec<(CompactString, u64, u32)> = ext_map
             .into_iter()
@@ -2592,7 +2592,7 @@ impl eframe::App for GuiApp {
                 }));
                 ui.separator();
                 ui.label(t!("total-size", {
-                    "size" => prettier_bytes::ByteFormatter::new().format(bytes as u64).to_string()
+                    "size" => prettier_bytes::ByteFormatter::new().format(bytes).to_string()
                 }));
 
                 if is_scanning && let Some(start) = self.scan_start_time {

@@ -1,6 +1,6 @@
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
 };
 
 use arc_swap::ArcSwap;
@@ -14,7 +14,8 @@ use crate::arena::{FileArenaSnapshot, NodeStorage, StringPool};
 pub struct TraversalStats {
     pub files_scanned: Arc<AtomicUsize>,
     pub dirs_scanned: Arc<AtomicUsize>,
-    pub bytes_scanned: Arc<AtomicUsize>,
+    /// 64 bits everywhere: a `usize` is 32 in the browser, and wraps at 4 GiB.
+    pub bytes_scanned: Arc<AtomicU64>,
 }
 
 impl TraversalStats {
