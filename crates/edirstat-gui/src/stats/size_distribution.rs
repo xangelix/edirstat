@@ -141,6 +141,7 @@ impl super::StatComponent for SizeDistributionChart {
             ];
 
             let plot = egui_plot::Plot::new("size_dist_plot")
+                .grid_color(crate::colors::get_plot_grid(ui.visuals()))
                 .height(ui.available_height() - 10.0)
                 .custom_x_axes(x_axes)
                 .x_grid_spacer(x_grid)

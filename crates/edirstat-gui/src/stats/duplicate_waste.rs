@@ -146,7 +146,7 @@ impl super::StatComponent for DuplicateWasteChart {
                 ui.strong("👥 Duplicate Waste by Extension");
                 ui.separator();
                 ui.label("Total Wasted Space:");
-                ui.colored_label(crate::colors::WARNING_RED, formatted_total);
+                ui.colored_label(crate::colors::get_warning_red(), formatted_total);
             });
             ui.add_space(6.0);
 
@@ -218,6 +218,7 @@ impl super::StatComponent for DuplicateWasteChart {
             ];
 
             let plot = egui_plot::Plot::new("duplicate_waste_plot")
+                .grid_color(crate::colors::get_plot_grid(ui.visuals()))
                 .height(ui.available_height() - 10.0)
                 .custom_x_axes(x_axes)
                 .custom_y_axes(y_axes)

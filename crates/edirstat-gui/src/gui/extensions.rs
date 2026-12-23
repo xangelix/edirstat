@@ -64,7 +64,11 @@ impl GuiApp {
                                     egui::vec2(10.0, 10.0),
                                     egui::Sense::hover(),
                                 );
-                                ui.painter().circle_filled(rect.center(), 4.5, stat.color);
+                                let outline = theme::get_extension_outline(&stat.ext)
+                                    .map_or(egui::Stroke::NONE, |color| {
+                                        egui::Stroke::new(1.0, color)
+                                    });
+                                ui.painter().circle(rect.center(), 4.5, stat.color, outline);
 
                                 // Column alignment pre-calculations (avoids nesting heavy UI containers)
                                 let available_width = ui.available_width();

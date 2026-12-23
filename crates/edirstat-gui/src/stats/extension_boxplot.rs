@@ -175,6 +175,7 @@ impl super::StatComponent for ExtensionBoxplotChart {
         ];
 
         let plot = egui_plot::Plot::new("boxplot_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(ui.available_height() - 10.0)
             .custom_x_axes(x_axes)
             .custom_y_axes(y_axes)

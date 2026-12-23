@@ -128,6 +128,7 @@ impl super::StatComponent for FileAgeSizeScatterChart {
             .color(crate::colors::COLOR_SCANNING);
 
         let plot = egui_plot::Plot::new("age_size_scatter_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(ui.available_height() - 10.0)
             .custom_x_axes(x_axes)
             .custom_y_axes(y_axes)

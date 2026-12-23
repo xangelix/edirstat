@@ -1168,7 +1168,7 @@ impl super::GuiApp {
         };
         if let Some(err) = &pending_error {
             ui.colored_label(
-                crate::colors::WARNING_RED,
+                crate::colors::get_warning_red(),
                 t!("docker-error", { "error" => err.as_str() }),
             );
         }
@@ -1250,7 +1250,7 @@ impl super::GuiApp {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     response = response.on_hover_text(t!("docker-cancel-hover"));
 
-                    let stroke = egui::Stroke::new(2.0f32, crate::colors::WARNING_RED);
+                    let stroke = egui::Stroke::new(2.0f32, crate::colors::get_warning_red());
                     let inset = 4.0;
                     ui.painter().line_segment(
                         [
@@ -1293,7 +1293,7 @@ impl super::GuiApp {
             } else {
                 t!("docker-needs-elevated")
             };
-            ui.colored_label(crate::colors::COLOR_WARNING_YELLOW, message);
+            ui.colored_label(crate::colors::get_warning_yellow(), message);
         }
     }
 
@@ -1459,7 +1459,10 @@ fn draw_docker_environment(ui: &mut egui::Ui, environment: &DockerEnvironment) {
                                 t!("docker-readable"),
                             );
                         } else {
-                            ui.colored_label(crate::colors::WARNING_RED, t!("docker-not-readable"));
+                            ui.colored_label(
+                                crate::colors::get_warning_red(),
+                                t!("docker-not-readable"),
+                            );
                         }
                     });
                 }
@@ -1489,7 +1492,7 @@ fn draw_docker_environment(ui: &mut egui::Ui, environment: &DockerEnvironment) {
                         // Highlight sparse images (e.g. Docker.raw): a huge apparent
                         // size with a small host allocation.
                         if disk.allocated_bytes.saturating_mul(4) < disk.apparent_bytes {
-                            ui.colored_label(crate::colors::COLOR_WARNING_YELLOW, size_text);
+                            ui.colored_label(crate::colors::get_warning_yellow(), size_text);
                         } else {
                             ui.small(size_text);
                         }
@@ -1742,7 +1745,7 @@ fn docker_table_columns(section: DockerSection) -> Vec<egui_table_kit::layout::C
             mk(100.0, 50.0, 200.0),  // Shared
             mk(100.0, 50.0, 200.0),  // Exclusive
             mk(80.0, 40.0, 150.0),   // Layers
-            mk(150.0, 100.0, 300.0), // Created
+            mk(166.0, 100.0, 300.0), // Created
             mk(60.0, 40.0, 150.0),   // Refs
         ],
         DockerSection::Containers => vec![
@@ -1750,13 +1753,13 @@ fn docker_table_columns(section: DockerSection) -> Vec<egui_table_kit::layout::C
             mk(120.0, 60.0, 300.0),  // ID
             mk(100.0, 50.0, 200.0),  // RW size
             mk(100.0, 50.0, 200.0),  // Log size
-            mk(150.0, 100.0, 300.0), // Created
+            mk(166.0, 100.0, 300.0), // Created
         ],
         DockerSection::Volumes => vec![
             mk(300.0, 80.0, 600.0),  // Name
             mk(110.0, 50.0, 300.0),  // Size
             mk(70.0, 40.0, 150.0),   // Refs
-            mk(150.0, 100.0, 300.0), // Created
+            mk(166.0, 100.0, 300.0), // Created
         ],
     }
 }
@@ -1805,7 +1808,7 @@ fn docker_custom_cell(
             .get(provider_idx)
             .is_some_and(|container| container.log_bytes >= LARGE_LOG_BYTES)
     {
-        rich = rich.color(crate::colors::COLOR_WARNING_YELLOW);
+        rich = rich.color(crate::colors::get_warning_yellow());
     } else {
         rich = rich.color(text_color);
     }
@@ -1822,7 +1825,7 @@ fn draw_warnings(ui: &mut egui::Ui, warnings: &[InventoryWarning]) {
     ui.label(
         egui::RichText::new(t!("docker-warnings-title"))
             .strong()
-            .color(crate::colors::COLOR_WARNING_YELLOW),
+            .color(crate::colors::get_warning_yellow()),
     );
     egui::ScrollArea::vertical()
         .id_salt("docker_warnings_scroll")
@@ -1830,7 +1833,7 @@ fn draw_warnings(ui: &mut egui::Ui, warnings: &[InventoryWarning]) {
         .show(ui, |ui| {
             for warning in warnings {
                 ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(crate::colors::COLOR_WARNING_YELLOW, "⚠");
+                    ui.colored_label(crate::colors::get_warning_yellow(), "⚠");
                     ui.label(warning_text(warning));
                 });
             }

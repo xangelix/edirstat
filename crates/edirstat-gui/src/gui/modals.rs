@@ -1303,7 +1303,7 @@ impl GuiApp {
                                 } else {
                                     ui.heading(
                                         egui::RichText::new(t!("modal-path-not-exist-title"))
-                                            .color(theme::DELETION_WARNING)
+                                            .color(theme::get_deletion_warning())
                                             .strong(),
                                     );
                                     ui.separator();
@@ -2330,7 +2330,7 @@ impl GuiApp {
                                                                                 ui.label(
                                                                                     egui::RichText::new(&drive.fs_type)
                                                                                         .size(10.5)
-                                                                                        .color(theme::BUTTON_BLUE)
+                                                                                        .color(theme::readable(theme::BUTTON_BLUE))
                                                                                         .strong(),
                                                                                 );
                                                                             }
@@ -2526,7 +2526,7 @@ impl GuiApp {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-sandbox-auth"))
                                             .size(11.0)
-                                            .color(theme::COLOR_DUPLICATE_ORANGE)
+                                            .color(theme::get_duplicate_orange())
                                             .strong(),
                                     );
                                 } else if is_valid {
@@ -2540,13 +2540,13 @@ impl GuiApp {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-points-to-file"))
                                             .size(11.0)
-                                            .color(theme::WARNING_RED),
+                                            .color(theme::get_warning_red()),
                                     );
                                 } else {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-dir-not-exist"))
                                             .size(11.0)
-                                            .color(theme::COLOR_DUPLICATE_ORANGE),
+                                            .color(theme::get_duplicate_orange()),
                                     );
                                 }
 

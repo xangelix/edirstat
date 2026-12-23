@@ -814,7 +814,7 @@ impl GuiApp {
                     .strong()
                     .color(ui.visuals().selection.stroke.color);
             } else if is_duplicate {
-                rich_name = rich_name.color(crate::colors::GLOW_INNER_CORE);
+                rich_name = rich_name.color(crate::colors::get_light_red());
             }
 
             // Allocate exactly the remaining width minus space for the size column (72px subtracted)
@@ -1011,7 +1011,7 @@ impl GuiApp {
         let columns = vec![
             // The name takes the width the other columns leave, as panels open and close
             egui_table_kit::layout::Column::new(320.0)
-                .range(160.0..=f32::INFINITY)
+                .range(260.0..=f32::INFINITY)
                 .resizable(true)
                 .remainder(true)
                 .shrinks(true),
@@ -1121,7 +1121,7 @@ impl GuiApp {
                     if is_selected {
                         rich_name = rich_name.strong().color(text_color);
                     } else if is_duplicate {
-                        rich_name = rich_name.color(theme::GLOW_INNER_CORE);
+                        rich_name = rich_name.color(theme::get_light_red());
                     } else if node.is_dataless() {
                         rich_name = rich_name.color(ui.visuals().weak_text_color());
                     }
@@ -1832,7 +1832,8 @@ impl GuiApp {
                     });
                     ui.add_space(4.0);
 
-                    ui.horizontal(|ui| {
+                    // Wrapped, or the buttons would widen the panel at the table's expense
+                    ui.horizontal_wrapped(|ui| {
                         let copy_btn = draw_action_button(
                             ui,
                             &t!("explorer-action-copy-path"),
@@ -2060,12 +2061,15 @@ fn draw_action_button(
 ) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| {
         ui.scope(|ui| {
+            let color = theme::readable(color);
             ui.style_mut().visuals.button_frame = true;
 
-            // Inactive (transparent/very subtle background border)
-            ui.style_mut().visuals.widgets.inactive.weak_bg_fill = color.linear_multiply(0.04);
-            ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                egui::Stroke::new(1.0f32, color.linear_multiply(0.2));
+            // Inactive (transparent/very subtle background border; the light theme's own outline)
+            if get_current_theme() != AppTheme::Light {
+                ui.style_mut().visuals.widgets.inactive.weak_bg_fill = color.linear_multiply(0.04);
+                ui.style_mut().visuals.widgets.inactive.bg_stroke =
+                    egui::Stroke::new(1.0f32, color.linear_multiply(0.2));
+            }
             ui.style_mut().visuals.widgets.inactive.fg_stroke =
                 egui::Stroke::new(1.0f32, ui.visuals().widgets.inactive.text_color());
 

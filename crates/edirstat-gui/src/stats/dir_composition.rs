@@ -268,6 +268,7 @@ impl super::StatComponent for DirCompositionChart {
         ];
 
         let plot = egui_plot::Plot::new("dir_composition_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(ui.available_height() - 30.0)
             .custom_x_axes(x_axes)
             .custom_y_axes(y_axes)

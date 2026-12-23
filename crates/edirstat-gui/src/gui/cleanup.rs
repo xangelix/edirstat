@@ -337,7 +337,7 @@ fn cleanup_table_columns() -> Vec<egui_table_kit::layout::Column> {
             .resizable(true)
     };
     vec![
-        mk(90.0, 70.0, 150.0),   // Tier
+        mk(104.0, 70.0, 150.0),  // Tier
         mk(200.0, 100.0, 400.0), // What
         mk(320.0, 120.0, 800.0), // Location
         mk(90.0, 50.0, 200.0),   // Size
@@ -373,7 +373,7 @@ fn cleanup_custom_cell(
                     crate::colors::get_color_scan_complete(),
                 ),
                 CleanupTier::ToolMediated => {
-                    (tier_label(row.tier), crate::colors::COLOR_DUPLICATE_ORANGE)
+                    (tier_label(row.tier), crate::colors::get_duplicate_orange())
                 }
             };
             Some(ui.colored_label(color, egui::RichText::new(label).strong()))

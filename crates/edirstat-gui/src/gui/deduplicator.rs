@@ -59,7 +59,7 @@ impl super::GuiApp {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     response = response.on_hover_text(t!("dedup-cancel-hover"));
 
-                    let stroke = egui::Stroke::new(2.0f32, crate::colors::WARNING_RED);
+                    let stroke = egui::Stroke::new(2.0f32, crate::colors::get_warning_red());
                     let inset = 4.0;
                     ui.painter().line_segment(
                         [
@@ -184,7 +184,7 @@ impl super::GuiApp {
             if progress_snap.finished {
                 if let Some(err) = &progress_snap.error {
                     ui.colored_label(
-                        crate::colors::COLOR_WARNING_YELLOW,
+                        crate::colors::get_warning_yellow(),
                         t!("dedup-scan-cancelled-with-error", { "error" => err.as_str() }),
                     );
                 } else if !progress_snap.name.is_empty() && progress_snap.name != "Deduplicator" {
@@ -230,16 +230,17 @@ impl super::GuiApp {
             ui.horizontal_wrapped(|ui| {
                 ui.scope(|ui| {
                     ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                        crate::colors::BUTTON_BLUE;
+                        crate::colors::get_button_blue();
                     ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                        crate::colors::BUTTON_BLUE_HOVER;
-                    ui.style_mut().visuals.widgets.active.weak_bg_fill = crate::colors::BUTTON_BLUE;
+                        crate::colors::get_button_blue_hover();
+                    ui.style_mut().visuals.widgets.active.weak_bg_fill =
+                        crate::colors::get_button_blue();
                     ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
                     ui.style_mut().visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
                     ui.style_mut().visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
 
                     let select_label = egui::RichText::new(t!("dedup-select-items"))
-                        .color(crate::colors::COLOR_WHITE)
+                        .color(crate::colors::on_button(crate::colors::get_button_blue()))
                         .strong();
 
                     let menu_config = egui::containers::menu::MenuConfig::default()
@@ -452,11 +453,11 @@ impl super::GuiApp {
                     .add_enabled_ui(has_selection && crate::IS_NATIVE, |ui| {
                         ui.scope(|ui| {
                             ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                                crate::colors::BUTTON_ORANGE;
+                                crate::colors::get_button_orange();
                             ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                                crate::colors::BUTTON_ORANGE_HOVER;
+                                crate::colors::get_button_orange_hover();
                             ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                                crate::colors::BUTTON_ORANGE;
+                                crate::colors::get_button_orange();
                             ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
@@ -471,7 +472,7 @@ impl super::GuiApp {
                             };
 
                             let link_label = egui::RichText::new(link_button_text)
-                                .color(crate::colors::COLOR_WHITE)
+                                .color(crate::colors::on_button(crate::colors::get_button_orange()))
                                 .strong();
                             ui.menu_button(link_label, |ui| {
                                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -507,11 +508,11 @@ impl super::GuiApp {
                         ui.scope(|ui| {
                             // Custom styles to make the dropdown host button look prominently Red (Deletion)
                             ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                                crate::colors::DELETION_BORDER;
+                                crate::colors::get_deletion_border();
                             ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                                crate::colors::DELETION_WARNING;
+                                crate::colors::get_deletion_warning();
                             ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                                crate::colors::DELETION_BORDER;
+                                crate::colors::get_deletion_border();
                             ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
@@ -527,7 +528,9 @@ impl super::GuiApp {
                             };
 
                             let remove_label = egui::RichText::new(button_text)
-                                .color(crate::colors::COLOR_WHITE)
+                                .color(crate::colors::on_button(
+                                    crate::colors::get_deletion_border(),
+                                ))
                                 .strong();
                             ui.menu_button(remove_label, |ui| {
                                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -584,8 +587,8 @@ impl super::GuiApp {
                     .column(Column::initial(360.0).range(100.0..=1000.0).clip(true)) // Folder Path
                     .column(Column::initial(80.0)) // Size
                     .column(Column::initial(90.0)) // Reclaimable Space
-                    .column(Column::initial(130.0)) // Created Time
-                    .column(Column::initial(130.0)) // Modified Time
+                    .column(Column::initial(152.0)) // Created Time
+                    .column(Column::initial(152.0)) // Modified Time
                     .min_scrolled_height(0.0)
                     .max_scroll_height(available_height)
                     .header(24.0, |mut header| {
@@ -669,7 +672,7 @@ impl super::GuiApp {
                                         } else {
                                             egui::RichText::new(format!("      >> {filename}"))
                                                 .strong()
-                                                .color(crate::colors::COLOR_DUPLICATE_ORANGE) // Orange for duplicate
+                                                .color(crate::colors::get_duplicate_orange()) // Orange for duplicate
                                         };
                                         let name_response = if is_scan_running {
                                             ui.label(name_rich).on_hover_text(&filename)
@@ -781,7 +784,7 @@ impl super::GuiApp {
                                     );
                                 } else {
                                     // Display the duplicate rows in a lighter pastel mint-green
-                                    let light_green = crate::colors::COLOR_LIGHT_GREEN;
+                                    let light_green = crate::colors::get_light_green();
                                     ui.colored_label(light_green, &reclaimable_str);
                                 }
                             });

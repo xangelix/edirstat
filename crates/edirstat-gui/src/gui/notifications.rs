@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use crate::colors::readable;
 use eframe::egui::{
     self, Align, Color32, Context, CornerRadius, FontId, FontSelection, Id, LayerId, Order, Pos2,
     Rect, Shadow, Stroke, TextWrapMode, Vec2, WidgetText, pos2, text::TextWrapping, vec2,
@@ -558,27 +559,34 @@ impl Toasts {
 
             // Create toast icon
             let icon_font = FontId::proportional(icon_width);
-            let icon_galley =
-                match &toast.level {
-                    ToastLevel::Info => {
-                        Some(ctx.fonts_mut(|f| {
-                            f.layout("ℹ".into(), icon_font, INFO_COLOR, f32::INFINITY)
-                        }))
-                    }
-                    ToastLevel::Warning => Some(ctx.fonts_mut(|f| {
-                        f.layout("⚠".into(), icon_font, WARNING_COLOR, f32::INFINITY)
-                    })),
-                    ToastLevel::Error => Some(ctx.fonts_mut(|f| {
-                        f.layout("！".into(), icon_font, ERROR_COLOR, f32::INFINITY)
-                    })),
-                    ToastLevel::Success => Some(ctx.fonts_mut(|f| {
-                        f.layout("✅".into(), icon_font, SUCCESS_COLOR, f32::INFINITY)
-                    })),
-                    ToastLevel::Custom(s, c) => {
-                        Some(ctx.fonts_mut(|f| f.layout(s.clone(), icon_font, *c, f32::INFINITY)))
-                    }
-                    ToastLevel::None => None,
-                };
+            let icon_galley = match &toast.level {
+                ToastLevel::Info => Some(ctx.fonts_mut(|f| {
+                    f.layout("ℹ".into(), icon_font, readable(INFO_COLOR), f32::INFINITY)
+                })),
+                ToastLevel::Warning => Some(ctx.fonts_mut(|f| {
+                    f.layout(
+                        "⚠".into(),
+                        icon_font,
+                        readable(WARNING_COLOR),
+                        f32::INFINITY,
+                    )
+                })),
+                ToastLevel::Error => Some(ctx.fonts_mut(|f| {
+                    f.layout("！".into(), icon_font, readable(ERROR_COLOR), f32::INFINITY)
+                })),
+                ToastLevel::Success => Some(ctx.fonts_mut(|f| {
+                    f.layout(
+                        "✅".into(),
+                        icon_font,
+                        readable(SUCCESS_COLOR),
+                        f32::INFINITY,
+                    )
+                })),
+                ToastLevel::Custom(s, c) => {
+                    Some(ctx.fonts_mut(|f| f.layout(s.clone(), icon_font, *c, f32::INFINITY)))
+                }
+                ToastLevel::None => None,
+            };
 
             let (action_width, action_height) =
                 icon_galley.as_ref().map_or((0.0, 0.0), |icon_galley| {
@@ -637,7 +645,13 @@ impl Toasts {
             }
 
             // Draw background
-            p.rect_filled(rect, rounding, visuals.bg_fill);
+            p.rect(
+                rect,
+                rounding,
+                visuals.bg_fill,
+                visuals.bg_stroke,
+                eframe::egui::StrokeKind::Inside,
+            );
 
             // Paint icon
             if let Some((icon_galley, true)) =

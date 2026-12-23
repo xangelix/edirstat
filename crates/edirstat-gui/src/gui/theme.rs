@@ -37,33 +37,53 @@ pub const ACCENT_HOVER: Color32 = Color32::from_rgb(251, 180, 60);
 /// Text on [`ACCENT`].
 pub const ON_ACCENT: Color32 = Color32::from_rgb(26, 18, 4);
 
-/// The colors of the scan's largest extensions, by rank, for dark and for light themes. Neighbors
-/// stay apart for color-blind readers too (`OKLab` ΔE of 17 or more, simulated).
-const EXTENSION_COLORS: [[Color32; 2]; 6] = [
-    [
-        Color32::from_rgb(59, 130, 246),
-        Color32::from_rgb(47, 111, 228),
-    ], // Blue
-    [
-        Color32::from_rgb(217, 119, 6),
-        Color32::from_rgb(217, 119, 6),
-    ], // Amber
-    [
-        Color32::from_rgb(14, 159, 181),
-        Color32::from_rgb(10, 138, 163),
-    ], // Cyan
-    [
-        Color32::from_rgb(194, 87, 12),
-        Color32::from_rgb(180, 72, 10),
-    ], // Rust
-    [
-        Color32::from_rgb(139, 92, 246),
-        Color32::from_rgb(124, 77, 235),
-    ], // The brand's violet
-    [
-        Color32::from_rgb(111, 160, 25),
-        Color32::from_rgb(95, 144, 18),
-    ], // Lime
+// The light theme: white for content, gray for the bars around it.
+const LIGHT_PANEL: Color32 = Color32::from_rgb(255, 255, 255);
+const LIGHT_CHROME: Color32 = Color32::from_rgb(238, 240, 245);
+const LIGHT_STRIPE: Color32 = Color32::from_rgb(246, 247, 250);
+/// Lines between areas.
+const LIGHT_BORDER: Color32 = Color32::from_rgb(208, 212, 222);
+/// The outline of controls, which has to be seen on its own (3:1 on white).
+const LIGHT_OUTLINE: Color32 = Color32::from_rgb(134, 141, 160);
+const LIGHT_INK: Color32 = Color32::from_rgb(22, 25, 34);
+const LIGHT_INK_WEAK: Color32 = Color32::from_rgb(78, 85, 104);
+
+/// An extension's color where it fills an area in dark and in light themes, and where it draws
+/// lines and small marks in light ones, which need more contrast.
+struct ExtensionColor {
+    dark: Color32,
+    light: Color32,
+    light_mark: Color32,
+}
+
+impl ExtensionColor {
+    const fn new(dark: [u8; 3], light: [u8; 3], light_mark: [u8; 3]) -> Self {
+        const fn rgb([r, g, b]: [u8; 3]) -> Color32 {
+            Color32::from_rgb(r, g, b)
+        }
+        Self {
+            dark: rgb(dark),
+            light: rgb(light),
+            light_mark: rgb(light_mark),
+        }
+    }
+}
+
+/// The colors of the scan's largest extensions, by rank. Neighbors stay apart for color-blind
+/// readers too (`OKLab` ΔE of 14 or more, simulated).
+const EXTENSION_COLORS: [ExtensionColor; 6] = [
+    // Blue
+    ExtensionColor::new([59, 130, 246], [127, 169, 247], [47, 111, 228]),
+    // Amber
+    ExtensionColor::new([217, 119, 6], [240, 169, 63], [180, 83, 9]),
+    // Cyan
+    ExtensionColor::new([14, 159, 181], [95, 192, 208], [10, 138, 163]),
+    // Rust
+    ExtensionColor::new([194, 87, 12], [233, 138, 98], [180, 72, 10]),
+    // The brand's violet
+    ExtensionColor::new([139, 92, 246], [180, 151, 246], [124, 77, 235]),
+    // Lime
+    ExtensionColor::new([111, 160, 25], [168, 201, 90], [95, 144, 18]),
 ];
 
 // Bright blue button styling (for select items button)
@@ -147,7 +167,7 @@ pub fn get_bg_panel() -> Color32 {
     match get_current_theme() {
         AppTheme::Dark => BG_PANEL_SLATE,
         AppTheme::HighContrast => Color32::from_rgb(0, 0, 0),
-        AppTheme::Light => Color32::from_rgb(245, 245, 247),
+        AppTheme::Light => LIGHT_PANEL,
     }
 }
 
@@ -156,7 +176,16 @@ pub fn get_bg_window() -> Color32 {
     match get_current_theme() {
         AppTheme::Dark => BG_WINDOW_SLATE,
         AppTheme::HighContrast => Color32::from_rgb(0, 0, 0),
-        AppTheme::Light => Color32::from_rgb(255, 255, 255),
+        AppTheme::Light => LIGHT_PANEL,
+    }
+}
+
+/// The bars at the window's top and bottom.
+#[must_use]
+pub fn get_bg_chrome() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark | AppTheme::HighContrast => get_bg_panel(),
+        AppTheme::Light => LIGHT_CHROME,
     }
 }
 
@@ -165,7 +194,7 @@ pub fn get_stroke_border() -> Color32 {
     match get_current_theme() {
         AppTheme::Dark => STROKE_BORDER_SLATE,
         AppTheme::HighContrast => Color32::from_rgb(235, 235, 235), // Soft off-white
-        AppTheme::Light => Color32::from_rgb(220, 220, 224),
+        AppTheme::Light => LIGHT_BORDER,
     }
 }
 
@@ -182,7 +211,8 @@ pub fn get_indent_guideline() -> Color32 {
 pub fn get_color_scanning() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(255, 0, 255),
-        _ => COLOR_SCANNING,
+        AppTheme::Dark => COLOR_SCANNING,
+        AppTheme::Light => Color32::from_rgb(109, 40, 217),
     }
 }
 
@@ -191,7 +221,7 @@ pub fn get_color_scan_complete() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(0, 255, 0),
         AppTheme::Dark => COLOR_SCAN_COMPLETE,
-        AppTheme::Light => Color32::from_rgb(21, 128, 61), // Dark enough to read on near-white
+        AppTheme::Light => Color32::from_rgb(22, 101, 52),
     }
 }
 
@@ -208,10 +238,8 @@ pub fn get_accent() -> Color32 {
 /// Text on a `fill` of any color: near-black or white, whichever contrasts more.
 #[must_use]
 pub fn ink_on(fill: Color32) -> Color32 {
-    let [r, g, b, _] = egui::Rgba::from(fill).to_array();
-    let luminance = 0.0722f32.mul_add(b, 0.2126f32.mul_add(r, 0.7152 * g));
     // Both inks contrast alike with a luminance of 0.18.
-    if luminance > 0.18 {
+    if luminance(fill.into()) > 0.18 {
         Color32::from_rgb(11, 12, 17)
     } else {
         COLOR_WHITE
@@ -223,7 +251,7 @@ pub fn ink_on(fill: Color32) -> Color32 {
 pub fn get_table_header() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(60, 60, 60),
-        AppTheme::Dark | AppTheme::Light => get_bg_panel(),
+        AppTheme::Dark | AppTheme::Light => get_bg_chrome(),
     }
 }
 
@@ -233,7 +261,7 @@ pub fn get_folder_bar() -> Color32 {
     match get_current_theme() {
         AppTheme::Dark => Color32::from_rgb(119, 128, 154),
         AppTheme::HighContrast => Color32::from_gray(200),
-        AppTheme::Light => Color32::from_rgb(120, 128, 150),
+        AppTheme::Light => Color32::from_rgb(92, 100, 124),
     }
 }
 
@@ -267,7 +295,8 @@ pub fn get_deletion_border() -> Color32 {
 pub fn get_deletion_warning() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(255, 50, 50),
-        _ => DELETION_WARNING,
+        AppTheme::Dark => DELETION_WARNING,
+        AppTheme::Light => Color32::from_rgb(185, 28, 28),
     }
 }
 
@@ -283,7 +312,8 @@ pub fn get_trash_border() -> Color32 {
 pub fn get_trash_warning() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(100, 150, 255),
-        _ => TRASH_WARNING,
+        AppTheme::Dark => TRASH_WARNING,
+        AppTheme::Light => Color32::from_rgb(29, 78, 216),
     }
 }
 
@@ -291,7 +321,88 @@ pub fn get_trash_warning() -> Color32 {
 pub fn get_warning_red() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(255, 0, 0),
-        _ => WARNING_RED,
+        AppTheme::Dark => WARNING_RED,
+        AppTheme::Light => Color32::from_rgb(185, 28, 28),
+    }
+}
+
+/// Text that warns without being an error.
+#[must_use]
+pub fn get_warning_yellow() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark | AppTheme::HighContrast => COLOR_WARNING_YELLOW,
+        AppTheme::Light => Color32::from_rgb(133, 77, 14),
+    }
+}
+
+/// The name of a duplicate, and other notes in orange.
+#[must_use]
+pub fn get_duplicate_orange() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark | AppTheme::HighContrast => COLOR_DUPLICATE_ORANGE,
+        AppTheme::Light => Color32::from_rgb(154, 72, 0),
+    }
+}
+
+/// What a single duplicate would free.
+#[must_use]
+pub fn get_light_green() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark | AppTheme::HighContrast => COLOR_LIGHT_GREEN,
+        AppTheme::Light => get_color_scan_complete(),
+    }
+}
+
+/// Selected duplicates' names in the explorer, and the second line of the timelines.
+#[must_use]
+pub fn get_light_red() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark | AppTheme::HighContrast => GLOW_INNER_CORE,
+        AppTheme::Light => Color32::from_rgb(190, 18, 60),
+    }
+}
+
+/// The plots' grid, at its strongest.
+#[must_use]
+pub fn get_plot_grid(visuals: &egui::Visuals) -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark | AppTheme::HighContrast => visuals.text_color(),
+        AppTheme::Light => LIGHT_OUTLINE,
+    }
+}
+
+/// `color` as text or an icon on the theme's panels: in the light theme, darkened until it reads
+/// (5.2:1 on white, so still 4.5:1 on the gray bars).
+#[must_use]
+pub fn readable(color: Color32) -> Color32 {
+    if get_current_theme() != AppTheme::Light {
+        return color;
+    }
+    let mut readable = egui::Rgba::from(color);
+    for _ in 0..40 {
+        if 1.05 / (luminance(readable) + 0.05) >= 5.2 {
+            break;
+        }
+        readable = egui::Rgba::from_rgb(
+            readable.r() * 0.92,
+            readable.g() * 0.92,
+            readable.b() * 0.92,
+        );
+    }
+    readable.into()
+}
+
+/// WCAG's relative luminance.
+fn luminance(color: egui::Rgba) -> f32 {
+    0.0722f32.mul_add(color.b(), 0.2126f32.mul_add(color.r(), 0.7152 * color.g()))
+}
+
+/// Text on a button filled with one of the theme's button colors.
+#[must_use]
+pub fn on_button(fill: Color32) -> Color32 {
+    match get_current_theme() {
+        AppTheme::HighContrast => ink_on(fill),
+        AppTheme::Dark | AppTheme::Light => COLOR_WHITE,
     }
 }
 
@@ -299,7 +410,8 @@ pub fn get_warning_red() -> Color32 {
 pub fn get_button_blue() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(0, 255, 255),
-        _ => BUTTON_BLUE,
+        AppTheme::Dark => BUTTON_BLUE,
+        AppTheme::Light => Color32::from_rgb(37, 99, 235),
     }
 }
 
@@ -307,7 +419,8 @@ pub fn get_button_blue() -> Color32 {
 pub fn get_button_blue_hover() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(235, 235, 235), // Soft off-white
-        _ => BUTTON_BLUE_HOVER,
+        AppTheme::Dark => BUTTON_BLUE_HOVER,
+        AppTheme::Light => Color32::from_rgb(29, 78, 216),
     }
 }
 
@@ -315,7 +428,8 @@ pub fn get_button_blue_hover() -> Color32 {
 pub fn get_button_orange() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(255, 165, 0),
-        _ => BUTTON_ORANGE,
+        AppTheme::Dark => BUTTON_ORANGE,
+        AppTheme::Light => Color32::from_rgb(180, 83, 9),
     }
 }
 
@@ -323,7 +437,8 @@ pub fn get_button_orange() -> Color32 {
 pub fn get_button_orange_hover() -> Color32 {
     match get_current_theme() {
         AppTheme::HighContrast => Color32::from_rgb(235, 235, 235), // Soft off-white
-        _ => BUTTON_ORANGE_HOVER,
+        AppTheme::Dark => BUTTON_ORANGE_HOVER,
+        AppTheme::Light => Color32::from_rgb(154, 72, 0),
     }
 }
 
@@ -427,7 +542,7 @@ pub fn get_ext_other_color() -> Color32 {
     match get_current_theme() {
         AppTheme::Dark => Color32::from_rgb(89, 96, 117),
         AppTheme::HighContrast => Color32::from_gray(120),
-        AppTheme::Light => Color32::from_rgb(128, 135, 155),
+        AppTheme::Light => Color32::from_rgb(196, 201, 214),
     }
 }
 
@@ -464,15 +579,14 @@ pub fn rank_extensions<'a>(by_size: impl Iterator<Item = &'a str>, keep: bool) {
 }
 
 /// The ranked color of a lowercase extension, if it has one.
-fn ranked_color(ext: &str) -> Option<Color32> {
+fn ranked_color(ext: &str) -> Option<&'static ExtensionColor> {
     let slot = EXTENSION_RANKS.with(|ranks| {
         ranks
             .borrow()
             .iter()
             .position(|ranked| ranked.as_deref() == Some(ext))
     })?;
-    let light = get_current_theme() == AppTheme::Light;
-    Some(EXTENSION_COLORS[slot][usize::from(light)])
+    EXTENSION_COLORS.get(slot)
 }
 
 /// The color of an extension's files in the explorer, the treemap and the list beside it: its own
@@ -482,7 +596,20 @@ pub fn get_color_for_extension(ext: &str) -> Color32 {
     if is_classic_treemap() {
         return with_lowercase_ext(ext, classic_color);
     }
-    with_lowercase_ext(ext, ranked_color).unwrap_or_else(get_ext_other_color)
+    let light = get_current_theme() == AppTheme::Light;
+    with_lowercase_ext(ext, ranked_color).map_or_else(get_ext_other_color, |color| {
+        if light { color.light } else { color.dark }
+    })
+}
+
+/// The outline of an extension's dot in the list beside the treemap, whose light fills are faint
+/// on white; `None` where the fill stands out by itself.
+#[must_use]
+pub fn get_extension_outline(ext: &str) -> Option<Color32> {
+    if get_current_theme() != AppTheme::Light || is_classic_treemap() {
+        return None;
+    }
+    Some(with_lowercase_ext(ext, ranked_color).map_or(LIGHT_OUTLINE, |color| color.light_mark))
 }
 
 /// [`get_color_for_extension`] for plots, whose legends name each extension they show: outside the
@@ -493,13 +620,14 @@ pub fn get_plot_color_for_extension(ext: &str) -> Color32 {
         if is_classic_treemap() {
             return classic_color(ext);
         }
-        ranked_color(ext).unwrap_or_else(|| {
-            if ext == crate::arena::NO_EXTENSION {
-                get_ext_other_color()
-            } else {
-                hashed_color(ext, 0.45, 0.45)
-            }
-        })
+        let light = get_current_theme() == AppTheme::Light;
+        match ranked_color(ext) {
+            Some(color) if light => color.light_mark,
+            Some(color) => color.dark,
+            None if ext != crate::arena::NO_EXTENSION => hashed_color(ext, 0.45, 0.45),
+            None if light => LIGHT_OUTLINE,
+            None => get_ext_other_color(),
+        }
     })
 }
 
@@ -592,36 +720,58 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
         }
         AppTheme::Light => {
             let mut v = egui::Visuals::light();
-            v.panel_fill = Color32::from_rgb(245, 245, 247);
-            v.window_fill = Color32::from_rgb(255, 255, 255);
-            v.extreme_bg_color = Color32::from_rgb(250, 250, 250);
-            v.faint_bg_color = Color32::from_rgb(225, 225, 230); // More visible light striping
+            v.panel_fill = LIGHT_PANEL;
+            v.window_fill = LIGHT_PANEL;
+            v.extreme_bg_color = LIGHT_PANEL; // Text fields: white, told apart by their outline
+            v.faint_bg_color = LIGHT_STRIPE;
+            v.weak_text_color = Some(LIGHT_INK_WEAK);
+            v.hyperlink_color = Color32::from_rgb(29, 78, 216);
+            v.warn_fg_color = Color32::from_rgb(154, 72, 0);
+            v.error_fg_color = Color32::from_rgb(185, 28, 28);
+            // Dark text on white looks thinner than its weight; this fills its edges out a little
+            v.text_options.color_transfer_function =
+                egui::epaint::FontColorTransferFunction::Gamma(0.7);
 
-            v.widgets.noninteractive.bg_fill = Color32::from_rgb(255, 255, 255);
-            v.widgets.noninteractive.bg_stroke =
-                egui::Stroke::new(1.0, Color32::from_rgb(220, 220, 224));
-            v.widgets.noninteractive.fg_stroke =
-                egui::Stroke::new(1.0, Color32::from_rgb(28, 28, 30));
+            v.widgets.noninteractive.bg_fill = LIGHT_PANEL;
+            v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, LIGHT_BORDER);
+            v.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, LIGHT_INK);
 
-            v.widgets.inactive.bg_fill = Color32::from_rgb(240, 240, 243);
-            v.widgets.inactive.bg_stroke = egui::Stroke::new(0.0, Color32::TRANSPARENT);
-            v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(28, 28, 30));
+            // Every control has an outline: a fill alone can't be told from the white around it
+            let hover_outline = Color32::from_rgb(92, 100, 122);
+            for (widget, fill, outline, ink) in [
+                (
+                    &mut v.widgets.inactive,
+                    Color32::from_rgb(244, 245, 249),
+                    LIGHT_OUTLINE,
+                    LIGHT_INK,
+                ),
+                (
+                    &mut v.widgets.hovered,
+                    Color32::from_rgb(230, 233, 241),
+                    hover_outline,
+                    LIGHT_INK,
+                ),
+                (
+                    &mut v.widgets.active,
+                    Color32::from_rgb(214, 218, 230),
+                    hover_outline,
+                    Color32::BLACK,
+                ),
+                (
+                    &mut v.widgets.open,
+                    Color32::from_rgb(230, 233, 241),
+                    LIGHT_OUTLINE,
+                    LIGHT_INK,
+                ),
+            ] {
+                widget.bg_fill = fill;
+                widget.weak_bg_fill = fill;
+                widget.bg_stroke = egui::Stroke::new(1.0, outline);
+                widget.fg_stroke = egui::Stroke::new(1.2, ink);
+            }
 
-            // Menu hover highlights the text in the brand's orange, dark enough to read
-            v.widgets.hovered.bg_fill = Color32::from_rgb(230, 230, 235);
-            v.widgets.hovered.bg_stroke = egui::Stroke::new(0.0, Color32::TRANSPARENT);
-            v.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(180, 83, 9));
-
-            v.widgets.active.bg_fill = Color32::from_rgb(209, 209, 214);
-            v.widgets.active.bg_stroke = egui::Stroke::new(0.0, Color32::TRANSPARENT);
-            v.widgets.active.fg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(0, 0, 0));
-
-            v.widgets.open.bg_fill = Color32::from_rgb(245, 245, 247);
-            v.widgets.open.bg_stroke = egui::Stroke::new(0.0, Color32::TRANSPARENT);
-            v.widgets.open.fg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(28, 28, 30));
-
-            v.selection.bg_fill = Color32::from_rgb(226, 229, 238);
-            v.selection.stroke = egui::Stroke::new(0.0, Color32::from_rgb(28, 28, 30)); // Keep text color with 0 width border
+            v.selection.bg_fill = Color32::from_rgb(219, 227, 244);
+            v.selection.stroke = egui::Stroke::new(1.0, LIGHT_INK);
 
             v
         }
@@ -688,16 +838,65 @@ mod tests {
         rank_extensions(std::iter::empty(), false);
     }
 
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let (a, b) = (luminance(a.into()), luminance(b.into()));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
     #[test]
     fn ink_contrasts_with_every_block() {
-        let luminance = |color: Color32| {
-            let [r, g, b, _] = egui::Rgba::from(color).to_array();
-            0.0722f32.mul_add(b, 0.2126f32.mul_add(r, 0.7152 * g))
-        };
-        for fill in EXTENSION_COLORS.into_iter().flatten() {
-            let (a, b) = (luminance(fill), luminance(ink_on(fill)));
-            let contrast = (a.max(b) + 0.05) / (a.min(b) + 0.05);
-            assert!(contrast >= 4.0, "{fill:?}: {contrast}");
+        for color in &EXTENSION_COLORS {
+            for fill in [color.dark, color.light] {
+                let contrast = contrast(fill, ink_on(fill));
+                assert!(contrast >= 4.0, "{fill:?}: {contrast}");
+            }
         }
+    }
+
+    /// Everything the light theme writes or draws with, on white and on the gray bars.
+    #[test]
+    fn the_light_theme_reads() {
+        set_current_theme(AppTheme::Light);
+        for text in [
+            LIGHT_INK,
+            LIGHT_INK_WEAK,
+            get_color_scanning(),
+            get_color_scan_complete(),
+            get_deletion_warning(),
+            get_trash_warning(),
+            get_warning_red(),
+            get_warning_yellow(),
+            get_duplicate_orange(),
+            get_light_green(),
+            get_light_red(),
+            get_button_orange_hover(),
+            readable(COLOR_WARNING_YELLOW),
+            readable(BUTTON_BLUE),
+            readable(COLOR_SCAN_COMPLETE),
+        ] {
+            for background in [LIGHT_PANEL, LIGHT_CHROME, LIGHT_STRIPE] {
+                let contrast = contrast(text, background);
+                assert!(contrast >= 4.5, "{text:?} on {background:?}: {contrast}");
+            }
+        }
+        for fill in [
+            get_button_blue(),
+            get_button_blue_hover(),
+            get_button_orange(),
+            get_button_orange_hover(),
+            get_deletion_border(),
+            get_trash_border(),
+            get_color_scanning(),
+        ] {
+            let contrast = contrast(fill, on_button(fill));
+            assert!(contrast >= 4.5, "white on {fill:?}: {contrast}");
+        }
+        let marks = EXTENSION_COLORS.iter().map(|color| color.light_mark);
+        for mark in marks.chain([LIGHT_OUTLINE, get_accent(), get_folder_bar()]) {
+            let contrast = contrast(mark, LIGHT_PANEL);
+            assert!(contrast >= 3.0, "{mark:?}: {contrast}");
+        }
+        set_current_theme(AppTheme::Dark);
+        assert_eq!(readable(COLOR_WARNING_YELLOW), COLOR_WARNING_YELLOW);
     }
 }

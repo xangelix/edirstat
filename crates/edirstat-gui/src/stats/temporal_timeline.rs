@@ -137,11 +137,11 @@ impl super::StatComponent for TemporalTimelineChart {
         let link_cursor = eframe::egui::Vec2b::new(true, false);
 
         let space_line = egui_plot::Line::new("Space Progress", space_points)
-            .color(crate::colors::COLOR_SCANNING)
+            .color(crate::colors::get_color_scanning())
             .width(2.0f32);
 
         let activity_line = egui_plot::Line::new("Activity Frequency", activity_points)
-            .color(crate::colors::GLOW_INNER_CORE)
+            .color(crate::colors::get_light_red())
             .width(1.5f32);
 
         // Render dual layout
@@ -160,6 +160,7 @@ impl super::StatComponent for TemporalTimelineChart {
                 .formatter(y_space_formatter),
         ];
         let plot_top = egui_plot::Plot::new("timeline_space_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(half_height)
             .custom_x_axes(top_x)
             .custom_y_axes(top_y)
@@ -177,6 +178,7 @@ impl super::StatComponent for TemporalTimelineChart {
         let bottom_x = vec![egui_plot::AxisHints::new_x().formatter(x_formatter)];
         let bottom_y = vec![egui_plot::AxisHints::new_y().label("Files Modified")];
         let plot_bottom = egui_plot::Plot::new("timeline_activity_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(half_height)
             .custom_x_axes(bottom_x)
             .custom_y_axes(bottom_y)

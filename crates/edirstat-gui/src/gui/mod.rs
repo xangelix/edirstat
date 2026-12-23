@@ -2233,7 +2233,8 @@ impl eframe::App for GuiApp {
         theme::setup_custom_style(&ctx, self.theme);
 
         // Top Control Panel
-        egui::Panel::top("top_panel").show(ui, |ui| {
+        let chrome = egui::Frame::side_top_panel(ui.style()).fill(theme::get_bg_chrome());
+        egui::Panel::top("top_panel").frame(chrome).show(ui, |ui| {
             ui.horizontal(|ui| {
                 if let Some(prefix) = &mut self.top_panel_prefix {
                     prefix(ui);
@@ -2515,7 +2516,7 @@ impl eframe::App for GuiApp {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                         response = response.on_hover_text(t!("scan-cancel-hover"));
 
-                        let stroke = egui::Stroke::new(2.0f32, crate::colors::WARNING_RED);
+                        let stroke = egui::Stroke::new(2.0f32, crate::colors::get_warning_red());
                         let inset = 4.0;
                         ui.painter().line_segment(
                             [
@@ -2542,7 +2543,7 @@ impl eframe::App for GuiApp {
                 } else if self.current_scan_path.is_some() {
                     let cancelled = self.shared_state.scan_cancel.load(Ordering::SeqCst);
                     if cancelled {
-                        ui.colored_label(crate::colors::WARNING_RED, t!("scan-cancelled"));
+                        ui.colored_label(crate::colors::get_warning_red(), t!("scan-cancelled"));
                     } else {
                         ui.colored_label(theme::get_color_scan_complete(), t!("scan-complete"));
                     }
@@ -2564,7 +2565,7 @@ impl eframe::App for GuiApp {
         });
 
         // Bottom Stats Panel
-        egui::Panel::bottom("bottom_panel").show(ui, |ui| {
+        egui::Panel::bottom("bottom_panel").frame(chrome).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let file_count = self
                     .shared_state
@@ -3426,29 +3427,23 @@ fn render_custom_op_button_scaled(
                     ui.style_mut().visuals.widgets.active.fg_stroke =
                         egui::Stroke::new(1.5, egui::Color32::from_rgb(235, 235, 235));
                 } else if active_theme == theme::AppTheme::Light {
-                    // Inactive (white background, strong colored icon)
-                    ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                        egui::Color32::from_rgb(255, 255, 255);
-                    ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                        egui::Stroke::new(1.0, hover_color.linear_multiply(0.4));
-                    ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                        egui::Stroke::new(1.2, hover_color);
-
-                    // Hovered (soft gray background, strong colored icon/border)
-                    ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                        egui::Color32::from_rgb(230, 230, 235);
-                    ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                        egui::Stroke::new(1.0, hover_color);
-                    ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                        egui::Stroke::new(1.2, hover_color);
-
-                    // Active (pressed)
-                    ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                        egui::Color32::from_rgb(209, 209, 214);
-                    ui.style_mut().visuals.widgets.active.bg_stroke =
-                        egui::Stroke::new(1.0, hover_color);
-                    ui.style_mut().visuals.widgets.active.fg_stroke =
-                        egui::Stroke::new(1.2, hover_color);
+                    // The theme's own outlined buttons with dark icons; the icon's color
+                    // shows on hover, as in the dark theme, and marks deleting for good.
+                    let deletes = icon == "🗑";
+                    let hover_color = if deletes {
+                        theme::get_warning_red()
+                    } else {
+                        theme::readable(hover_color)
+                    };
+                    let widgets = &mut ui.style_mut().visuals.widgets;
+                    widgets.inactive.weak_bg_fill = theme::get_bg_panel();
+                    if deletes {
+                        widgets.inactive.fg_stroke.color = hover_color;
+                    }
+                    for widget in [&mut widgets.hovered, &mut widgets.active] {
+                        widget.bg_stroke.color = hover_color;
+                        widget.fg_stroke.color = hover_color;
+                    }
                 } else {
                     // Dark theme (original subtle styling)
                     ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
