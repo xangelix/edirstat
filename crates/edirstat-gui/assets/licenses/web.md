@@ -4297,8 +4297,8 @@ SOFTWARE.
 **Used by:**
 * [edirstat-core](https://github.com/xangelix/edirstat)
 * [edirstat-gui](https://github.com/xangelix/edirstat)
-* [egui-table-kit](https://github.com/xangelix/egui-table-kit)
 * [atomic-progress](https://github.com/xangelix/atomic-progress)
+* [egui-table-kit](https://github.com/xangelix/egui-table-kit)
 * [fluent-zero](https://github.com/xangelix/fluent-zero)
 * [include_packed](https://github.com/xangelix/include_packed)
 * [include_packed_macros](https://github.com/xangelix/include_packed)
