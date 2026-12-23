@@ -132,7 +132,8 @@ pub struct GuiApp {
     pub(crate) time_format: crate::time_utils::TimeFormat,
 
     // Caching layer for tree search matches
-    pub(crate) query_coordinator: crate::gui::explorer::QueryCoordinator,
+    /// The expanded folders the explorer's rows were last laid out for.
+    pub(crate) shown_expansion: egui_table_kit::roaring::RoaringBitmap,
 
     // Visualization tabs
     pub(crate) vis_mode: VisMode,
@@ -528,7 +529,12 @@ impl GuiApp {
         Self {
             shared_state,
             scanner,
-            table_state: egui_table_kit::state::TableState::new("edirstat_hierarchical_table", 0),
+            table_state: {
+                let mut state =
+                    egui_table_kit::state::TableState::new("edirstat_hierarchical_table", 0);
+                state.reveal_matches = true;
+                state
+            },
             command_rx,
             command_tx,
             operations,
@@ -549,7 +555,7 @@ impl GuiApp {
             focus_search: false,
             time_format: prefs.time_format.clone(),
             last_saved_preferences: prefs.clone(),
-            query_coordinator: crate::gui::explorer::QueryCoordinator::new(),
+            shown_expansion: egui_table_kit::roaring::RoaringBitmap::new(),
             vis_mode: VisMode::Treemap,
             plot_type: PlotType::SizeDistribution,
             layout_mode: LayoutMode::WinDirStat,
@@ -636,7 +642,8 @@ impl GuiApp {
 
     fn reset_state(&mut self) {
         self.table_state.selected_rows.clear();
-        self.table_state.expanded_rows.clear();
+        self.table_state
+            .set_expanded(egui_table_kit::roaring::RoaringBitmap::new());
         self.table_state.active_rows.clear();
         self.table_state.sorted_children_cache.clear();
         self.focus_node_idx = None;
@@ -659,7 +666,6 @@ impl GuiApp {
         *self.deduplicator_results.write() =
             crate::stats::deduplicator::DeduplicationResults::default();
         self.cleanup_view.reset();
-        self.query_coordinator = crate::gui::explorer::QueryCoordinator::new();
         self.shared_state.scan_stats.reset();
         self.treemap_chart = stats::treemap::TreemapChart::default();
         theme::rank_extensions(std::iter::empty(), false);
@@ -876,7 +882,7 @@ impl GuiApp {
         snapshot: &crate::arena::FileArenaSnapshot,
     ) -> HashSet<String, ahash::RandomState> {
         self.table_state
-            .expanded_rows
+            .expanded_without_filter()
             .iter()
             .map(|idx| snapshot.get_full_path(idx))
             .collect()
@@ -2033,7 +2039,7 @@ impl eframe::App for GuiApp {
 
             // Collapse All (Shift+Cmd+C / Shift+Ctrl+C)
             if ctx.input_mut(|i| i.consume_shortcut(&shortcuts::SHORTCUT_COLLAPSE_ALL)) {
-                self.table_state.expanded_rows.clear();
+                self.table_state.collapse_all();
             }
 
             // Help / About (F1)
@@ -2155,15 +2161,16 @@ impl eframe::App for GuiApp {
                 !std::ptr::eq(restore.from_nodes.as_ptr(), Arc::as_ptr(&snapshot.nodes))
             })
         {
-            self.table_state.expanded_rows.clear();
-            self.table_state.expanded_rows.insert(0); // keep the scan root expanded
+            let mut expanded = egui_table_kit::roaring::RoaringBitmap::new();
+            expanded.insert(0); // keep the scan root expanded
             for path in &restore.expanded {
                 if let Some(idx) = snapshot.resolve_path_index(path)
                     && idx != 0
                 {
-                    self.table_state.expanded_rows.insert(idx);
+                    expanded.insert(idx);
                 }
             }
+            self.table_state.set_expanded(expanded);
             if let Some(path) = restore.zoom_path
                 && let Some(idx) = snapshot.resolve_path_index(&path)
             {
@@ -2431,7 +2438,7 @@ impl eframe::App for GuiApp {
                         ))
                         .clicked()
                     {
-                        self.table_state.expanded_rows.clear();
+                        self.table_state.collapse_all();
                         ui.close_kind(egui::UiKind::Menu);
                     }
                 });
@@ -2783,14 +2790,9 @@ impl GuiApp {
             if snapshot.nodes.is_empty() {
                 self.render_start_screen(ui);
             } else {
-                // Auto-expand the root node (0) if expanded_rows is empty
-                if self.table_state.expanded_rows.is_empty() {
-                    self.table_state.expanded_rows.insert(0);
-                }
-
-                let mut visible_nodes = Vec::new();
-                self.flatten_visible_tree(snapshot, 0, 0, &mut visible_nodes);
-                if visible_nodes.is_empty() {
+                self.update_explorer_rows(snapshot);
+                let row_count = self.table_state.active_rows.len();
+                if row_count == 0 {
                     ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
                     return;
                 }
@@ -2806,9 +2808,8 @@ impl GuiApp {
                 if self.scroll_to_selected {
                     if let Some(selected_idx) = self.selected_node_idx() {
                         // Find the index of the selected item in the flat visible list
-                        if let Some(row_index) = visible_nodes
-                            .iter()
-                            .position(|&(node_idx, _)| node_idx == selected_idx)
+                        if let Some(row_index) =
+                            self.table_state.active_rows.position(selected_idx as usize)
                         {
                             #[allow(clippy::cast_precision_loss)]
                             let target_y = (row_index as f32) * row_stride;
@@ -2823,10 +2824,18 @@ impl GuiApp {
                     self.scroll_to_selected = false; // Reset the scroll trigger
                 }
 
-                scroll_area.show_rows(ui, row_height, visible_nodes.len(), |ui, row_range| {
-                    for idx in row_range {
-                        let (node_idx, indent) = visible_nodes[idx];
-                        self.render_tree_node_row(ui, snapshot, node_idx, indent);
+                let nodes = Arc::clone(&snapshot.nodes);
+                scroll_area.show_rows(ui, row_height, row_count, |ui, row_range| {
+                    for row in row_range {
+                        let Some(node_idx) = self.table_state.active_rows.get(row) else {
+                            break;
+                        };
+                        let depth =
+                            std::iter::successors(nodes[node_idx].parent_opt(), |&parent| {
+                                nodes[parent as usize].parent_opt()
+                            })
+                            .count();
+                        self.render_tree_node_row(ui, snapshot, node_idx as u32, depth);
                     }
                 });
             }
@@ -2936,12 +2945,10 @@ impl GuiApp {
                         // Gather temporary HashSets compatible with the treemap API
                         let mut selected_nodes_set: HashSet<u32> =
                             self.table_state.selected_rows.iter().collect();
-                        let mut expanded_nodes_set: HashSet<u32> =
-                            self.table_state.expanded_rows.iter().collect();
 
                         let mut context = stats::StatContext {
                             selected_nodes: &mut selected_nodes_set,
-                            expanded_nodes: &mut expanded_nodes_set,
+                            expanded_nodes: &mut self.table_state.expanded_rows,
                             scroll_to_selected: &mut self.scroll_to_selected,
                             deduplicator_results: Some(&self.deduplicator_results),
                         };
@@ -2970,20 +2977,6 @@ impl GuiApp {
                                 .selected_rows
                                 .extend(selected_nodes_set.iter());
                         }
-
-                        // Content-Aware Sync (Expansions)
-                        let expansion_changed = expanded_nodes_set.len()
-                            != self.table_state.expanded_rows.len() as usize
-                            || expanded_nodes_set
-                                .iter()
-                                .any(|&idx| !self.table_state.expanded_rows.contains(idx));
-
-                        if expansion_changed {
-                            self.table_state.expanded_rows.clear();
-                            self.table_state
-                                .expanded_rows
-                                .extend(expanded_nodes_set.iter());
-                        }
                     }
                 }
                 VisMode::Plots => {
@@ -2995,12 +2988,10 @@ impl GuiApp {
                     } else {
                         let mut selected_nodes_set: HashSet<u32> =
                             self.table_state.selected_rows.iter().collect();
-                        let mut expanded_nodes_set: HashSet<u32> =
-                            self.table_state.expanded_rows.iter().collect();
 
                         let mut context = stats::StatContext {
                             selected_nodes: &mut selected_nodes_set,
-                            expanded_nodes: &mut expanded_nodes_set,
+                            expanded_nodes: &mut self.table_state.expanded_rows,
                             scroll_to_selected: &mut self.scroll_to_selected,
                             deduplicator_results: Some(&self.deduplicator_results),
                         };
@@ -3038,20 +3029,6 @@ impl GuiApp {
                             self.table_state
                                 .selected_rows
                                 .extend(selected_nodes_set.iter());
-                        }
-
-                        // Content-Aware Sync (Expansions)
-                        let expansion_changed = expanded_nodes_set.len()
-                            != self.table_state.expanded_rows.len() as usize
-                            || expanded_nodes_set
-                                .iter()
-                                .any(|&idx| !self.table_state.expanded_rows.contains(idx));
-
-                        if expansion_changed {
-                            self.table_state.expanded_rows.clear();
-                            self.table_state
-                                .expanded_rows
-                                .extend(expanded_nodes_set.iter());
                         }
                     }
                 }
@@ -3187,12 +3164,10 @@ impl GuiApp {
                             // Gather temporary HashSets compatible with the treemap API
                             let mut selected_nodes_set: HashSet<u32> =
                                 self.table_state.selected_rows.iter().collect();
-                            let mut expanded_nodes_set: HashSet<u32> =
-                                self.table_state.expanded_rows.iter().collect();
 
                             let mut context = stats::StatContext {
                                 selected_nodes: &mut selected_nodes_set,
-                                expanded_nodes: &mut expanded_nodes_set,
+                                expanded_nodes: &mut self.table_state.expanded_rows,
                                 scroll_to_selected: &mut self.scroll_to_selected,
                                 deduplicator_results: Some(&self.deduplicator_results),
                             };
@@ -3221,20 +3196,6 @@ impl GuiApp {
                                     .selected_rows
                                     .extend(selected_nodes_set.iter());
                             }
-
-                            // Content-Aware Sync (Expansions)
-                            let expansion_changed = expanded_nodes_set.len()
-                                != self.table_state.expanded_rows.len() as usize
-                                || expanded_nodes_set
-                                    .iter()
-                                    .any(|&idx| !self.table_state.expanded_rows.contains(idx));
-
-                            if expansion_changed {
-                                self.table_state.expanded_rows.clear();
-                                self.table_state
-                                    .expanded_rows
-                                    .extend(expanded_nodes_set.iter());
-                            }
                         }
                     }
                     VisMode::Plots => {
@@ -3253,12 +3214,10 @@ impl GuiApp {
                                 } else {
                                     let mut selected_nodes_set: HashSet<u32> =
                                         self.table_state.selected_rows.iter().collect();
-                                    let mut expanded_nodes_set: HashSet<u32> =
-                                        self.table_state.expanded_rows.iter().collect();
 
                                     let mut context = stats::StatContext {
                                         selected_nodes: &mut selected_nodes_set,
-                                        expanded_nodes: &mut expanded_nodes_set,
+                                        expanded_nodes: &mut self.table_state.expanded_rows,
                                         scroll_to_selected: &mut self.scroll_to_selected,
                                         deduplicator_results: Some(&self.deduplicator_results),
                                     };
@@ -3299,20 +3258,6 @@ impl GuiApp {
                                         self.table_state
                                             .selected_rows
                                             .extend(selected_nodes_set.iter());
-                                    }
-
-                                    // Content-Aware Sync (Expansions)
-                                    let expansion_changed = expanded_nodes_set.len()
-                                        != self.table_state.expanded_rows.len() as usize
-                                        || expanded_nodes_set.iter().any(|&idx| {
-                                            !self.table_state.expanded_rows.contains(idx)
-                                        });
-
-                                    if expansion_changed {
-                                        self.table_state.expanded_rows.clear();
-                                        self.table_state
-                                            .expanded_rows
-                                            .extend(expanded_nodes_set.iter());
                                     }
                                 }
                             });

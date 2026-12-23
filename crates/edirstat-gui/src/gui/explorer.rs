@@ -7,9 +7,7 @@ use egui_table_kit::{
     operations::{HeaderIter, RowCallback, RowHierarchy},
     state::TableState,
 };
-use fixedbitset::FixedBitSet;
 use fluent_zero::t;
-use smallvec::SmallVec;
 
 use super::{ActiveModal, GuiApp, theme};
 use crate::{
@@ -437,270 +435,48 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
     }
 }
 
-pub struct QueryCoordinator {
-    pub cached_node_matches: FixedBitSet,
-    last_search_query: String,
-    last_filter_case_sensitive: bool,
-    last_filter_regex: bool,
-    last_highlight_duplicates: bool,
-    last_search_snapshot_ptr: usize,
-    last_selected_duplicates_len: usize,
-}
-
-impl QueryCoordinator {
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            cached_node_matches: FixedBitSet::new(),
-            last_search_query: String::new(),
-            last_filter_case_sensitive: false,
-            last_filter_regex: false,
-            last_highlight_duplicates: false,
-            last_search_snapshot_ptr: 0,
-            last_selected_duplicates_len: 0,
-        }
-    }
-
-    pub fn update(
-        &mut self,
-        snapshot: &FileArenaSnapshot,
-        search_query: &str,
-        filter_case_sensitive: bool,
-        filter_regex: bool,
-        highlight_duplicates: bool,
-        selected_duplicates: &std::collections::HashSet<u32>,
-    ) {
-        let snapshot_ptr = std::sync::Arc::as_ptr(&snapshot.nodes) as usize;
-
-        let needs_rebuild = search_query != self.last_search_query
-            || filter_case_sensitive != self.last_filter_case_sensitive
-            || filter_regex != self.last_filter_regex
-            || highlight_duplicates != self.last_highlight_duplicates
-            || selected_duplicates.len() != self.last_selected_duplicates_len
-            || snapshot_ptr != self.last_search_snapshot_ptr
-            || self.cached_node_matches.is_empty();
-
-        if !needs_rebuild {
-            return;
-        }
-
-        self.last_search_query = search_query.to_string();
-        self.last_filter_case_sensitive = filter_case_sensitive;
-        self.last_filter_regex = filter_regex;
-        self.last_highlight_duplicates = highlight_duplicates;
-        self.last_selected_duplicates_len = selected_duplicates.len();
-        self.last_search_snapshot_ptr = snapshot_ptr;
-
-        // Reuse the existing allocation when the node count is unchanged (e.g. only the
-        // search query changed); otherwise rebuild to the exact new length.
-        if self.cached_node_matches.len() == snapshot.nodes.len() {
-            self.cached_node_matches.clear();
-        } else {
-            self.cached_node_matches = FixedBitSet::with_capacity(snapshot.nodes.len());
-        }
-
-        if !search_query.is_empty() && !snapshot.nodes.is_empty() {
-            let regex_matcher = if filter_regex {
-                let mut builder = regex::RegexBuilder::new(search_query);
-                builder.case_insensitive(!filter_case_sensitive);
-                builder.build().ok()
-            } else {
-                None
-            };
-
-            // Single-pass O(N) reverse propagation of matched subtrees
-            let search_query_lower = search_query.to_lowercase();
-            for idx in (0..snapshot.nodes.len()).rev() {
-                let node = &snapshot.nodes[idx];
-                let name = snapshot.string_pool.get(node.name_id).unwrap_or("unknown");
-                let cleaned_name = if node.parent_opt().is_none() {
-                    crate::arena::clean_unc_path(name)
-                } else {
-                    std::borrow::Cow::Borrowed(name)
-                };
-
-                let self_matches = regex_matcher.as_ref().map_or_else(
-                    || {
-                        if filter_case_sensitive {
-                            cleaned_name.contains(search_query)
-                        } else {
-                            crate::arena::contains_case_insensitive(
-                                &cleaned_name,
-                                &search_query_lower,
-                            )
-                        }
-                    },
-                    |re| re.is_match(&cleaned_name),
-                );
-
-                if self_matches {
-                    self.cached_node_matches.insert(idx);
-                }
-
-                // If this node matches, flag its parent recursively up to the root
-                if self.cached_node_matches.contains(idx)
-                    && let Some(parent) = node.parent_opt()
-                    && (parent as usize) < self.cached_node_matches.len()
-                {
-                    self.cached_node_matches.insert(parent as usize);
-                }
-            }
-        }
-
-        if highlight_duplicates {
-            for &idx in selected_duplicates {
-                if (idx as usize) < self.cached_node_matches.len() {
-                    self.cached_node_matches.insert(idx as usize);
-
-                    // Propagate match to parents to keep them visible in the tree
-                    let mut curr = Some(idx);
-                    while let Some(c_idx) = curr {
-                        let node = &snapshot.nodes[c_idx as usize];
-                        if let Some(parent) = node.parent_opt() {
-                            self.cached_node_matches.insert(parent as usize);
-                            curr = Some(parent);
-                        } else {
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-impl Default for QueryCoordinator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl GuiApp {
-    pub fn handle_node_click(
-        &mut self,
-        clicked_node_idx: u32,
-        modifiers: egui::Modifiers,
-        visible_nodes: &[(u32, usize)],
-    ) {
-        let selected_rows = &mut self.table_state.selected_rows;
+    /// Brings the explorer's rows up to date with the filter and the expanded folders.
+    pub(crate) fn update_explorer_rows(&mut self, snapshot: &FileArenaSnapshot) {
+        use egui_table_kit::filter::search::SearchOptions;
 
-        if modifiers.command || modifiers.ctrl {
-            // Toggle selection
-            if selected_rows.contains(clicked_node_idx) {
-                selected_rows.remove(clicked_node_idx);
-            } else {
-                selected_rows.insert(clicked_node_idx);
-                self.focus_node_idx = Some(clicked_node_idx);
-            }
-        } else if modifiers.shift && self.focus_node_idx.is_some() {
-            if let Some(focus) = self.focus_node_idx {
-                // Range selection in visible_nodes
-                let pos_focus = visible_nodes.iter().position(|&(idx, _)| idx == focus);
-                let pos_clicked = visible_nodes
-                    .iter()
-                    .position(|&(idx, _)| idx == clicked_node_idx);
-                if let (Some(idx_a), Some(idx_b)) = (pos_focus, pos_clicked) {
-                    let start = idx_a.min(idx_b);
-                    let end = idx_a.max(idx_b);
-                    for &(idx, _) in visible_nodes.iter().take(end + 1).skip(start) {
-                        selected_rows.insert(idx);
-                    }
-                }
-            }
-        } else if selected_rows.len() == 1 && selected_rows.contains(clicked_node_idx) {
-            // Normal click: if already selected singly, deselect it. Otherwise, select only this node.
-            selected_rows.clear();
-            self.focus_node_idx = None;
-        } else {
-            selected_rows.clear();
-            selected_rows.insert(clicked_node_idx);
-            self.focus_node_idx = Some(clicked_node_idx);
+        // The root is open unless something else is
+        if self.table_state.expanded_rows.is_empty() {
+            self.table_state.expanded_rows.insert(0);
         }
-    }
 
-    pub fn flatten_visible_tree(
-        &mut self,
-        snapshot: &FileArenaSnapshot,
-        node_idx: u32,
-        indent_level: usize,
-        out: &mut Vec<(u32, usize)>,
-    ) {
-        self.query_coordinator.update(
-            snapshot,
-            &self.search_query,
-            self.filter_case_sensitive,
-            self.filter_regex,
-            self.highlight_duplicates,
-            &self.selected_duplicates,
-        );
+        // The filter above the explorer is the name column's
+        if self.table_state.columns.len() < 8 {
+            self.table_state
+                .columns
+                .resize_with(8, egui_table_kit::header::ColumnState::default);
+        }
+        let mut options = SearchOptions::empty();
+        options.set(SearchOptions::CASE_INSENSITIVE, !self.filter_case_sensitive);
+        options.set(SearchOptions::REGEX, self.filter_regex);
+        let search = &mut self.table_state.columns[0].response.filtering.search;
+        if search.text() != self.search_query || search.options() != options {
+            search.set_options(options);
+            if self.search_query.is_empty() {
+                search.clear();
+            } else {
+                search.set_text(self.search_query.clone());
+                search.open();
+            }
+            self.table_state.filter_cache_dirty = true;
+        }
 
-        // Shared borrow of immutable self components (safely bypasses simultaneous borrow limits)
-        self.flatten_visible_tree_impl(
-            snapshot,
-            node_idx,
-            indent_level,
-            out,
-            &self.query_coordinator.cached_node_matches,
-        );
-    }
-
-    fn flatten_visible_tree_impl(
-        &self,
-        snapshot: &FileArenaSnapshot,
-        node_idx: u32,
-        indent_level: usize,
-        out: &mut Vec<(u32, usize)>,
-        node_matches: &FixedBitSet,
-    ) {
-        let node = &snapshot.nodes[node_idx as usize];
-
-        // Filter search query: O(1) matching subtree lookup
-        if !self.search_query.is_empty()
-            && (node_idx as usize) < node_matches.len()
-            && !node_matches.contains(node_idx as usize)
-        {
+        // Neither filtering nor flattening is free with a million rows, so only on a change
+        let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
+        if self.table_state.filter_cache_dirty {
+            let _ = self.table_state.refresh_view(&provider);
+        } else if self.table_state.expanded_rows != self.shown_expansion {
+            let _ = self.table_state.flatten_tree(&provider);
+        } else {
             return;
         }
-
-        out.push((node_idx, indent_level));
-
-        let is_expanded = self.table_state.expanded_rows.contains(node_idx);
-        let has_children = node.is_directory() && node.first_child != NO_INDEX;
-
-        if is_expanded && has_children {
-            let mut sorted_child_indices = SmallVec::<[u32; 16]>::new();
-            let mut curr = node.first_child;
-            while curr != NO_INDEX {
-                sorted_child_indices.push(curr);
-                curr = snapshot.nodes[curr as usize].next_sibling;
-            }
-
-            // Sync sort column with active traversal structure
-            let sort_state = self.table_state.get_sort_state();
-            if let Some((sort_col, sort_up)) = sort_state {
-                sorted_child_indices.sort_by(|&a, &b| {
-                    let cmp = compare_nodes_by_column(snapshot, sort_col, a as usize, b as usize);
-                    if sort_up { cmp } else { cmp.reverse() }
-                });
-            } else {
-                // Default: Sort immediate children by size descending dynamically for correct tree views
-                sorted_child_indices.sort_by(|&a, &b| {
-                    snapshot.nodes[b as usize]
-                        .size
-                        .cmp(&snapshot.nodes[a as usize].size)
-                });
-            }
-
-            for &child_idx in &sorted_child_indices {
-                self.flatten_visible_tree_impl(
-                    snapshot,
-                    child_idx,
-                    indent_level + 1,
-                    out,
-                    node_matches,
-                );
-            }
-        }
+        self.shown_expansion
+            .clone_from(&self.table_state.expanded_rows);
     }
 
     pub fn render_tree_node_row(
@@ -817,22 +593,28 @@ impl GuiApp {
                 rich_name = rich_name.color(crate::colors::get_light_red());
             }
 
-            // Allocate exactly the remaining width minus space for the size column (72px subtracted)
-            let name_width = (ui.available_width() - 72.0).max(50.0);
+            // The name takes what the size at the right leaves. Far down the tree there isn't room
+            // for both, and the size gives way rather than cover the name.
+            let size = prettier_bytes::ByteFormatter::new()
+                .format(node.size)
+                .to_string();
+            let room = ui.available_width();
+            let sized = room >= 72.0 + 50.0;
+            let name_width = if sized { room - 72.0 } else { room.max(20.0) };
 
             ui.allocate_ui(egui::vec2(name_width, ui.spacing().interact_size.y), |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                ui.label(rich_name);
+                let name = ui.label(rich_name);
+                if !sized {
+                    name.on_hover_text(format!("{cleaned_name}\n{size}"));
+                }
             });
 
-            // Muted size details (far right aligned)
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(
-                    prettier_bytes::ByteFormatter::new()
-                        .format(node.size)
-                        .to_string(),
-                );
-            });
+            if sized {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.label(size);
+                });
+            }
         });
 
         // Get the bounding box of the whole row
@@ -968,43 +750,18 @@ impl GuiApp {
     }
 
     pub fn render_hierarchical_table(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        use egui_table_kit::filter::search::SearchOptions;
+
         if snapshot.nodes.is_empty() {
             self.render_start_screen(ui);
             return;
         }
 
-        // Automatically expand the root node by default if state is empty
-        if self.table_state.expanded_rows.is_empty() && !snapshot.nodes.is_empty() {
-            self.table_state.expanded_rows.insert(0);
-        }
-
-        // Sync global self.search_query to TableState's Column 0 (Name) filter search text
-        if self.table_state.columns.len() < 8 {
-            self.table_state
-                .columns
-                .resize_with(8, egui_table_kit::header::ColumnState::default);
-        }
-
-        let name_col = &mut self.table_state.columns[0];
-        if name_col.response.filtering.search.text() != self.search_query {
-            name_col
-                .response
-                .filtering
-                .search
-                .set_text(self.search_query.clone());
-            if self.search_query.is_empty() {
-                name_col.response.filtering.search.clear();
-            } else {
-                name_col.response.filtering.search.open();
-            }
-            self.table_state.filter_cache_dirty = true; // Mark cache dirty to trigger a rebuild
-        }
+        self.update_explorer_rows(snapshot);
 
         let row_height = 28.0;
 
         let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
-
-        let _ = self.table_state.flatten_tree(&provider);
 
         let columns = vec![
             // The name takes the width the other columns leave, as panels open and close
@@ -1387,10 +1144,14 @@ impl GuiApp {
             self.scroll_to_top_selected = true;
         }
 
-        let name_filter_text = self.table_state.columns[0].response.filtering.search.text();
-        if name_filter_text != self.search_query {
-            self.search_query = name_filter_text.to_string();
+        // The column's own menu can change the filter too
+        let search = &self.table_state.columns[0].response.filtering.search;
+        if search.text() != self.search_query {
+            self.search_query = search.text().to_owned();
         }
+        let options = search.options();
+        self.filter_case_sensitive = !options.contains(SearchOptions::CASE_INSENSITIVE);
+        self.filter_regex = options.contains(SearchOptions::REGEX);
     }
 
     pub fn render_multi_file_detail_list(
@@ -2180,6 +1941,7 @@ mod tests {
     use std::{cmp::Ordering, sync::Arc};
 
     use super::{compare_nodes_by_column, node_badge};
+    use crate::GuiApp;
     use crate::arena::{FileArenaSnapshot, FileNode, NodeStorage, StringPool};
 
     #[test]
@@ -2338,5 +2100,63 @@ mod tests {
         assert_eq!(super::arena_node_full_path(&nodes, &pool, 1), "/scan/child");
         assert_eq!(super::arena_node_full_path(&nodes, &pool, 0), "/scan");
         assert_eq!(super::arena_node_full_path(&nodes, &pool, 99), "");
+    }
+
+    /// A root with folders "Alpha" (holding "notes.TXT") and "beta" (holding "data.bin").
+    fn filter_snapshot() -> FileArenaSnapshot {
+        let mut pool = crate::arena::StringPool::new();
+        let mut node = |name: &str, parent: Option<u32>, dir: bool| {
+            crate::arena::FileNode::new(
+                pool.get_or_insert(name.as_bytes()),
+                parent,
+                dir,
+                false,
+                0,
+                0,
+            )
+        };
+        let mut nodes = vec![
+            node("root", None, true),
+            node("Alpha", Some(0), true),
+            node("beta", Some(0), true),
+            node("notes.TXT", Some(1), false),
+            node("data.bin", Some(2), false),
+        ];
+        nodes[0].first_child = 1;
+        nodes[1].next_sibling = 2;
+        nodes[1].first_child = 3;
+        nodes[2].first_child = 4;
+        let dir_counts = crate::arena::precompute_dir_counts(&nodes);
+        FileArenaSnapshot {
+            extensions: crate::extensions::ExtensionStore::default(),
+            nodes: Arc::new(crate::arena::NodeStorage::Owned(nodes)),
+            string_pool: Arc::new(pool),
+            dir_counts: Arc::new(dir_counts),
+        }
+    }
+
+    #[test]
+    fn the_filter_opens_folders_with_matches_and_heeds_its_buttons() {
+        let snapshot = filter_snapshot();
+        let state = Arc::new(crate::state::SharedState::new());
+        let mut app = GuiApp::new(state, None, None, false);
+        let rows = |app: &mut GuiApp, query: &str, case: bool, regex: bool| -> Vec<usize> {
+            app.search_query = query.to_owned();
+            app.filter_case_sensitive = case;
+            app.filter_regex = regex;
+            app.update_explorer_rows(&snapshot);
+            app.table_state.active_rows.iter().collect()
+        };
+        assert_eq!(rows(&mut app, "", false, false), [0, 1, 2]);
+        assert_eq!(rows(&mut app, "txt", false, false), [0, 1, 3]);
+        assert_eq!(rows(&mut app, "txt", true, false), [0; 0]);
+        assert_eq!(rows(&mut app, "TXT", true, false), [0, 1, 3]);
+        assert_eq!(rows(&mut app, "^data", false, false), [0; 0]);
+        assert_eq!(rows(&mut app, "^DATA", false, true), [0, 2, 4]);
+
+        // A folder closed by hand stays closed, and all are as before once the filter is gone
+        app.table_state.expanded_rows.remove(2);
+        assert_eq!(rows(&mut app, "^DATA", false, true), [0, 2]);
+        assert_eq!(rows(&mut app, "", false, true), [0, 1, 2]);
     }
 }

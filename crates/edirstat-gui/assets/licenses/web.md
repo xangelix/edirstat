@@ -6,7 +6,7 @@ This page lists the licenses of the projects used in eDirStat.
 
 ## Overview of licenses
 
-* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (145)
+* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (144)
 * [MIT License](https://spdx.org/licenses/MIT.html) (30)
 * [Unicode License v3](https://spdx.org/licenses/Unicode-3.0.html) (7)
 * [BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License](https://spdx.org/licenses/BSD-3-Clause.html) (4)
@@ -2163,7 +2163,6 @@ limitations under the License.
 * [equivalent](https://github.com/indexmap-rs/equivalent)
 * [euclid](https://github.com/servo/euclid)
 * [fastrand](https://github.com/smol-rs/fastrand)
-* [fixedbitset](https://github.com/petgraph/fixedbitset)
 * [flate2](https://github.com/rust-lang/flate2-rs)
 * [hashbrown](https://github.com/rust-lang/hashbrown)
 * [heck](https://github.com/withoutboats/heck)

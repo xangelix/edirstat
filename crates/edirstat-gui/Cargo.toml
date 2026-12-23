@@ -30,13 +30,11 @@ egui_plot = "0.39.0"
 # The fonts `gui::fonts` takes from egui: Hack for code, and the emoji and icon fonts, since
 # the app's icons are glyphs tinted with its text colors, the same on every platform.
 epaint_default_fonts = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
-fixedbitset = "0.5.7"
 fluent-zero = "0.1.4"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 include_packed = "0.1.7"
 parking_lot = { version = "0.12.5", features = ["hardware-lock-elision"] }
 prettier-bytes = "0.2.1"
-regex = { version = "1.13.1", features = ["use_std"] }
 rfd = "0.17.2"
 serde = { version = "1.0.229", features = ["derive"] }
 smallvec = "1.16.1"
