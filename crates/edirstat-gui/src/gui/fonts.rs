@@ -51,6 +51,10 @@ pub fn install(ctx: &egui::Context) {
     ctx.set_fonts(definitions());
     ctx.all_styles_mut(|style| {
         style.text_styles.insert(TextStyle::Heading, semibold(16.0));
+        // egui's 9 points are hard to read in Inter
+        style
+            .text_styles
+            .insert(TextStyle::Small, FontId::proportional(10.5));
     });
 }
 

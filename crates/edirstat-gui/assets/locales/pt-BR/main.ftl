@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filtrar:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Mostrar painel esquerdo (F9)
-   *[false] ◀ Ocultar painel esquerdo (F9)
+    [true] ▶ Mostrar painel esquerdo
+   *[false] ◀ Ocultar painel esquerdo
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Mostrar painel direito (F11)
-       *[false] ▶ Mostrar painel de extensões (F11)
+        [true] ◀ Mostrar painel direito
+       *[false] ▶ Mostrar painel de extensões
     }
    *[false] { $is_classic ->
-        [true] ▶ Ocultar painel direito (F11)
-       *[false] ◀ Ocultar painel de extensões (F11)
+        [true] ▶ Ocultar painel direito
+       *[false] ◀ Ocultar painel de extensões
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = Concluído em { $duration }! { $count } grupos de duplica
 dedup-scan-cancelled-with-error = A análise foi cancelada: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Nome do arquivo
 dedup-hdr-directory = Diretório pai
 dedup-hdr-size = Tamanho
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 Atualizar diretório
 
 # Explorer Empty State
 explorer-empty-state = Clique em 'Nova análise' para explorar o uso do disco.
+explorer-no-matches = Nenhum nome corresponde a “{ $query }”.
 choose-an-option = Escolha uma opção
-web-viewer = Visualizador Web
 load-demo = 👁 Carregar snapshot de demonstração
 placeholder-treemap = O sistema de arquivos analisado será exibido aqui como um mapa de árvore.
 placeholder-plots = O sistema de arquivos analisado será representado em gráficos aqui.

@@ -916,7 +916,7 @@ impl GuiApp {
 
         // Render the context menu on Right-Click
         response.context_menu(|ui| {
-            self.draw_file_menu_contents(ui, snapshot);
+            self.draw_context_menu_contents(ui, snapshot);
         });
 
         // Draw vertical indentation guidelines to visually track nested guidelines
@@ -969,9 +969,7 @@ impl GuiApp {
 
     pub fn render_hierarchical_table(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
         if snapshot.nodes.is_empty() {
-            ui.centered_and_justified(|ui| {
-                ui.label(t!("explorer-empty-state"));
-            });
+            self.render_start_screen(ui);
             return;
         }
 
@@ -1323,6 +1321,11 @@ impl GuiApp {
 
         drop(delegate);
 
+        // Under the header, which stays: its own filters may be what hides everything
+        if active_rows_count == 0 && !self.search_query.is_empty() {
+            ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
+        }
+
         if let Some(row_idx) = item_clicked {
             self.focus_node_idx = Some(row_idx as u32);
         }
@@ -1360,7 +1363,7 @@ impl GuiApp {
                 .id(popup_id)
                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| {
-                    self.draw_file_menu_contents(ui, snapshot);
+                    self.draw_context_menu_contents(ui, snapshot);
                 });
         }
 
@@ -1408,8 +1411,8 @@ impl GuiApp {
             }
         }
 
-        let mut files = 0;
-        let mut directories = 0;
+        let mut files = 0u64;
+        let mut directories = 0u64;
         let mut stack = Vec::new();
         for &root_idx in &roots {
             stack.push(root_idx);
@@ -1474,10 +1477,10 @@ impl GuiApp {
                     "size" => total_size_str.as_str()
                 }));
                 ui.label(t!("explorer-files", {
-                    "count" => files
+                    "count" => format_with_commas(files)
                 }));
                 ui.label(t!("explorer-directories", {
-                    "count" => directories
+                    "count" => format_with_commas(directories)
                 }));
                 ui.add_space(12.0);
                 ui.separator();

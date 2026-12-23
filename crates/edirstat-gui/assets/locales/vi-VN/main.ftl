@@ -37,18 +37,18 @@ search-filter-label = 🔍 Lọc:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Hiện bảng bên trái (F9)
-   *[false] ◀ Ẩn bảng bên trái (F9)
+    [true] ▶ Hiện bảng bên trái
+   *[false] ◀ Ẩn bảng bên trái
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Hiện bảng bên phải (F11)
-       *[false] ▶ Hiện bảng phần mở rộng (F11)
+        [true] ◀ Hiện bảng bên phải
+       *[false] ▶ Hiện bảng phần mở rộng
     }
    *[false] { $is_classic ->
-        [true] ▶ Ẩn bảng bên phải (F11)
-       *[false] ◀ Ẩn bảng phần mở rộng (F11)
+        [true] ▶ Ẩn bảng bên phải
+       *[false] ◀ Ẩn bảng phần mở rộng
     }
 }
 
@@ -132,7 +132,6 @@ dedup-phase-finished = Hoàn tất trong { $duration }! Tìm thấy { $count } n
 dedup-scan-cancelled-with-error = Quá trình quét đã bị hủy: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Tên tệp
 dedup-hdr-directory = Thư mục cha
 dedup-hdr-size = Kích thước
@@ -179,8 +178,8 @@ explorer-action-refresh-directory = 🔄 Làm mới thư mục
 
 # Explorer Empty State
 explorer-empty-state = Nhấp 'Quét mới' để khám phá dung lượng đĩa.
+explorer-no-matches = Không có tên nào khớp với “{ $query }”.
 choose-an-option = Chọn một tùy chọn
-web-viewer = Trình xem web
 load-demo = 👁 Tải bản chụp nhanh minh họa mẫu
 placeholder-treemap = Hệ thống tệp đã quét sẽ được trực quan hóa dưới dạng treemap tại đây.
 placeholder-plots = Hệ thống tệp đã quét sẽ được vẽ biểu đồ tại đây.

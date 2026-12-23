@@ -1,6 +1,6 @@
 use std::{
     borrow::Cow,
-    sync::{Arc, mpsc::Sender},
+    sync::{Arc, atomic::Ordering, mpsc::Sender},
 };
 
 #[cfg(not(target_family = "wasm"))]
@@ -224,10 +224,14 @@ impl TableOperation for RefreshRootOp {
         &self,
         _state: &egui_table_kit::state::TableState,
     ) -> (bool, Cow<'static, str>) {
-        if crate::IS_NATIVE {
-            (true, Cow::Borrowed(""))
-        } else {
+        if !crate::IS_NATIVE {
             (false, t!("web-not-available"))
+        } else if self.shared_state.is_scanning.load(Ordering::SeqCst) {
+            (false, t!("scanning-disk"))
+        } else if get_snapshot(&self.shared_state).nodes.is_empty() {
+            (false, t!("explorer-empty-state"))
+        } else {
+            (true, Cow::Borrowed(""))
         }
     }
 

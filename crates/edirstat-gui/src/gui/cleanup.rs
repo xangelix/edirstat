@@ -194,6 +194,13 @@ impl TableProvider for CleanupTableProvider<'_> {
         Some(t!(key))
     }
 
+    fn column_halign(&self, index: usize) -> egui::Align {
+        match index {
+            3 | 4 => egui::Align::Max, // Size and age
+            _ => egui::Align::Min,
+        }
+    }
+
     fn headers(&self) -> HeaderIter<'_> {
         HeaderIter::new(self)
     }
@@ -339,7 +346,10 @@ fn cleanup_table_columns() -> Vec<egui_table_kit::layout::Column> {
     vec![
         mk(104.0, 70.0, 150.0),  // Tier
         mk(200.0, 100.0, 400.0), // What
-        mk(320.0, 120.0, 800.0), // Location
+        // The location takes the width the other columns leave
+        mk(320.0, 120.0, f32::INFINITY)
+            .remainder(true)
+            .shrinks(true),
         mk(90.0, 50.0, 200.0),   // Size
         mk(90.0, 60.0, 160.0),   // Age
         mk(280.0, 120.0, 600.0), // Action

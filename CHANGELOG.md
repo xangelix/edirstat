@@ -25,9 +25,16 @@
 - **🗺️ Treemap with names:** Folders and files are labeled in the treemap, the six largest file extensions each have a color that color-blind readers can tell apart too, and folders of many small files show as one hatched block with their file count. Blocks are flat by default; the gradients are still in the View menu. A **Classic** button above the treemap brings back the old one, with its own colors and style.
 - **☀️ Light theme, reworked:** White content between gray bars, darker secondary text, dark toolbar icons, outlines on every button, checkbox and text field, and softer treemap colors. Warnings that were yellow on white can be read.
 - **🔤 System fonts for other scripts:** File names in scripts that Inter lacks are drawn with the operating system's fonts on Windows, macOS and Linux. The web version keeps its embedded Noto fonts.
+- **🏁 Start screen:** Before the first scan the explorer shows the logo with buttons to scan or to load a snapshot, and what needs a scan is disabled until there is one.
+- **🖱️ Shorter right-click menu:** A row's menu has only what can be done with it, with the icons in front; it used to repeat the whole File menu.
 
 ### Fixed
 
+- **🧭 Path over the tabs:** The treemap's path was drawn over the visualizers' tabs in small windows, in the classic layout, and in languages with long names. It shortens now, or takes a row of its own.
+- **☑️ Invisible checkboxes:** Empty checkboxes and radio buttons have an outline in every theme, in menus too.
+- **🔢 Cut-off numbers:** The treemap leaves out a size or a count that doesn't fit, instead of showing its first digits.
+- **🔍 Empty filter results:** A filter that matches nothing says so.
+- **⏲️ Scan times:** A scan's time ends with the scan, not when the window next looks, which made small scans seem slower.
 - **🧮 Totals over 4 GiB in the web viewer:** The scanned total in the web version wrapped around every 4 GiB, so a 17.5 GiB snapshot showed 1.5 GiB. It is counted in 64 bits now.
 - **⏱️ Scan time of 0.000 s:** The window could take a scan it had just started for a finished one, and then showed no time for it and looked for cleanups in an empty scan.
 - **🔗 Hard links in MFT scans:** Every name of a hard-linked file is listed, including several names in one folder, which collapsed into one.

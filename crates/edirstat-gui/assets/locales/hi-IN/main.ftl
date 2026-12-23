@@ -37,18 +37,18 @@ search-filter-label = 🔍 फ़िल्टर:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ बायाँ पैनल दिखाएँ (F9)
-   *[false] ◀ बायाँ पैनल छिपाएँ (F9)
+    [true] ▶ बायाँ पैनल दिखाएँ
+   *[false] ◀ बायाँ पैनल छिपाएँ
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ दायाँ पैनल दिखाएँ (F11)
-       *[false] ▶ एक्सटेंशन पैनल दिखाएँ (F11)
+        [true] ◀ दायाँ पैनल दिखाएँ
+       *[false] ▶ एक्सटेंशन पैनल दिखाएँ
     }
    *[false] { $is_classic ->
-        [true] ▶ दायाँ पैनल छिपाएँ (F11)
-       *[false] ◀ एक्सटेंशन पैनल छिपाएँ (F11)
+        [true] ▶ दायाँ पैनल छिपाएँ
+       *[false] ◀ एक्सटेंशन पैनल छिपाएँ
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = { $duration } में पूर्ण! { $count } ड�
 dedup-scan-cancelled-with-error = स्कैन रद्द कर दिया गया: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = फ़ाइल नाम
 dedup-hdr-directory = पैरेंट निर्देशिका
 dedup-hdr-size = आकार
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 निर्देशिका री�
 
 # Explorer Empty State
 explorer-empty-state = डिस्क उपयोग देखने के लिए 'नया स्कैन' पर क्लिक करें।
+explorer-no-matches = “{ $query }” से मेल खाने वाला कोई नाम नहीं है।
 choose-an-option = कोई विकल्प चुनें
-web-viewer = वेब व्यूअर
 load-demo = 👁 नमूना डेमो स्नैपशॉट लोड करें
 placeholder-treemap = स्कैन किया गया फ़ाइलसिस्टम यहाँ ट्रीमैप के रूप में प्रदर्शित होगा।
 placeholder-plots = स्कैन किया गया फ़ाइलसिस्टम यहाँ प्लॉट किया जाएगा।

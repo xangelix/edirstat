@@ -98,7 +98,7 @@ impl super::StatComponent for SizeDistributionChart {
 
                     Bar::new(index, count)
                         .name(labels[i])
-                        .fill(crate::colors::COLOR_SCANNING)
+                        .fill(crate::colors::get_plot_data())
                 })
                 .collect();
 
@@ -145,7 +145,13 @@ impl super::StatComponent for SizeDistributionChart {
                 .height(ui.available_height() - 10.0)
                 .custom_x_axes(x_axes)
                 .x_grid_spacer(x_grid)
-                .y_axis_label("File Count")
+                .custom_y_axes(vec![
+                    egui_plot::AxisHints::new_y()
+                        .label("File Count")
+                        .formatter(|mark, _| {
+                            crate::gui::explorer::format_with_commas(mark.value.max(0.0) as u64)
+                        }),
+                ])
                 .allow_zoom(false)
                 .allow_drag(false)
                 .allow_scroll(false);

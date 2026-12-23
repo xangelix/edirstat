@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filtra:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Mostra pannello sinistro (F9)
-   *[false] ◀ Nascondi pannello sinistro (F9)
+    [true] ▶ Mostra pannello sinistro
+   *[false] ◀ Nascondi pannello sinistro
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Mostra pannello destro (F11)
-       *[false] ▶ Mostra pannello estensioni (F11)
+        [true] ◀ Mostra pannello destro
+       *[false] ▶ Mostra pannello estensioni
     }
    *[false] { $is_classic ->
-        [true] ▶ Nascondi pannello destro (F11)
-       *[false] ◀ Nascondi pannello estensioni (F11)
+        [true] ▶ Nascondi pannello destro
+       *[false] ◀ Nascondi pannello estensioni
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = Finito in { $duration }! Trovati { $count } gruppi duplic
 dedup-scan-cancelled-with-error = Analisi annullata: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Nome file
 dedup-hdr-directory = Cartella principale
 dedup-hdr-size = Dimensione
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 Aggiorna cartella
 
 # Explorer Empty State
 explorer-empty-state = Clicca su 'Nuova analisi' per esplorare l'uso del disco.
+explorer-no-matches = Nessun nome corrisponde a “{ $query }”.
 choose-an-option = Scegli un'opzione
-web-viewer = Visualizzatore Web
 load-demo = 👁 Carica snapshot di demo
 placeholder-treemap = Il file system scansionato verrà visualizzato qui come mappa ad albero.
 placeholder-plots = Il file system analizzato verrà rappresentato graficamente qui.

@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filtrele:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Sol paneli göster (F9)
-   *[false] ◀ Sol paneli gizle (F9)
+    [true] ▶ Sol paneli göster
+   *[false] ◀ Sol paneli gizle
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Sağ paneli göster (F11)
-       *[false] ▶ Uzantılar panelini göster (F11)
+        [true] ◀ Sağ paneli göster
+       *[false] ▶ Uzantılar panelini göster
     }
    *[false] { $is_classic ->
-        [true] ▶ Sağ paneli gizle (F11)
-       *[false] ◀ Uzantılar panelini gizle (F11)
+        [true] ▶ Sağ paneli gizle
+       *[false] ◀ Uzantılar panelini gizle
     }
 }
 
@@ -136,7 +136,6 @@ dedup-phase-finished = { $duration } içinde tamamlandı. { $count } yinelenen g
 dedup-scan-cancelled-with-error = Tarama iptal edildi: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Dosya adı
 dedup-hdr-directory = Üst dizin
 dedup-hdr-size = Boyut
@@ -187,8 +186,8 @@ explorer-action-refresh-directory = 🔄 Dizini yenile
 
 # Explorer Empty State
 explorer-empty-state = Disk kullanımını incelemek için “Yeni tarama”yı seçin.
+explorer-no-matches = “{ $query }” ile eşleşen ad yok.
 choose-an-option = Bir seçenek belirleyin
-web-viewer = Web görüntüleyici
 load-demo = 👁 Örnek anlık görüntüyü yükle
 placeholder-treemap = Taranan dosya sistemi burada treemap olarak görüntülenecek.
 placeholder-plots = Taranan dosya sistemi burada grafik olarak görüntülenecek.

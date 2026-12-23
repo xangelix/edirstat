@@ -37,18 +37,18 @@ search-filter-label = 🔍 ফিল্টার:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ বাম প্যানেল দেখান (F9)
-   *[false] ◀ বাম প্যানেল লুকান (F9)
+    [true] ▶ বাম প্যানেল দেখান
+   *[false] ◀ বাম প্যানেল লুকান
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ ডান প্যানেল দেখান (F11)
-       *[false] ▶ এক্সটেনশন প্যানেল দেখান (F11)
+        [true] ◀ ডান প্যানেল দেখান
+       *[false] ▶ এক্সটেনশন প্যানেল দেখান
     }
    *[false] { $is_classic ->
-        [true] ▶ ডান প্যানেল লুকান (F11)
-       *[false] ◀ এক্সটেনশন প্যানেল লুকান (F11)
+        [true] ▶ ডান প্যানেল লুকান
+       *[false] ◀ এক্সটেনশন প্যানেল লুকান
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = { $duration } সময়ে সম্পন্ন! { $c
 dedup-scan-cancelled-with-error = স্ক্যান বাতিল করা হয়েছে: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = ফাইলের নাম
 dedup-hdr-directory = প্যারেন্ট ডিরেক্টরি
 dedup-hdr-size = আকার
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 ডিরেক্টরি রিফ�
 
 # Explorer Empty State
 explorer-empty-state = ডিস্কের ব্যবহার দেখতে 'নতুন স্ক্যান'-এ ক্লিক করুন।
+explorer-no-matches = “{ $query }” এর সাথে কোনো নাম মেলে না।
 choose-an-option = একটি অপশন বেছে নিন
-web-viewer = ওয়েব ভিউয়ার
 load-demo = 👁 নমুনা ডেমো স্ন্যাপশট লোড করুন
 placeholder-treemap = স্ক্যান করা ফাইলসিস্টেম এখানে ট্রিম্যাপ হিসেবে দেখানো হবে।
 placeholder-plots = স্ক্যান করা ফাইলসিস্টেম এখানে প্লট করা হবে।

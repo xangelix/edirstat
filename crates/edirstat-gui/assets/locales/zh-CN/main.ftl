@@ -37,18 +37,18 @@ search-filter-label = 🔍 筛选：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 显示左侧面板 (F9)
-   *[false] ◀ 隐藏左侧面板 (F9)
+    [true] ▶ 显示左侧面板
+   *[false] ◀ 隐藏左侧面板
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 显示右侧面板 (F11)
-       *[false] ▶ 显示扩展名面板 (F11)
+        [true] ◀ 显示右侧面板
+       *[false] ▶ 显示扩展名面板
     }
    *[false] { $is_classic ->
-        [true] ▶ 隐藏右侧面板 (F11)
-       *[false] ◀ 隐藏扩展名面板 (F11)
+        [true] ▶ 隐藏右侧面板
+       *[false] ◀ 隐藏扩展名面板
     }
 }
 
@@ -136,7 +136,6 @@ dedup-phase-finished = 已完成，用时 { $duration }！找到 { $count } 组�
 dedup-scan-cancelled-with-error = 扫描已取消：{ $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = 文件名
 dedup-hdr-directory = 所在目录
 dedup-hdr-size = 大小
@@ -187,8 +186,8 @@ explorer-action-refresh-directory = 🔄 刷新目录
 
 # Explorer Empty State
 explorer-empty-state = 单击“新建扫描”以浏览磁盘使用情况。
+explorer-no-matches = 没有与“{ $query }”匹配的名称。
 choose-an-option = 请选择一个选项
-web-viewer = 网页查看器
 load-demo = 👁 加载示例演示快照
 placeholder-treemap = 扫描后的文件系统将在此以矩形树图可视化。
 placeholder-plots = 扫描后的文件系统将在此绘制图表。

@@ -33,22 +33,22 @@ vis-mode-treemap = 📊 Treemap
 vis-mode-plots = 📈 Graphiques
 select-plot-label = Sélectionner le graphique:
 vis-mode-deduplicator = 👥 Recherche de doublons
-search-filter-label = 🔍 Filtrar:
+search-filter-label = 🔍 Filtrer:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Afficher le panneau gauche (F9)
-   *[false] ◀ Masquer le panneau gauche (F9)
+    [true] ▶ Afficher le panneau gauche
+   *[false] ◀ Masquer le panneau gauche
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Afficher le panneau droit (F11)
-       *[false] ▶ Afficher le panneau d'extensions (F11)
+        [true] ◀ Afficher le panneau droit
+       *[false] ▶ Afficher le panneau d'extensions
     }
    *[false] { $is_classic ->
-        [true] ▶ Masquer le panneau droit (F11)
-       *[false] ◀ Masquer le panneau d'extensions (F11)
+        [true] ▶ Masquer le panneau droit
+       *[false] ◀ Masquer le panneau d'extensions
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = Terminé en { $duration }! { $count } groupes de doublons
 dedup-scan-cancelled-with-error = L'analyse a été annulée : { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Nom du fichier
 dedup-hdr-directory = Répertoire parent
 dedup-hdr-size = Taille
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 Rafraîchir le répertoire
 
 # Explorer Empty State
 explorer-empty-state = Cliquez sur « Nouvelle analyse » pour explorer l'utilisation du disque.
+explorer-no-matches = Aucun nom ne correspond à « { $query } ».
 choose-an-option = Choisissez une option
-web-viewer = Visionneuse Web
 load-demo = 👁 Charger l'instantané de démonstration
 placeholder-treemap = Le système de fichiers analysé sera visualisé sous forme de treemap ici.
 placeholder-plots = Le système de fichiers analysé sera tracé ici.

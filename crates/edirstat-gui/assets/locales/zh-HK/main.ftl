@@ -37,18 +37,18 @@ search-filter-label = 🔍 篩選：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 顯示左面板 (F9)
-   *[false] ◀ 隱藏左面板 (F9)
+    [true] ▶ 顯示左面板
+   *[false] ◀ 隱藏左面板
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 顯示右面板 (F11)
-       *[false] ▶ 顯示副檔名面板 (F11)
+        [true] ◀ 顯示右面板
+       *[false] ▶ 顯示副檔名面板
     }
    *[false] { $is_classic ->
-        [true] ▶ 隱藏右面板 (F11)
-       *[false] ◀ 隱藏副檔名面板 (F11)
+        [true] ▶ 隱藏右面板
+       *[false] ◀ 隱藏副檔名面板
     }
 }
 
@@ -136,7 +136,6 @@ dedup-phase-finished = 已在 { $duration } 內完成！找到 { $count } 個重
 dedup-scan-cancelled-with-error = 掃瞄已取消：{ $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = 檔案名稱
 dedup-hdr-directory = 上層目錄
 dedup-hdr-size = 大小
@@ -187,8 +186,8 @@ explorer-action-refresh-directory = 🔄 重新整理目錄
 
 # Explorer Empty State
 explorer-empty-state = 按一下「新掃瞄」以瀏覽磁碟使用情況。
+explorer-no-matches = 沒有與「{ $query }」相符的名稱。
 choose-an-option = 請選擇一個選項
-web-viewer = 網頁檢視器
 load-demo = 👁 載入範例示範快照
 placeholder-treemap = 掃瞄後的檔案系統將在此以矩形樹圖顯示。
 placeholder-plots = 掃瞄後的檔案系統將在此繪製成圖表。

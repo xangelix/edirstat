@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filtruj:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Pokaż lewy panel (F9)
-   *[false] ◀ Ukryj lewy panel (F9)
+    [true] ▶ Pokaż lewy panel
+   *[false] ◀ Ukryj lewy panel
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Pokaż prawy panel (F11)
-       *[false] ▶ Pokaż panel rozszerzeń (F11)
+        [true] ◀ Pokaż prawy panel
+       *[false] ▶ Pokaż panel rozszerzeń
     }
    *[false] { $is_classic ->
-        [true] ▶ Ukryj prawy panel (F11)
-       *[false] ◀ Ukryj panel rozszerzeń (F11)
+        [true] ▶ Ukryj prawy panel
+       *[false] ◀ Ukryj panel rozszerzeń
     }
 }
 
@@ -139,7 +139,6 @@ dedup-phase-finished = Ukończono w czasie: { $duration }! Znaleziono { $count }
 dedup-scan-cancelled-with-error = Skanowanie zostało anulowane: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Nazwa pliku
 dedup-hdr-directory = Katalog nadrzędny
 dedup-hdr-size = Rozmiar
@@ -194,8 +193,8 @@ explorer-action-refresh-directory = 🔄 Odśwież katalog
 
 # Explorer Empty State
 explorer-empty-state = Kliknij 'Nowy skan', aby zbadać zużycie dysku.
+explorer-no-matches = Żadna nazwa nie pasuje do „{ $query }”.
 choose-an-option = Wybierz opcję
-web-viewer = Przeglądarka Web
 load-demo = 👁 Załaduj przykładową migawkę demo
 placeholder-treemap = Zeskanowany system plików zostanie tutaj przedstawiony w postaci mapy drzewa. (treemap).
 placeholder-plots = Zeskanowany system plików zostanie tutaj przedstawiony na wykresie.

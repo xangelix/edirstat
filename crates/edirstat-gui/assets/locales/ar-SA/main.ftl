@@ -37,18 +37,18 @@ search-filter-label = 🔍 تصفية:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ إظهار اللوحة اليسرى (F9)
-   *[false] ◀ إخفاء اللوحة اليسرى (F9)
+    [true] ▶ إظهار اللوحة اليسرى
+   *[false] ◀ إخفاء اللوحة اليسرى
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ إظهار اللوحة اليمنى (F11)
-       *[false] ▶ إظهار لوحة الامتدادات (F11)
+        [true] ◀ إظهار اللوحة اليمنى
+       *[false] ▶ إظهار لوحة الامتدادات
     }
    *[false] { $is_classic ->
-        [true] ▶ إخفاء اللوحة اليمنى (F11)
-       *[false] ◀ إخفاء لوحة الامتدادات (F11)
+        [true] ▶ إخفاء اللوحة اليمنى
+       *[false] ◀ إخفاء لوحة الامتدادات
     }
 }
 
@@ -145,7 +145,6 @@ dedup-phase-finished = اكتمل في { $duration }! تم العثور على {
 dedup-scan-cancelled-with-error = تم إلغاء الفحص: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = اسم الملف
 dedup-hdr-directory = المجلد الأصل
 dedup-hdr-size = الحجم
@@ -206,8 +205,8 @@ explorer-action-refresh-directory = 🔄 تحديث المجلد
 
 # Explorer Empty State
 explorer-empty-state = انقر على «فحص جديد» لاستكشاف استخدام القرص.
+explorer-no-matches = لا توجد أسماء تطابق «{ $query }».
 choose-an-option = اختر خيارًا
-web-viewer = عارض الويب
 load-demo = 👁 تحميل لقطة تجريبية نموذجية
 placeholder-treemap = سيتم عرض نظام الملفات المفحوص هنا كخريطة شجرية.
 placeholder-plots = سيتم رسم نظام الملفات المفحوص هنا.

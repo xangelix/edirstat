@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Linkerpaneel tonen (F9)
-   *[false] ◀ Linkerpaneel verbergen (F9)
+    [true] ▶ Linkerpaneel tonen
+   *[false] ◀ Linkerpaneel verbergen
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Rechterpaneel tonen (F11)
-       *[false] ▶ Extensiepaneel tonen (F11)
+        [true] ◀ Rechterpaneel tonen
+       *[false] ▶ Extensiepaneel tonen
     }
    *[false] { $is_classic ->
-        [true] ▶ Rechterpaneel verbergen (F11)
-       *[false] ◀ Extensiepaneel verbergen (F11)
+        [true] ▶ Rechterpaneel verbergen
+       *[false] ◀ Extensiepaneel verbergen
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = Voltooid in { $duration }! { $count } duplicaatgroepen ge
 dedup-scan-cancelled-with-error = Scan is geannuleerd: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Bestandsnaam
 dedup-hdr-directory = Bovenliggende map
 dedup-hdr-size = Grootte
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 Map vernieuwen
 
 # Explorer Empty State
 explorer-empty-state = Klik op 'Nieuwe scan' om het schijfgebruik te verkennen.
+explorer-no-matches = Geen namen komen overeen met ‘{ $query }’.
 choose-an-option = Kies een optie
-web-viewer = Webviewer
 load-demo = 👁 Laad voorbeeld-demo snapshot
 placeholder-treemap = Gescande bestandssysteem wordt hier als treemap weergegeven.
 placeholder-plots = Gescande bestandssysteem wordt hier grafisch weergegeven.

@@ -11,6 +11,11 @@ use crate::arena::FileArenaSnapshot;
 #[cfg(not(target_family = "wasm"))]
 use crate::stats::deduplicator::run_deduplication;
 
+/// Sizes line up at the right.
+fn number_cell(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> egui::Response) {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
+}
+
 impl super::GuiApp {
     pub(crate) fn render_deduplicator_tab(
         &mut self,
@@ -26,12 +31,14 @@ impl super::GuiApp {
         }
 
         ui.horizontal(|ui| {
-            ui.label(t!("dedup-desc"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(5.0);
                 if ui.button(t!("dedup-how-it-works")).clicked() {
                     self.active_modal = Some(crate::gui::ActiveModal::HowItWorks);
                 }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.add(egui::Label::new(t!("dedup-desc")).truncate());
+                });
             });
         });
         ui.separator();
@@ -218,7 +225,7 @@ impl super::GuiApp {
                 ui.centered_and_justified(|ui| {
                     if is_running {
                         ui.label(t!("dedup-analyzing"));
-                    } else {
+                    } else if progress_snap.finished {
                         ui.label(t!("dedup-no-duplicates"));
                     }
                 });
@@ -571,6 +578,8 @@ impl super::GuiApp {
         let time_fmt = &self.time_format;
 
         let max_width = ui.available_width();
+        // What the other columns, and the gaps between them, leave
+        let folder_width = (max_width - 892.0).max(360.0);
         let row_len = results_lock.read().flat_rows.len();
         egui::ScrollArea::horizontal()
             .auto_shrink([false, false])
@@ -584,7 +593,11 @@ impl super::GuiApp {
                     .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                     .column(Column::auto().at_least(30.0)) // Checkbox
                     .column(Column::initial(320.0).range(100.0..=500.0).clip(true)) // Filename
-                    .column(Column::initial(360.0).range(100.0..=1000.0).clip(true)) // Folder Path
+                    .column(
+                        Column::initial(folder_width)
+                            .range(100.0..=f32::INFINITY)
+                            .clip(true),
+                    ) // Folder Path
                     .column(Column::initial(80.0)) // Size
                     .column(Column::initial(90.0)) // Reclaimable Space
                     .column(Column::initial(152.0)) // Created Time
@@ -592,9 +605,7 @@ impl super::GuiApp {
                     .min_scrolled_height(0.0)
                     .max_scroll_height(available_height)
                     .header(24.0, |mut header| {
-                        header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-checkbox"));
-                        });
+                        header.col(|_| {});
                         header.col(|ui| {
                             ui.strong(t!("dedup-hdr-filename"));
                         });
@@ -602,10 +613,10 @@ impl super::GuiApp {
                             ui.strong(t!("dedup-hdr-directory"));
                         });
                         header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-size"));
+                            number_cell(ui, |ui| ui.strong(t!("dedup-hdr-size")));
                         });
                         header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-reclaimable"));
+                            number_cell(ui, |ui| ui.strong(t!("dedup-hdr-reclaimable")));
                         });
                         header.col(|ui| {
                             ui.strong(t!("dedup-hdr-created"));
@@ -666,11 +677,14 @@ impl super::GuiApp {
                                         ui.style_mut().wrap_mode =
                                             Some(egui::TextWrapMode::Truncate);
                                         ui.set_max_width(column_width);
+                                        if !is_original {
+                                            ui.add_space(20.0); // Under the name after the star
+                                        }
                                         let name_rich = if is_original {
                                             egui::RichText::new(format!("⭐ {filename}"))
                                                 .color(ui.visuals().text_color())
                                         } else {
-                                            egui::RichText::new(format!("      >> {filename}"))
+                                            egui::RichText::new(&filename)
                                                 .strong()
                                                 .color(crate::colors::get_duplicate_orange()) // Orange for duplicate
                                         };
@@ -772,21 +786,17 @@ impl super::GuiApp {
                             });
 
                             row.col(|ui| {
-                                ui.label(&size_str);
+                                number_cell(ui, |ui| ui.label(&size_str));
                             });
 
                             row.col(|ui| {
-                                if is_original {
-                                    // Display the original group-sum reclaimable value in standard green
-                                    ui.colored_label(
-                                        crate::colors::get_color_scan_complete(),
-                                        &reclaimable_str,
-                                    );
+                                // The whole group's in green, a single duplicate's in a lighter one
+                                let color = if is_original {
+                                    crate::colors::get_color_scan_complete()
                                 } else {
-                                    // Display the duplicate rows in a lighter pastel mint-green
-                                    let light_green = crate::colors::get_light_green();
-                                    ui.colored_label(light_green, &reclaimable_str);
-                                }
+                                    crate::colors::get_light_green()
+                                };
+                                number_cell(ui, |ui| ui.colored_label(color, &reclaimable_str));
                             });
 
                             row.col(|ui| {

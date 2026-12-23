@@ -125,7 +125,7 @@ impl super::StatComponent for FileAgeSizeScatterChart {
 
         let points = egui_plot::Points::new("Top 5,000 Space Hogs", plot_points)
             .radius(2.0f32)
-            .color(crate::colors::COLOR_SCANNING);
+            .color(crate::colors::get_plot_data());
 
         let plot = egui_plot::Plot::new("age_size_scatter_plot")
             .grid_color(crate::colors::get_plot_grid(ui.visuals()))
@@ -201,7 +201,10 @@ impl super::StatComponent for FileAgeSizeScatterChart {
                         ui.style_mut().wrap_mode = Some(eframe::egui::TextWrapMode::Extend);
                         let cleaned_path = crate::arena::clean_unc_path(&path_str);
                         ui.label(format!("📄 Path: {cleaned_path}"));
-                        ui.label(format!("💾 Size: {size_str}"));
+                        ui.label(format!(
+                            "💾 {} {size_str}",
+                            fluent_zero::t!("explorer-grid-size")
+                        ));
                         ui.label(format!("⏳ Age: {age_days} days unmodified"));
                     });
                 }

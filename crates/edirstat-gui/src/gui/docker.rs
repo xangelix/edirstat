@@ -615,6 +615,15 @@ impl TableProvider for DockerImagesProvider<'_> {
         Some(t!(key))
     }
 
+    fn column_halign(&self, index: usize) -> egui::Align {
+        match (self.section, index) {
+            // Sizes, counts and times
+            (DockerSection::Images | DockerSection::Containers, 2..)
+            | (DockerSection::Volumes, 1..) => egui::Align::Max,
+            _ => egui::Align::Min,
+        }
+    }
+
     fn headers(&self) -> HeaderIter<'_> {
         HeaderIter::new(self)
     }
@@ -1629,7 +1638,7 @@ impl super::GuiApp {
                 true,
                 |ui, op, enabled, reason| {
                     let mut button = ui
-                        .add_enabled(enabled, egui::Button::new(op.get_name(true)))
+                        .add_enabled(enabled, super::menu_op_button(op.icon(), &op.name()))
                         .on_hover_text(op.name());
                     if !enabled {
                         button = button.on_disabled_hover_text(format!("{}\n{reason}", op.name()));
@@ -1812,13 +1821,15 @@ fn docker_custom_cell(
     } else {
         rich = rich.color(text_color);
     }
-    Some(
-        ui.add(
-            egui::Label::new(rich)
-                .selectable(false)
-                .wrap_mode(egui::TextWrapMode::Truncate),
-        ),
-    )
+    let label = egui::Label::new(rich)
+        .selectable(false)
+        .wrap_mode(egui::TextWrapMode::Truncate);
+    // The name is the only text among these cells; the rest are numbers
+    if cell_info.col_nr == 0 || ui.is_sizing_pass() {
+        return Some(ui.add(label));
+    }
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
+    Some(ui.with_layout(layout, |ui| ui.add(label)).inner)
 }
 
 fn draw_warnings(ui: &mut egui::Ui, warnings: &[InventoryWarning]) {

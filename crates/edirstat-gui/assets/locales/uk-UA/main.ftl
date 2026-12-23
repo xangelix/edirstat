@@ -37,18 +37,18 @@ search-filter-label = 🔍 Фільтр:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Показати ліву панель (F9)
-   *[false] ◀ Сховати ліву панель (F9)
+    [true] ▶ Показати ліву панель
+   *[false] ◀ Сховати ліву панель
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Показати праву панель (F11)
-       *[false] ▶ Показати панель розширень (F11)
+        [true] ◀ Показати праву панель
+       *[false] ▶ Показати панель розширень
     }
    *[false] { $is_classic ->
-        [true] ▶ Сховати праву панель (F11)
-       *[false] ◀ Сховати панель розширень (F11)
+        [true] ▶ Сховати праву панель
+       *[false] ◀ Сховати панель розширень
     }
 }
 
@@ -142,7 +142,6 @@ dedup-phase-finished = Завершено за { $duration }! Знайдено �
 dedup-scan-cancelled-with-error = Сканування скасовано: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Ім'я файлу
 dedup-hdr-directory = Батьківський каталог
 dedup-hdr-size = Розмір
@@ -199,8 +198,8 @@ explorer-action-refresh-directory = 🔄 Оновити каталог
 
 # Explorer Empty State
 explorer-empty-state = Натисніть «Нове сканування», щоб дослідити використання диска.
+explorer-no-matches = Немає імен, що відповідають «{ $query }».
 choose-an-option = Оберіть варіант
-web-viewer = Вебпереглядач
 load-demo = 👁 Завантажити демонстраційний знімок
 placeholder-treemap = Тут проскановану файлову систему буде показано у вигляді деревоподібної карти.
 placeholder-plots = Тут буде побудовано графіки просканованої файлової системи.

@@ -37,18 +37,18 @@ search-filter-label = 🔍 필터:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 왼쪽 패널 표시 (F9)
-   *[false] ◀ 왼쪽 패널 숨기기 (F9)
+    [true] ▶ 왼쪽 패널 표시
+   *[false] ◀ 왼쪽 패널 숨기기
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 오른쪽 패널 표시 (F11)
-       *[false] ▶ 확장자 패널 표시 (F11)
+        [true] ◀ 오른쪽 패널 표시
+       *[false] ▶ 확장자 패널 표시
     }
    *[false] { $is_classic ->
-        [true] ▶ 오른쪽 패널 숨기기 (F11)
-       *[false] ◀ 확장자 패널 숨기기 (F11)
+        [true] ▶ 오른쪽 패널 숨기기
+       *[false] ◀ 확장자 패널 숨기기
     }
 }
 
@@ -136,7 +136,6 @@ dedup-phase-finished = { $duration } 만에 완료되었습니다! 중복 그룹
 dedup-scan-cancelled-with-error = 검사가 취소되었습니다: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = 파일 이름
 dedup-hdr-directory = 상위 디렉터리
 dedup-hdr-size = 크기
@@ -187,8 +186,8 @@ explorer-action-refresh-directory = 🔄 디렉터리 새로 고침
 
 # Explorer Empty State
 explorer-empty-state = 디스크 사용량을 살보려면 '새 검사'를 클릭하세요.
+explorer-no-matches = “{ $query }”와(과) 일치하는 이름이 없습니다.
 choose-an-option = 옵션 선택
-web-viewer = 웹 뷰어
 load-demo = 👁 샘플 데모 스냅샷 불러오기
 placeholder-treemap = 검사된 파일 시스템이 여기에 트리맵으로 시각화됩니다.
 placeholder-plots = 검사된 파일 시스템이 여기에 차트로 표시됩니다.

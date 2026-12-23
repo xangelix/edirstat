@@ -7,7 +7,7 @@ use crate::arena::with_lowercase_ext;
 // --- Custom Theme Palette Constants ---
 
 // UI Status Indicators
-pub const COLOR_SCANNING: Color32 = Color32::from_rgb(139, 92, 246); // Purple/violet
+pub const COLOR_SCANNING: Color32 = Color32::from_rgb(167, 139, 250); // The brand's violet, light enough to read
 pub const COLOR_SCAN_COMPLETE: Color32 = Color32::from_rgb(34, 197, 94); // Green
 
 // Names of selected duplicates in the explorer, and the newest line of the timelines
@@ -30,6 +30,9 @@ pub const INDENT_GUIDELINE: Color32 = Color32::from_gray(65);
 pub const BG_PANEL_SLATE: Color32 = Color32::from_rgb(17, 19, 26);
 pub const BG_WINDOW_SLATE: Color32 = Color32::from_rgb(24, 27, 37);
 pub const STROKE_BORDER_SLATE: Color32 = Color32::from_rgb(38, 42, 56);
+
+/// The outline of controls in the dark theme, which has to be seen on its own (3:1 on its panels).
+const DARK_OUTLINE: Color32 = Color32::from_rgb(98, 106, 130);
 
 // The brand's accent, the orange of the logo's "Stat": the main action and the selected row.
 pub const ACCENT: Color32 = Color32::from_rgb(245, 158, 11);
@@ -265,6 +268,18 @@ pub fn get_folder_bar() -> Color32 {
     }
 }
 
+/// Draws a checkbox or a radio button in a menu with the outline it has elsewhere: menus take the
+/// outlines off their buttons, and an empty box is nothing without one.
+pub fn outlined_in_menu<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let outline = ui.ctx().global_style().visuals.widgets.inactive.bg_stroke;
+    ui.scope(|ui| {
+        ui.visuals_mut().widgets.inactive.bg_stroke = outline;
+        ui.visuals_mut().widgets.hovered.bg_stroke = outline;
+        add(ui)
+    })
+    .inner
+}
+
 /// The outline of the treemap's selection: a line, and the edge around it that keeps the line
 /// apart from blocks of any color.
 #[must_use]
@@ -362,11 +377,22 @@ pub fn get_light_red() -> Color32 {
     }
 }
 
+/// The plots' data, where it has no colors of its own.
+#[must_use]
+pub fn get_plot_data() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark => EXTENSION_COLORS[0].dark,
+        AppTheme::HighContrast => Color32::from_rgb(0, 255, 255),
+        AppTheme::Light => EXTENSION_COLORS[0].light_mark,
+    }
+}
+
 /// The plots' grid, at its strongest.
 #[must_use]
 pub fn get_plot_grid(visuals: &egui::Visuals) -> Color32 {
     match get_current_theme() {
-        AppTheme::Dark | AppTheme::HighContrast => visuals.text_color(),
+        AppTheme::Dark => DARK_OUTLINE,
+        AppTheme::HighContrast => visuals.text_color(),
         AppTheme::Light => LIGHT_OUTLINE,
     }
 }
@@ -670,7 +696,9 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
                 widget.bg_fill = fill;
                 widget.weak_bg_fill = fill;
             }
-            v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(70, 78, 103));
+            v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, DARK_OUTLINE);
+            v.widgets.open.bg_stroke = egui::Stroke::new(1.0, DARK_OUTLINE);
+            v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(133, 142, 170));
 
             // Selection: a raised slate with white text; the accent marks it where there's room
             v.selection.bg_fill = Color32::from_rgb(45, 52, 70);
@@ -696,7 +724,7 @@ pub fn setup_custom_style(ctx: &egui::Context, theme_pref: ThemePreference) {
 
             // High contrast interactive elements
             v.widgets.inactive.bg_fill = Color32::from_rgb(45, 45, 45); // Visible background for checkboxes and buttons
-            v.widgets.inactive.bg_stroke = egui::Stroke::new(0.0, Color32::TRANSPARENT);
+            v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, Color32::from_gray(150));
             v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, soft_white);
 
             // Extreme hover colors (Yellow border/text, slightly lighter gray background)
@@ -898,5 +926,20 @@ mod tests {
         }
         set_current_theme(AppTheme::Dark);
         assert_eq!(readable(COLOR_WARNING_YELLOW), COLOR_WARNING_YELLOW);
+    }
+
+    #[test]
+    fn the_dark_theme_reads() {
+        set_current_theme(AppTheme::Dark);
+        for background in [BG_PANEL_SLATE, BG_WINDOW_SLATE] {
+            for text in [get_color_scanning(), get_color_scan_complete()] {
+                let contrast = contrast(text, background);
+                assert!(contrast >= 4.5, "{text:?} on {background:?}: {contrast}");
+            }
+            for mark in [DARK_OUTLINE, get_accent(), get_plot_data()] {
+                let contrast = contrast(mark, background);
+                assert!(contrast >= 3.0, "{mark:?} on {background:?}: {contrast}");
+            }
+        }
     }
 }

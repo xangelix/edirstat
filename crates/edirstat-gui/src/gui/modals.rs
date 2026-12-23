@@ -1705,10 +1705,7 @@ impl GuiApp {
                         .show(ui, |ui| {
                             ui.vertical_centered(|ui| {
                                 ui.add(
-                                    egui::Image::new(egui::include_image!(
-                                        "../../assets/img/logo-nosubtext-transparent.png"
-                                    ))
-                                    .max_height(96.0),
+                                    egui::Image::new(super::logo_image()).max_height(96.0),
                                 );
                                 ui.add_space(10.0);
 
@@ -2243,7 +2240,7 @@ impl GuiApp {
                                                 .auto_shrink([false, false])
                                                 .show(ui, |ui| {
                                                     ui.add_space(4.0); // Top padding to prevent stroke clipping
-                                                    let card_width = 496.0;
+                                                    let card_width = ui.available_width();
 
                                                     for drive in &drives {
                                                         let drive_path_str = drive.mount_point.to_string_lossy();
@@ -2261,7 +2258,7 @@ impl GuiApp {
                                                         }
 
                                                         let bg_color = if is_selected {
-                                                            theme::get_color_scanning().linear_multiply(0.18)
+                                                            theme::get_accent().linear_multiply(0.18)
                                                         } else if is_hovered {
                                                             ui.visuals().widgets.hovered.bg_fill
                                                         } else {
@@ -2269,7 +2266,7 @@ impl GuiApp {
                                                         };
 
                                                         let stroke_color = if is_selected {
-                                                            theme::get_color_scanning()
+                                                            theme::get_accent()
                                                         } else if is_hovered {
                                                             ui.visuals().widgets.hovered.bg_stroke.color
                                                         } else {
@@ -2322,7 +2319,7 @@ impl GuiApp {
                                                                                 ui.label(
                                                                                     egui::RichText::new(t!("modal-scan-options-selected-badge"))
                                                                                         .size(11.0)
-                                                                                        .color(theme::get_color_scanning())
+                                                                                        .color(theme::get_duplicate_orange())
                                                                                         .strong(),
                                                                                 );
                                                                             }
@@ -2433,10 +2430,10 @@ impl GuiApp {
                                             let chip = if is_selected {
                                                 egui::Button::new(
                                                     egui::RichText::new(label.as_ref())
-                                                        .color(theme::COLOR_WHITE)
+                                                        .color(theme::ink_on(theme::get_accent()))
                                                         .strong(),
                                                 )
-                                                .fill(theme::get_color_scanning())
+                                                .fill(theme::get_accent())
                                                 .corner_radius(12.0)
                                             } else {
                                                 egui::Button::new(label.as_ref())
@@ -2569,7 +2566,12 @@ impl GuiApp {
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         let target_path = self.scan_path_input.trim();
                                         let can_scan = is_valid && self.scanner.is_some();
-                                        let res_scan = ui.add_enabled(can_scan, egui::Button::new(t!("modal-scan-options-scan-btn")));
+                                        let res_scan = ui
+                                            .add_enabled_ui(can_scan, |ui| {
+                                                let label = t!("modal-scan-options-scan-btn");
+                                                super::accent_button(ui, label, egui::Vec2::ZERO)
+                                            })
+                                            .inner;
                                         let res_scan = if self.scanner.is_none() {
                                             res_scan.on_disabled_hover_text(t!("web-not-available"))
                                         } else {
@@ -2779,7 +2781,7 @@ impl GuiApp {
             };
             state.store_snapshot(new_snapshot);
 
-            state.is_scanning.store(false, Ordering::SeqCst);
+            state.finish_scan();
         });
     }
 }

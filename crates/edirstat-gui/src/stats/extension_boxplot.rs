@@ -180,7 +180,6 @@ impl super::StatComponent for ExtensionBoxplotChart {
             .custom_x_axes(x_axes)
             .custom_y_axes(y_axes)
             .x_grid_spacer(x_grid)
-            .legend(egui_plot::Legend::default().position(egui_plot::Corner::RightTop))
             .allow_zoom(false)
             .allow_drag(false)
             .allow_scroll(false);

@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Linkes Panel anzeigen (F9)
-   *[false] ◀ Linkes Panel ausblenden (F9)
+    [true] ▶ Linkes Panel anzeigen
+   *[false] ◀ Linkes Panel ausblenden
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Rechte Panel anzeigen (F11)
-       *[false] ▶ Erweiterungstafel anzeigen (F11)
+        [true] ◀ Rechte Panel anzeigen
+       *[false] ▶ Erweiterungstafel anzeigen
     }
    *[false] { $is_classic ->
-        [true] ▶ Rechte Panel ausblenden (F11)
-       *[false] ◀ Erweiterungstafel ausblenden (F11)
+        [true] ▶ Rechte Panel ausblenden
+       *[false] ◀ Erweiterungstafel ausblenden
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = Fertig in { $duration }! { $count } Duplikatgruppen gefun
 dedup-scan-cancelled-with-error = Scan wurde abgebrochen: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Dateiname
 dedup-hdr-directory = Elternverzeichnis
 dedup-hdr-size = Größe
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 Ordner aktualisieren
 
 # Explorer Empty State
 explorer-empty-state = Klicken Sie auf 'Neuer Scan', um die Speicherplatzbelegung zu analysieren.
+explorer-no-matches = Kein Name passt zu „{ $query }“.
 choose-an-option = Option wählen
-web-viewer = Web-Viewer
 load-demo = 👁 Demo-Snapshot laden
 placeholder-treemap = Das gescannte Dateisystem wird hier als Treemap visualisiert.
 placeholder-plots = Das gescannte Dateisystem wird hier grafisch dargestellt.

@@ -1,9 +1,12 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    },
+    time::Instant,
 };
 
-use arc_swap::ArcSwap;
+use arc_swap::{ArcSwap, ArcSwapOption};
 use compact_str::CompactString;
 
 use crate::arena::{FileArenaSnapshot, NodeStorage, StringPool};
@@ -32,6 +35,8 @@ pub struct SharedState {
     pub current_snapshot: ArcSwap<FileArenaSnapshot>,
     /// Indicates whether the scanner is actively running
     pub is_scanning: Arc<AtomicBool>,
+    /// When the last scan ended
+    pub scan_finished: ArcSwapOption<Instant>,
     /// Indicates whether a cancellation request has been triggered
     pub scan_cancel: Arc<AtomicBool>,
     /// Background-computed live extension statistics (ext, `total_size`, `file_count`)
@@ -58,10 +63,17 @@ impl SharedState {
         Self {
             current_snapshot: ArcSwap::new(Arc::new(initial_snapshot)),
             is_scanning: Arc::new(AtomicBool::new(false)),
+            scan_finished: ArcSwapOption::empty(),
             scan_cancel: Arc::new(AtomicBool::new(false)),
             extension_stats: ArcSwap::new(Arc::new(Vec::new())),
             scan_stats: TraversalStats::default(),
         }
+    }
+
+    /// Marks the running scan as ended, and when.
+    pub fn finish_scan(&self) {
+        self.scan_finished.store(Some(Arc::new(Instant::now())));
+        self.is_scanning.store(false, Ordering::SeqCst);
     }
 
     /// Publish a new immutable snapshot atomically.
@@ -81,6 +93,18 @@ mod tests {
         assert_eq!(stats.files_scanned.load(Ordering::SeqCst), 0);
         assert_eq!(stats.dirs_scanned.load(Ordering::SeqCst), 0);
         assert_eq!(stats.bytes_scanned.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn a_finished_scan_says_when_it_ended() {
+        let state = SharedState::new();
+        assert!(state.scan_finished.load().is_none());
+        let start = Instant::now();
+        state.is_scanning.store(true, Ordering::SeqCst);
+        state.finish_scan();
+        assert!(!state.is_scanning.load(Ordering::SeqCst));
+        let finished = state.scan_finished.load_full();
+        assert!(finished.is_some_and(|at| *at >= start && *at <= Instant::now()));
     }
 
     #[test]

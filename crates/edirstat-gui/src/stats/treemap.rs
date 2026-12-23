@@ -798,7 +798,7 @@ impl StatComponent for TreemapChart {
                 ui.style_mut().wrap_mode = Some(eframe::egui::TextWrapMode::Extend);
                 let cleaned_path = crate::arena::clean_unc_path(&path_str);
                 ui.label(format!("📁 {cleaned_path}"));
-                ui.label(format!("💾 Size: {size_str}"));
+                ui.label(format!("💾 {} {size_str}", t!("explorer-grid-size")));
             });
         }
     }
@@ -903,14 +903,13 @@ impl TreemapChart {
             paint_text(painter, pos, width, &label.name, semibold(11.5), label.ink);
             pos.y += 15.0;
             for line in &label.lines {
-                paint_text(
-                    painter,
-                    pos,
-                    width,
-                    line,
-                    FontId::proportional(11.0),
-                    label.ink,
-                );
+                // Half a number says something else, so a line is there in full or not at all
+                let font = FontId::proportional(11.0);
+                let galley = painter.layout_no_wrap(line.clone(), font, label.ink);
+                if galley.size().x > width {
+                    continue;
+                }
+                painter.galley(pos, galley, label.ink);
                 pos.y += 14.0;
             }
         }

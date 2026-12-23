@@ -37,18 +37,18 @@ search-filter-label = 🔍 フィルター：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 左パネルを表示 (F9)
-   *[false] ◀ 左パネルを隠す (F9)
+    [true] ▶ 左パネルを表示
+   *[false] ◀ 左パネルを隠す
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 右パネルを表示 (F11)
-       *[false] ▶ 拡張子パネルを表示 (F11)
+        [true] ◀ 右パネルを表示
+       *[false] ▶ 拡張子パネルを表示
     }
    *[false] { $is_classic ->
-        [true] ▶ 右パネルを隠す (F11)
-       *[false] ◀ 拡張子パネルを隠す (F11)
+        [true] ▶ 右パネルを隠す
+       *[false] ◀ 拡張子パネルを隠す
     }
 }
 
@@ -136,7 +136,6 @@ dedup-phase-finished = { $duration } で完了しました！ { $count } 個の�
 dedup-scan-cancelled-with-error = スキャンはキャンセルされました： { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = ファイル名
 dedup-hdr-directory = 親ディレクトリ
 dedup-hdr-size = サイズ
@@ -187,8 +186,8 @@ explorer-action-refresh-directory = 🔄 ディレクトリを更新
 
 # Explorer Empty State
 explorer-empty-state = 「新規スキャン」をクリックしてディスク使用量を確認してください。
+explorer-no-matches = 「{ $query }」に一致する名前はありません。
 choose-an-option = オプションを選択
-web-viewer = Web ビューアー
 load-demo = 👁 サンプルデモのスナップショットを読み込み
 placeholder-treemap = スキャンしたファイルシステムがここにツリーマップとして可視化されます。
 placeholder-plots = スキャンしたファイルシステムがここにグラフとして表示されます。

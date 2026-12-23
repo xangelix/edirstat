@@ -37,18 +37,18 @@ search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Show Left Panel (F9)
-   *[false] ◀ Hide Left Panel (F9)
+    [true] ▶ Show Left Panel
+   *[false] ◀ Hide Left Panel
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Show Right Panel (F11)
-       *[false] ▶ Show Extensions Panel (F11)
+        [true] ◀ Show Right Panel
+       *[false] ▶ Show Extensions Panel
     }
    *[false] { $is_classic ->
-        [true] ▶ Hide Right Panel (F11)
-       *[false] ◀ Hide Extensions Panel (F11)
+        [true] ▶ Hide Right Panel
+       *[false] ◀ Hide Extensions Panel
     }
 }
 
@@ -138,7 +138,6 @@ dedup-phase-finished = Finished in { $duration }! Found { $count } duplicate gro
 dedup-scan-cancelled-with-error = Scan was cancelled: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Filename
 dedup-hdr-directory = Parent Directory
 dedup-hdr-size = Size
@@ -191,8 +190,8 @@ explorer-action-refresh-directory = 🔄 Refresh Directory
 
 # Explorer Empty State
 explorer-empty-state = Click 'New Scan' to explore disk usage.
+explorer-no-matches = No names match “{ $query }”.
 choose-an-option = Choose an Option
-web-viewer = Web Viewer
 load-demo = 👁 Load Sample Demo Snapshot
 placeholder-treemap = Scanned filesystem will be visualized as a treemap here.
 placeholder-plots = Scanned filesystem will be plotted here.

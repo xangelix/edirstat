@@ -382,6 +382,12 @@ impl Locale {
     }
 }
 
+/// The file dialogs' filter for snapshots.
+const SNAPSHOT_FILTER: (&str, &[&str]) = (
+    "eDirStat Snapshot (*.edst.zst, *.edst)",
+    &["edst.zst", "edst", "zst"],
+);
+
 impl GuiApp {
     #[must_use]
     pub fn new(
@@ -1045,34 +1051,9 @@ impl GuiApp {
         theme::rank_extensions(stats.iter().map(|(ext, ..)| ext.as_str()), keep);
     }
 
-    fn draw_scan_button(&mut self, ui: &mut egui::Ui) {
+    fn draw_scan_button(&mut self, ui: &mut egui::Ui, min_size: egui::Vec2) {
         let sc_hint = shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_NEW_SCAN);
-        let (fill, hover, text) = if theme::get_current_theme() == theme::AppTheme::HighContrast {
-            (
-                theme::get_accent(),
-                theme::COLOR_WHITE,
-                egui::Color32::BLACK,
-            )
-        } else {
-            (theme::ACCENT, theme::ACCENT_HOVER, theme::ON_ACCENT)
-        };
-        // The window's main action, so its one filled button
-        let scan_btn = ui
-            .scope(|ui| {
-                let visuals = &mut ui.style_mut().visuals;
-                visuals.button_frame = true;
-                for (widget, fill) in [
-                    (&mut visuals.widgets.inactive, fill),
-                    (&mut visuals.widgets.hovered, hover),
-                    (&mut visuals.widgets.active, fill),
-                ] {
-                    widget.weak_bg_fill = fill;
-                    widget.bg_stroke = egui::Stroke::NONE;
-                    widget.fg_stroke = egui::Stroke::new(1.0, text);
-                }
-                ui.button(t!("new-scan"))
-            })
-            .inner
+        let scan_btn = accent_button(ui, t!("new-scan"), min_size)
             .on_hover_text(format!("{} ({sc_hint})", t!("new-scan")));
 
         if scan_btn.clicked() {
@@ -1103,33 +1084,13 @@ impl GuiApp {
             ui.close_kind(egui::UiKind::Menu);
         }
 
-        let is_scanning = self.shared_state.is_scanning.load(Ordering::SeqCst);
         let has_nodes = !snapshot.nodes.is_empty();
 
-        let can_rescan = !is_scanning && has_nodes && self.scanner.is_some();
-        let rescan_btn = ui.add_enabled_ui(can_rescan, |ui| {
-            ui.add(shortcuts::button_with_shortcut(
-                t!("op-refresh-entire-scan"),
-                &shortcuts::SHORTCUT_RESCAN,
-                ui.ctx(),
-            ))
-        });
-        if rescan_btn.inner.clicked() {
-            self.rescan_current_root();
-            ui.close_kind(egui::UiKind::Menu);
-        }
-
         let save_btn = ui.add_enabled_ui(has_nodes, |ui| {
-            let sc_save =
-                shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SAVE_SNAPSHOT);
             ui.add(shortcuts::button_with_shortcut(
                 t!("save-snapshot"),
                 &shortcuts::SHORTCUT_SAVE_SNAPSHOT,
                 ui.ctx(),
-            ))
-            .on_hover_text(format!(
-                "{} ({sc_save})\nSave active scan to a compressed snapshot (*.edst.zst with Zstandard)",
-                t!("save-snapshot")
             ))
         });
         if save_btn.inner.clicked() {
@@ -1140,51 +1101,7 @@ impl GuiApp {
         ui.separator();
 
         // 2. Table Operations Suite with mapped shortcut badges
-        let provider =
-            crate::gui::explorer::TableProviderWrapper::new(snapshot, self.time_format.clone());
-        let _ = self.operations.gui_custom(
-            ui,
-            &provider,
-            &mut self.table_state,
-            true,
-            |ui, op, enabled, reason, context_menu| {
-                let op_name = op.get_name(context_menu);
-                let shortcut_str = match op.name().as_ref() {
-                    name if name == t!("op-zoom-treemap") => Some("⏎ Enter"),
-                    name if name == t!("op-up-one-level") => Some("⌫ Backspace"),
-                    name if name == t!("op-move-trash") => Some("Del"),
-                    name if name == t!("op-permanently-delete") => Some("⇧ Del"),
-                    name if name == t!("op-copy-name") => {
-                        if ui.ctx().os().is_mac() {
-                            Some("⌘C")
-                        } else {
-                            Some("Ctrl+C")
-                        }
-                    }
-                    name if name == t!("op-copy-path") => {
-                        if ui.ctx().os().is_mac() {
-                            Some("⌥⌘C")
-                        } else {
-                            Some("Ctrl+Alt+C")
-                        }
-                    }
-                    _ => None,
-                };
-
-                ui.add_enabled_ui(enabled, |ui| {
-                    let btn = shortcut_str.map_or_else(
-                        || egui::Button::new(op_name.as_ref()),
-                        |sc| egui::Button::new(op_name.as_ref()).shortcut_text(sc),
-                    );
-                    let mut resp = ui.add(btn).on_hover_text(op.name());
-                    if !enabled {
-                        resp = resp.on_disabled_hover_text(format!("{}\n{reason}", op.name()));
-                    }
-                    resp
-                })
-                .inner
-            },
-        );
+        self.draw_operations_menu(ui, snapshot);
 
         ui.separator();
 
@@ -1214,6 +1131,55 @@ impl GuiApp {
         }
     }
 
+    /// A row's context menu: what can be done with the selection.
+    pub(crate) fn draw_context_menu_contents(
+        &mut self,
+        ui: &mut egui::Ui,
+        snapshot: &FileArenaSnapshot,
+    ) {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        ui.set_min_width(200.0);
+        self.draw_operations_menu(ui, snapshot);
+    }
+
+    /// The toolbar's operations as menu entries, with their shortcuts.
+    fn draw_operations_menu(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        let provider =
+            crate::gui::explorer::TableProviderWrapper::new(snapshot, self.time_format.clone());
+        let _ = self.operations.gui_custom(
+            ui,
+            &provider,
+            &mut self.table_state,
+            true,
+            |ui, op, enabled, reason, _| {
+                let name = op.name();
+                let mac = ui.ctx().os().is_mac();
+                let shortcut = match name.as_ref() {
+                    name if name == t!("op-zoom-treemap") => "⏎ Enter".to_owned(),
+                    name if name == t!("op-up-one-level") => "⌫ Backspace".to_owned(),
+                    name if name == t!("op-refresh-entire-scan") => {
+                        shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_RESCAN)
+                    }
+                    name if name == t!("op-move-trash") => "Del".to_owned(),
+                    name if name == t!("op-permanently-delete") => "⇧ Del".to_owned(),
+                    name if name == t!("op-copy-name") => {
+                        if mac { "⌘C" } else { "Ctrl+C" }.to_owned()
+                    }
+                    name if name == t!("op-copy-path") => {
+                        if mac { "⌥⌘C" } else { "Ctrl+Alt+C" }.to_owned()
+                    }
+                    _ => String::new(),
+                };
+                let mut button = menu_op_button(op.icon(), &name);
+                if !shortcut.is_empty() {
+                    button = button.shortcut_text(shortcut);
+                }
+                ui.add_enabled(enabled, button)
+                    .on_disabled_hover_text(reason)
+            },
+        );
+    }
+
     fn draw_breadcrumb_item(
         &mut self,
         ui: &mut egui::Ui,
@@ -1221,20 +1187,16 @@ impl GuiApp {
         node_idx: u32,
         is_current: bool,
     ) {
-        let raw_name = snapshot
-            .string_pool
-            .get(snapshot.nodes[node_idx as usize].name_id)
-            .unwrap_or("");
-        let display_name = if node_idx == 0 {
-            let cleaned = crate::arena::clean_unc_path(raw_name);
-            // Zoomed in, the folders on the way need the room more than the root's whole path
-            let name = std::path::Path::new(cleaned.as_ref())
-                .file_name()
-                .filter(|_| !is_current)
-                .map_or_else(|| cleaned.clone(), std::ffi::OsStr::to_string_lossy);
-            format!("🏠 {name}")
+        let display_name = if is_current && node_idx == 0 {
+            // Alone, the root has room for its whole path, or else for its end
+            let path = format!("🏠 {}", root_path(snapshot));
+            if text_width(ui, &path) <= ui.available_width() {
+                path
+            } else {
+                breadcrumb_name(snapshot, node_idx)
+            }
         } else {
-            raw_name.to_string()
+            breadcrumb_name(snapshot, node_idx)
         };
 
         if is_current {
@@ -1242,7 +1204,8 @@ impl GuiApp {
                 egui::RichText::new(display_name)
                     .strong()
                     .color(ui.visuals().strong_text_color()),
-            );
+            )
+            .on_hover_text(snapshot.get_full_path(node_idx));
         } else if ui.link(display_name).clicked() {
             self.treemap_chart.zoom_root = node_idx;
             self.zoom_path = if node_idx == 0 {
@@ -1294,7 +1257,7 @@ impl GuiApp {
 
             if ui
                 .button(t!("zoom-reset"))
-                .on_hover_text("Reset Zoom (Esc)")
+                .on_hover_text(format!("{} (Esc)", t!("zoom-reset")))
                 .clicked()
             {
                 self.treemap_chart.zoom_root = 0;
@@ -1317,7 +1280,27 @@ impl GuiApp {
         }
         ancestors.reverse();
 
-        let max_visible = 4;
+        // As many of the last folders as there's room for, and at least the current one; the rest
+        // go in a menu after the root
+        let step = |ui: &egui::Ui, idx: u32| {
+            let gaps = ui.spacing().item_spacing.x * 2.0;
+            text_width(ui, &breadcrumb_name(snapshot, idx)) + text_width(ui, "›") + gaps
+        };
+        let mut room = ui.available_width() - step(ui, 0);
+        let mut max_visible = 0;
+        for &idx in ancestors.iter().skip(1).rev() {
+            room -= step(ui, idx);
+            // The menu takes some too, unless the root is next
+            let menu = if max_visible + 2 < ancestors.len() {
+                40.0
+            } else {
+                0.0
+            };
+            if room < menu && max_visible > 0 {
+                break;
+            }
+            max_visible += 1;
+        }
         let truncate = ancestors.len() > max_visible + 1;
 
         if truncate {
@@ -1360,35 +1343,85 @@ impl GuiApp {
     }
 
     /// Renders a unified top row controls bar inside visualizer panel viewports.
+    /// The visualizer's title and controls, and the visualizers' tabs: in one row, or in rows of
+    /// their own when there's no room for both.
     pub(crate) fn draw_central_panel_header(
         &mut self,
         ui: &mut egui::Ui,
         snapshot: &FileArenaSnapshot,
     ) {
-        ui.horizontal(|ui| {
-            // Left side: Active mode title or layout controls
-            match self.vis_mode {
-                VisMode::Treemap => {
+        let spacing = ui.spacing().item_spacing.x;
+        let padding = 2.0 * ui.spacing().button_padding.x;
+        let tabs: f32 = visualizer_tabs()
+            .iter()
+            .map(|(_, label)| text_width(ui, label) + padding + spacing)
+            .sum();
+        let room = ui.available_width() - tabs;
+        // What the title and controls can be cut to and still be of use
+        let title = match self.vis_mode {
+            VisMode::Treemap if self.treemap_chart.zoom_root != 0 => 380.0,
+            VisMode::Treemap => 200.0,
+            VisMode::Plots => 300.0,
+            VisMode::Deduplicator | VisMode::Docker | VisMode::Cleanup => 60.0,
+        };
+        if room >= title {
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.draw_visualizer_tabs(ui, true);
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                        self.draw_visualizer_title(ui, snapshot, room > 420.0);
+                    });
+                });
+            });
+            return;
+        }
+        ui.horizontal_wrapped(|ui| self.draw_visualizer_tabs(ui, false));
+        // The others have only a title, which the tab says already
+        if matches!(
+            self.vis_mode,
+            VisMode::Treemap | VisMode::Plots | VisMode::Deduplicator
+        ) {
+            ui.horizontal(|ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+                self.draw_visualizer_title(ui, snapshot, false);
+            });
+        }
+    }
+
+    /// The left of the visualizer's header: its name unless `named` is off (the tab has it too),
+    /// and its controls.
+    fn draw_visualizer_title(
+        &mut self,
+        ui: &mut egui::Ui,
+        snapshot: &FileArenaSnapshot,
+        named: bool,
+    ) {
+        match self.vis_mode {
+            VisMode::Treemap => {
+                if named {
                     ui.heading(
                         egui::RichText::new(t!("vis-mode-treemap"))
                             .strong()
                             .color(ui.visuals().strong_text_color()),
                     );
-
-                    if !snapshot.nodes.is_empty() {
-                        ui.toggle_value(&mut self.classic_treemap, t!("treemap-classic"));
-                        // Parts of the frame already drawn have extensions' colors too
-                        if self.classic_treemap != theme::is_classic_treemap() {
-                            theme::set_classic_treemap(self.classic_treemap);
-                            ui.ctx().request_repaint();
-                        }
-                        self.treemap_chart.style = *self.treemap_style_mut();
-                        ui.separator();
-                        self.draw_treemap_zoom_controls(ui, snapshot);
-                    }
                 }
-                VisMode::Plots => {
-                    ui.horizontal(|ui| {
+
+                if !snapshot.nodes.is_empty() {
+                    ui.toggle_value(&mut self.classic_treemap, t!("treemap-classic"));
+                    // Parts of the frame already drawn have extensions' colors too
+                    if self.classic_treemap != theme::is_classic_treemap() {
+                        theme::set_classic_treemap(self.classic_treemap);
+                        ui.ctx().request_repaint();
+                    }
+                    self.treemap_chart.style = *self.treemap_style_mut();
+                    ui.separator();
+                    self.draw_treemap_zoom_controls(ui, snapshot);
+                }
+            }
+            VisMode::Plots => {
+                ui.horizontal(|ui| {
+                    if named {
                         ui.heading(
                             egui::RichText::new(t!("vis-mode-plots"))
                                 .strong()
@@ -1397,228 +1430,195 @@ impl GuiApp {
                         ui.add_space(8.0);
                         ui.separator();
                         ui.add_space(8.0);
-                        ui.label(t!("select-plot-label"));
+                    }
+                    ui.label(t!("select-plot-label"));
 
-                        let plot_combo_id = if self.layout_mode == LayoutMode::Classic {
-                            "plot_type_combo"
-                        } else {
-                            "plot_type_combo_windirstat"
-                        };
+                    let plot_combo_id = if self.layout_mode == LayoutMode::Classic {
+                        "plot_type_combo"
+                    } else {
+                        "plot_type_combo_windirstat"
+                    };
 
-                        egui::ComboBox::from_id_salt(plot_combo_id)
-                            .selected_text(match self.plot_type {
-                                PlotType::SizeDistribution => t!("plot-size-distribution"),
-                                PlotType::AgeSizeScatter => t!("plot-age-size"),
-                                PlotType::DirComposition => t!("plot-dir-composition"),
-                                PlotType::ExtensionBoxplot => t!("plot-extension-boxplot"),
-                                PlotType::TemporalTimeline => t!("plot-temporal-timeline"),
-                                PlotType::DeduplicatorWaste => t!("plot-deduplicator-waste"),
-                            })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::SizeDistribution,
-                                    t!("plot-size-distribution"),
+                    egui::ComboBox::from_id_salt(plot_combo_id)
+                        .selected_text(match self.plot_type {
+                            PlotType::SizeDistribution => t!("plot-size-distribution"),
+                            PlotType::AgeSizeScatter => t!("plot-age-size"),
+                            PlotType::DirComposition => t!("plot-dir-composition"),
+                            PlotType::ExtensionBoxplot => t!("plot-extension-boxplot"),
+                            PlotType::TemporalTimeline => t!("plot-temporal-timeline"),
+                            PlotType::DeduplicatorWaste => t!("plot-deduplicator-waste"),
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut self.plot_type,
+                                PlotType::SizeDistribution,
+                                t!("plot-size-distribution"),
+                            );
+                            ui.selectable_value(
+                                &mut self.plot_type,
+                                PlotType::AgeSizeScatter,
+                                t!("plot-age-size"),
+                            );
+                            ui.selectable_value(
+                                &mut self.plot_type,
+                                PlotType::DirComposition,
+                                t!("plot-dir-composition"),
+                            );
+                            ui.selectable_value(
+                                &mut self.plot_type,
+                                PlotType::ExtensionBoxplot,
+                                t!("plot-extension-boxplot"),
+                            );
+                            ui.selectable_value(
+                                &mut self.plot_type,
+                                PlotType::TemporalTimeline,
+                                t!("plot-temporal-timeline"),
+                            );
+                            ui.selectable_value(
+                                &mut self.plot_type,
+                                PlotType::DeduplicatorWaste,
+                                t!("plot-deduplicator-waste"),
+                            );
+                        });
+                });
+            }
+            VisMode::Deduplicator => {
+                ui.heading(
+                    egui::RichText::new(t!("vis-mode-deduplicator"))
+                        .strong()
+                        .color(ui.visuals().strong_text_color()),
+                );
+
+                // Determine if any duplicate group is fully selected (meaning the original and all copies are selected)
+                let mut fully_selected_groups_info = Vec::new();
+                {
+                    let guard = self.deduplicator_results.read();
+                    for group in &guard.groups {
+                        let all_selected = group
+                            .nodes
+                            .iter()
+                            .all(|&idx| self.selected_duplicates.contains(&idx));
+                        if all_selected && let Some(&first_idx) = group.nodes.first() {
+                            let filename = snapshot
+                                .string_pool
+                                .get(snapshot.nodes[first_idx as usize].name_id)
+                                .unwrap_or("unknown")
+                                .to_string();
+                            fully_selected_groups_info.push((filename, group.nodes.clone()));
+                        }
+                    }
+                }
+
+                if !fully_selected_groups_info.is_empty() {
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_millis(16));
+
+                    let time = ui.input(|i| i.time);
+                    #[allow(clippy::cast_possible_truncation)]
+                    let pulse = 0.5f64.mul_add((time * 6.0).sin(), 0.5) as f32;
+                    let alpha = 0.6f32.mul_add(pulse, 0.4);
+                    let warning_red = theme::get_warning_red();
+                    let glow_color = warning_red.linear_multiply(alpha * 0.15);
+                    let text_color = warning_red.linear_multiply(0.4f32.mul_add(pulse, 0.6));
+
+                    let frame = egui::Frame::new()
+                        .fill(glow_color)
+                        .stroke(egui::Stroke::new(
+                            1.0f32,
+                            warning_red.linear_multiply(alpha * 0.4),
+                        ))
+                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .corner_radius(4.0);
+
+                    let response = frame
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new(t!("dedup-warning-title"))
+                                        .strong()
+                                        .color(text_color),
                                 );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::AgeSizeScatter,
-                                    t!("plot-age-size"),
+                                ui.separator();
+                                ui.label(
+                                    egui::RichText::new(t!(
+                                        "dedup-warning-desc",
+                                        { "count" => fully_selected_groups_info.len() }
+                                    ))
+                                    .color(ui.visuals().text_color()),
                                 );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::DirComposition,
-                                    t!("plot-dir-composition"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::ExtensionBoxplot,
-                                    t!("plot-extension-boxplot"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::TemporalTimeline,
-                                    t!("plot-temporal-timeline"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::DeduplicatorWaste,
-                                    t!("plot-deduplicator-waste"),
-                                );
+                            });
+                        })
+                        .response;
+
+                    response.on_hover_ui(|ui| {
+                        ui.set_max_width(450.0);
+                        ui.heading(
+                            egui::RichText::new(t!("dedup-warning-no-original"))
+                                .color(theme::get_warning_red())
+                                .strong(),
+                        );
+                        ui.label(t!("dedup-warning-details"));
+                        ui.separator();
+
+                        egui::ScrollArea::vertical()
+                            .max_height(250.0)
+                            .show(ui, |ui| {
+                                for (filename, nodes) in &fully_selected_groups_info {
+                                    ui.vertical(|ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.colored_label(theme::get_warning_red(), "🔥");
+                                            ui.strong(filename);
+                                            ui.weak(t!(
+                                                "dedup-copies-selected",
+                                                { "count" => nodes.len() }
+                                            ));
+                                        });
+                                        for &idx in nodes {
+                                            let path = snapshot.get_full_path(idx);
+                                            let cleaned_path = crate::arena::clean_unc_path(&path);
+                                            ui.small(format!("  - {cleaned_path}"));
+                                        }
+                                        ui.add_space(4.0);
+                                    });
+                                }
                             });
                     });
                 }
-                VisMode::Deduplicator => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-deduplicator"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
-
-                    // Determine if any duplicate group is fully selected (meaning the original and all copies are selected)
-                    let mut fully_selected_groups_info = Vec::new();
-                    {
-                        let guard = self.deduplicator_results.read();
-                        for group in &guard.groups {
-                            let all_selected = group
-                                .nodes
-                                .iter()
-                                .all(|&idx| self.selected_duplicates.contains(&idx));
-                            if all_selected && let Some(&first_idx) = group.nodes.first() {
-                                let filename = snapshot
-                                    .string_pool
-                                    .get(snapshot.nodes[first_idx as usize].name_id)
-                                    .unwrap_or("unknown")
-                                    .to_string();
-                                fully_selected_groups_info.push((filename, group.nodes.clone()));
-                            }
-                        }
-                    }
-
-                    if !fully_selected_groups_info.is_empty() {
-                        ui.ctx()
-                            .request_repaint_after(std::time::Duration::from_millis(16));
-
-                        let time = ui.input(|i| i.time);
-                        #[allow(clippy::cast_possible_truncation)]
-                        let pulse = 0.5f64.mul_add((time * 6.0).sin(), 0.5) as f32;
-                        let alpha = 0.6f32.mul_add(pulse, 0.4);
-                        let warning_red = theme::get_warning_red();
-                        let glow_color = warning_red.linear_multiply(alpha * 0.15);
-                        let text_color = warning_red.linear_multiply(0.4f32.mul_add(pulse, 0.6));
-
-                        let frame = egui::Frame::new()
-                            .fill(glow_color)
-                            .stroke(egui::Stroke::new(
-                                1.0f32,
-                                warning_red.linear_multiply(alpha * 0.4),
-                            ))
-                            .inner_margin(egui::Margin::symmetric(8, 4))
-                            .corner_radius(4.0);
-
-                        let response = frame
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        egui::RichText::new(t!("dedup-warning-title"))
-                                            .strong()
-                                            .color(text_color),
-                                    );
-                                    ui.separator();
-                                    ui.label(
-                                        egui::RichText::new(t!(
-                                            "dedup-warning-desc",
-                                            { "count" => fully_selected_groups_info.len() }
-                                        ))
-                                        .color(ui.visuals().text_color()),
-                                    );
-                                });
-                            })
-                            .response;
-
-                        response.on_hover_ui(|ui| {
-                            ui.set_max_width(450.0);
-                            ui.heading(
-                                egui::RichText::new(t!("dedup-warning-no-original"))
-                                    .color(theme::get_warning_red())
-                                    .strong(),
-                            );
-                            ui.label(t!("dedup-warning-details"));
-                            ui.separator();
-
-                            egui::ScrollArea::vertical()
-                                .max_height(250.0)
-                                .show(ui, |ui| {
-                                    for (filename, nodes) in &fully_selected_groups_info {
-                                        ui.vertical(|ui| {
-                                            ui.horizontal(|ui| {
-                                                ui.colored_label(theme::get_warning_red(), "🔥");
-                                                ui.strong(filename);
-                                                ui.weak(t!(
-                                                    "dedup-copies-selected",
-                                                    { "count" => nodes.len() }
-                                                ));
-                                            });
-                                            for &idx in nodes {
-                                                let path = snapshot.get_full_path(idx);
-                                                let cleaned_path =
-                                                    crate::arena::clean_unc_path(&path);
-                                                ui.small(format!("  - {cleaned_path}"));
-                                            }
-                                            ui.add_space(4.0);
-                                        });
-                                    }
-                                });
-                        });
-                    }
-                }
-                VisMode::Docker => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-docker"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
-                }
-                VisMode::Cleanup => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-cleanup"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
-                }
             }
+            VisMode::Docker => {
+                ui.heading(
+                    egui::RichText::new(t!("vis-mode-docker"))
+                        .strong()
+                        .color(ui.visuals().strong_text_color()),
+                );
+            }
+            VisMode::Cleanup => {
+                ui.heading(
+                    egui::RichText::new(t!("vis-mode-cleanup"))
+                        .strong()
+                        .color(ui.visuals().strong_text_color()),
+                );
+            }
+        }
+    }
 
-            // Right side: Active Visualizer Modes
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Cleanup trashing needs live filesystem access (native-only)
-                if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                    let res = ui
-                        .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                            ui.selectable_value(
-                                &mut self.vis_mode,
-                                VisMode::Cleanup,
-                                t!("vis-mode-cleanup"),
-                            )
-                        })
-                        .inner;
-                    if !crate::IS_NATIVE {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-                // Docker disk usage requires live filesystem access (native-only)
-                if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                    let res = ui
-                        .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                            ui.selectable_value(
-                                &mut self.vis_mode,
-                                VisMode::Docker,
-                                t!("vis-mode-docker"),
-                            )
-                        })
-                        .inner;
-                    if !crate::IS_NATIVE {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-                // Deduplication requires live filesystem access (native-only)
-                if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                    let res = ui
-                        .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                            ui.selectable_value(
-                                &mut self.vis_mode,
-                                VisMode::Deduplicator,
-                                t!("vis-mode-deduplicator"),
-                            )
-                        })
-                        .inner;
-                    if !crate::IS_NATIVE {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-                ui.selectable_value(&mut self.vis_mode, VisMode::Plots, t!("vis-mode-plots"));
-                ui.selectable_value(&mut self.vis_mode, VisMode::Treemap, t!("vis-mode-treemap"));
-            });
-        });
+    /// The visualizers' tabs, from the last one if the layout starts at the right.
+    fn draw_visualizer_tabs(&mut self, ui: &mut egui::Ui, from_right: bool) {
+        let mut tabs = visualizer_tabs();
+        if from_right {
+            tabs.reverse();
+        }
+        for (mode, label) in tabs {
+            // Straight into the row, which only moves whole widgets to its next line
+            let tab = egui::Button::selectable(self.vis_mode == mode, label)
+                .wrap_mode(egui::TextWrapMode::Extend);
+            let tab = ui
+                .add_enabled(crate::IS_NATIVE || !needs_files(mode), tab)
+                .on_disabled_hover_text(t!("web-not-available"));
+            if tab.clicked() {
+                self.vis_mode = mode;
+            }
+        }
     }
 
     pub(crate) fn process_commands(
@@ -2210,7 +2210,14 @@ impl eframe::App for GuiApp {
             if cancelled {
                 self.reset_state();
             } else {
-                self.total_scan_duration = Some(start.elapsed());
+                // This frame can be well after the scan's end, which small scans would show
+                let finished = self.shared_state.scan_finished.load();
+                self.total_scan_duration = Some(
+                    finished
+                        .as_deref()
+                        .and_then(|finished| finished.checked_duration_since(start))
+                        .unwrap_or_else(|| start.elapsed()),
+                );
                 // The ranking settles once everything is counted.
                 self.rank_extensions(false);
                 self.scan_start_time = None;
@@ -2252,7 +2259,11 @@ impl eframe::App for GuiApp {
                 } else {
                     egui::include_image!("../../assets/img/wordmark-dark.png")
                 };
-                ui.add(egui::Image::new(wordmark).max_height(15.0).alt_text("eDirStat"));
+                ui.add(
+                    egui::Image::new(wordmark)
+                        .max_height(15.0)
+                        .alt_text("eDirStat"),
+                );
                 ui.separator();
 
                 // Temporarily disable button frames to make top-level menus flat & clean
@@ -2268,21 +2279,30 @@ impl eframe::App for GuiApp {
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
 
                     // Aligned emoji checkbox layout
-                    ui.checkbox(&mut self.monospace_paths, t!("monospace-paths"));
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.checkbox(&mut self.monospace_paths, t!("monospace-paths"))
+                    });
 
-                    ui.checkbox(&mut self.highlight_duplicates, t!("highlight-duplicates"));
-                    ui.checkbox(&mut self.treemap_borders, t!("treemap-borders"));
-                    ui.checkbox(&mut self.deletion_confirmation, t!("deletion-confirmation"));
-                    ui.checkbox(&mut self.trash_confirmation, t!("trash-confirmation"));
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.checkbox(&mut self.highlight_duplicates, t!("highlight-duplicates"))
+                    });
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.checkbox(&mut self.treemap_borders, t!("treemap-borders"))
+                    });
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.checkbox(&mut self.deletion_confirmation, t!("deletion-confirmation"))
+                    });
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.checkbox(&mut self.trash_confirmation, t!("trash-confirmation"))
+                    });
 
                     ui.menu_button(t!("treemap-style"), |ui| {
-                        ui.checkbox(&mut self.classic_treemap, t!("treemap-classic"));
+                        theme::outlined_in_menu(ui, |ui| {
+                            ui.checkbox(&mut self.classic_treemap, t!("treemap-classic"))
+                        });
                         ui.separator();
                         let styles = [
-                            (
-                                stats::treemap::TreemapStyle::Flat,
-                                t!("treemap-style-flat"),
-                            ),
+                            (stats::treemap::TreemapStyle::Flat, t!("treemap-style-flat")),
                             (
                                 stats::treemap::TreemapStyle::VerticalGradient,
                                 t!("treemap-style-vertical"),
@@ -2359,16 +2379,20 @@ impl eframe::App for GuiApp {
 
                     ui.separator();
                     ui.label(t!("layout-mode"));
-                    ui.radio_value(
-                        &mut self.layout_mode,
-                        LayoutMode::Classic,
-                        t!("classic-layout"),
-                    );
-                    ui.radio_value(
-                        &mut self.layout_mode,
-                        LayoutMode::WinDirStat,
-                        t!("windirstat-layout"),
-                    );
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.radio_value(
+                            &mut self.layout_mode,
+                            LayoutMode::Classic,
+                            t!("classic-layout"),
+                        )
+                    });
+                    theme::outlined_in_menu(ui, |ui| {
+                        ui.radio_value(
+                            &mut self.layout_mode,
+                            LayoutMode::WinDirStat,
+                            t!("windirstat-layout"),
+                        )
+                    });
 
                     ui.separator();
 
@@ -2438,7 +2462,7 @@ impl eframe::App for GuiApp {
                     let has_scanner = self.scanner.is_some();
                     let res = ui
                         .add_enabled_ui(has_scanner, |ui| {
-                            self.draw_scan_button(ui);
+                            self.draw_scan_button(ui, egui::Vec2::ZERO);
                         })
                         .response;
                     if !has_scanner {
@@ -2451,55 +2475,20 @@ impl eframe::App for GuiApp {
                 let sc_save =
                     shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SAVE_SNAPSHOT);
                 if ui
-                    .button(t!("save-snapshot"))
-                    .on_hover_text(format!(
-                        "{} ({sc_save})\nSave active scan to a compressed snapshot (*.edst.zst with Zstandard)",
-                        t!("save-snapshot")
-                    ))
+                    .add_enabled(
+                        !snapshot.nodes.is_empty(),
+                        egui::Button::new(t!("save-snapshot")),
+                    )
+                    .on_hover_text(format!("{} ({sc_save})", t!("save-snapshot")))
                     .clicked()
-                    && !snapshot.nodes.is_empty()
                 {
                     self.prompt_save_snapshot(&snapshot);
                 }
 
                 ui.add_space(10.0);
 
-                #[cfg(not(target_family = "wasm"))]
                 if ui.button(t!("load-snapshot")).clicked() {
-                    let file_opt = FileDialog::new()
-                        .add_filter("eDirStat Snapshot (*.edst.zst, *.edst)", &["edst.zst", "edst", "zst"])
-                        .add_filter("All Files (*)", &["*"])
-                        .pick_file();
-                    if let Some(path) = file_opt
-                        && let Err(e) = self.load_snapshot_file(path)
-                    {
-                        crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
-                    }
-                }
-
-                #[cfg(target_family = "wasm")]
-                if ui.button(t!("load-snapshot")).clicked() {
-                    // On wasm the async file picker delivers file bytes, which are
-                    // handed to the app through the regular command queue.
-                    let command_tx = self.command_tx.clone();
-                    let ctx = ui.ctx().clone();
-                    wasm_bindgen_futures::spawn_local(async move {
-                        if let Some(handle) = rfd::AsyncFileDialog::new()
-                            .add_filter("eDirStat Snapshot (*.edst.zst, *.edst)", &["edst.zst", "edst", "zst"])
-                            .add_filter("All Files (*)", &["*"])
-                            .pick_file()
-                            .await
-                        {
-                            let bytes = handle.read().await;
-                            let _ = command_tx.send(
-                                crate::gui::operations::AppCommand::LoadSnapshotBytes {
-                                    name: handle.file_name(),
-                                    bytes,
-                                },
-                            );
-                            ctx.request_repaint();
-                        }
-                    });
+                    self.prompt_load_snapshot(ui.ctx());
                 }
 
                 ui.separator();
@@ -2555,9 +2544,9 @@ impl eframe::App for GuiApp {
                     ui.separator();
                     let path_lossy = path.to_string_lossy();
                     let cleaned_path = crate::arena::clean_unc_path(&path_lossy);
-                    ui.label(t!("path-label", {
-                        "path" => cleaned_path.as_ref()
-                    }));
+                    let label = t!("path-label", { "path" => cleaned_path.as_ref() });
+                    ui.add(egui::Label::new(label).truncate())
+                        .on_hover_text(cleaned_path.as_ref());
                 }
 
                 ui.style_mut().visuals.button_frame = saved_button_frame; // Restore default button frames
@@ -2674,7 +2663,7 @@ impl eframe::App for GuiApp {
 
         if snapshot.nodes.is_empty() && cfg!(target_family = "wasm") {
             egui::CentralPanel::default().show(ui, |ui| {
-                self.render_welcome_screen(ui);
+                self.render_start_screen(ui);
             });
         } else if self.layout_mode == LayoutMode::Classic {
             // Left Panel - Directory Tree Explorer
@@ -2774,7 +2763,7 @@ impl GuiApp {
                         .add(
                             egui::TextEdit::singleline(&mut self.search_query)
                                 .id_salt("filter_text_edit")
-                                .hint_text(format!("Filter ({sc_search})…"))
+                                .hint_text(&sc_search)
                                 .desired_width(remaining_width.max(10.0)),
                         )
                         .on_hover_text(format!("{} ({sc_search})", t!("search-filter-label")));
@@ -2792,9 +2781,7 @@ impl GuiApp {
             ui.separator();
 
             if snapshot.nodes.is_empty() {
-                ui.centered_and_justified(|ui| {
-                    ui.label(t!("explorer-empty-state"));
-                });
+                self.render_start_screen(ui);
             } else {
                 // Auto-expand the root node (0) if expanded_rows is empty
                 if self.table_state.expanded_rows.is_empty() {
@@ -2803,6 +2790,10 @@ impl GuiApp {
 
                 let mut visible_nodes = Vec::new();
                 self.flatten_visible_tree(snapshot, 0, 0, &mut visible_nodes);
+                if visible_nodes.is_empty() {
+                    ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
+                    return;
+                }
 
                 // Fetch the exact layout spacing variables
                 let row_height = ui.spacing().interact_size.y;
@@ -2842,85 +2833,92 @@ impl GuiApp {
         });
     }
 
-    fn render_welcome_screen(&mut self, ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(80.0);
-            ui.add(
-                egui::Image::new(egui::include_image!(
-                    "../../assets/img/logo-nosubtext-transparent.png"
-                ))
-                .max_height(140.0),
-            );
-            ui.add_space(20.0);
+    /// Asks for a snapshot file and loads it.
+    #[cfg(not(target_family = "wasm"))]
+    fn prompt_load_snapshot(&mut self, _ctx: &egui::Context) {
+        let file = FileDialog::new()
+            .add_filter(SNAPSHOT_FILTER.0, SNAPSHOT_FILTER.1)
+            .add_filter("All Files (*)", &["*"])
+            .pick_file();
+        if let Some(path) = file
+            && let Err(e) = self.load_snapshot_file(path)
+        {
+            crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
+        }
+    }
 
-            ui.heading(egui::RichText::new(t!("web-viewer")).strong().size(24.0));
-            ui.add_space(5.0);
-
-            ui.group(|ui| {
-                ui.set_width(320.0);
-                ui.vertical_centered_justified(|ui| {
-                    ui.add_space(5.0);
-                    ui.heading(
-                        egui::RichText::new(t!("choose-an-option"))
-                            .size(15.0)
-                            .strong(),
-                    );
-                    ui.add_space(10.0);
-
-                    #[cfg(not(target_family = "wasm"))]
-                    {
-                        if ui.button(t!("new-scan")).clicked() {
-                            self.active_modal = Some(ActiveModal::ScanOptions);
-                        }
-                        ui.add_space(10.0);
-                        if ui.button(t!("load-snapshot")).clicked() {
-                            let file_opt = rfd::FileDialog::new()
-                                .add_filter(
-                                    "eDirStat Snapshot (*.edst.zst, *.edst)",
-                                    &["edst.zst", "edst", "zst"],
-                                )
-                                .add_filter("All Files (*)", &["*"])
-                                .pick_file();
-                            if let Some(path) = file_opt
-                                && let Err(e) = self.load_snapshot_file(path)
-                            {
-                                crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
-                            }
-                        }
-                    }
-
-                    #[cfg(target_family = "wasm")]
-                    {
-                        if ui.button(t!("load-snapshot")).clicked() {
-                            let command_tx = self.command_tx.clone();
-                            wasm_bindgen_futures::spawn_local(async move {
-                                if let Some(handle) = rfd::AsyncFileDialog::new()
-                                    .add_filter(
-                                        "eDirStat Snapshot (*.edst.zst, *.edst)",
-                                        &["edst.zst", "edst", "zst"],
-                                    )
-                                    .add_filter("All Files (*)", &["*"])
-                                    .pick_file()
-                                    .await
-                                {
-                                    let bytes = handle.read().await;
-                                    let _ = command_tx.send(
-                                        crate::gui::operations::AppCommand::LoadSnapshotBytes {
-                                            name: handle.file_name(),
-                                            bytes,
-                                        },
-                                    );
-                                }
-                            });
-                        }
-                        ui.add_space(10.0);
-                        if ui.button(t!("load-demo")).clicked() {
-                            load_demo_via_js();
-                        }
-                    }
+    /// Asks for a snapshot file, whose bytes come back through the command queue.
+    #[cfg(target_family = "wasm")]
+    fn prompt_load_snapshot(&self, ctx: &egui::Context) {
+        let command_tx = self.command_tx.clone();
+        let ctx = ctx.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Some(handle) = rfd::AsyncFileDialog::new()
+                .add_filter(SNAPSHOT_FILTER.0, SNAPSHOT_FILTER.1)
+                .add_filter("All Files (*)", &["*"])
+                .pick_file()
+                .await
+            {
+                let bytes = handle.read().await;
+                let _ = command_tx.send(crate::gui::operations::AppCommand::LoadSnapshotBytes {
+                    name: handle.file_name(),
+                    bytes,
                 });
-            });
+                ctx.request_repaint();
+            }
         });
+    }
+
+    /// What the explorer shows before there's anything in it: the logo, and the ways to begin.
+    pub(crate) fn render_start_screen(&mut self, ui: &mut egui::Ui) {
+        const BUTTON: egui::Vec2 = egui::vec2(230.0, 30.0);
+        // A scan's first moments have nothing to show either
+        if self.shared_state.is_scanning.load(Ordering::SeqCst) {
+            ui.centered_and_justified(|ui| ui.weak(t!("scanning-disk")));
+            return;
+        }
+        let native = self.scanner.is_some();
+        let logo = (ui.available_height() - 170.0).clamp(48.0, 120.0);
+        ui.vertical_centered(|ui| {
+            ui.add_space(((ui.available_height() - logo - 130.0) / 2.0).max(8.0));
+            ui.add(
+                egui::Image::new(logo_image())
+                    .max_height(logo)
+                    .alt_text("eDirStat"),
+            );
+            ui.add_space(8.0);
+            if native {
+                ui.weak(t!("explorer-empty-state"));
+            } else {
+                ui.weak(t!("choose-an-option"));
+            }
+            ui.add_space(12.0);
+            if native {
+                self.draw_scan_button(ui, BUTTON);
+                ui.add_space(4.0);
+            }
+            if ui
+                .add(egui::Button::new(t!("load-snapshot")).min_size(BUTTON))
+                .clicked()
+            {
+                self.prompt_load_snapshot(ui.ctx());
+            }
+            #[cfg(target_family = "wasm")]
+            {
+                ui.add_space(4.0);
+                if ui
+                    .add(egui::Button::new(t!("load-demo")).min_size(BUTTON))
+                    .clicked()
+                {
+                    load_demo_via_js();
+                }
+            }
+        });
+    }
+
+    /// Says that the filter leaves nothing.
+    pub(crate) fn no_matches_text(&self) -> String {
+        t!("explorer-no-matches", { "query" => self.search_query.as_str() }).into_owned()
     }
 
     fn render_classic_central_panel(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
@@ -3091,10 +3089,6 @@ impl GuiApp {
 
                 // Filter search input
                 ui.label(t!("search-filter-label"));
-                if !self.search_query.is_empty() && ui.button("❌").clicked() {
-                    self.search_query.clear();
-                }
-
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let reg = self.filter_regex;
                     let reg_btn = ui
@@ -3112,6 +3106,10 @@ impl GuiApp {
                         self.filter_case_sensitive = !case_sens;
                     }
 
+                    if !self.search_query.is_empty() && ui.button("❌").clicked() {
+                        self.search_query.clear();
+                    }
+
                     let text_width = ui.available_width() - 8.0;
                     let sc_search =
                         shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SEARCH);
@@ -3119,7 +3117,7 @@ impl GuiApp {
                         .add(
                             egui::TextEdit::singleline(&mut self.search_query)
                                 .id_salt("windirstat_filter_text_edit")
-                                .hint_text(format!("Filter ({sc_search})…"))
+                                .hint_text(&sc_search)
                                 .desired_width(text_width.max(50.0)),
                         )
                         .on_hover_text(format!("{} ({sc_search})", t!("search-filter-label")));
@@ -3380,6 +3378,106 @@ fn render_custom_op_button(
     render_custom_op_button_scaled(ui, icon, name, enabled, reason, 1.0)
 }
 
+/// A button filled with the accent: the main action of a window or a dialog.
+pub(crate) fn accent_button(
+    ui: &mut egui::Ui,
+    label: impl Into<egui::WidgetText>,
+    min_size: egui::Vec2,
+) -> egui::Response {
+    let (fill, hover, text) = if theme::get_current_theme() == theme::AppTheme::HighContrast {
+        (
+            theme::get_accent(),
+            theme::COLOR_WHITE,
+            egui::Color32::BLACK,
+        )
+    } else {
+        (theme::ACCENT, theme::ACCENT_HOVER, theme::ON_ACCENT)
+    };
+    ui.scope(|ui| {
+        let visuals = &mut ui.style_mut().visuals;
+        visuals.button_frame = true;
+        for (widget, fill) in [
+            (&mut visuals.widgets.inactive, fill),
+            (&mut visuals.widgets.hovered, hover),
+            (&mut visuals.widgets.active, fill),
+        ] {
+            widget.weak_bg_fill = fill;
+            widget.bg_stroke = egui::Stroke::NONE;
+            widget.fg_stroke = egui::Stroke::new(1.0, text);
+        }
+        ui.add(egui::Button::new(label.into()).min_size(min_size))
+    })
+    .inner
+}
+
+/// The logo with its lettering, whose "Dir" is white on dark themes and dark on light ones.
+pub(crate) fn logo_image() -> egui::ImageSource<'static> {
+    if theme::get_current_theme() == theme::AppTheme::Light {
+        egui::include_image!("../../assets/img/logo-nosubtext-light.png")
+    } else {
+        egui::include_image!("../../assets/img/logo-nosubtext-transparent.png")
+    }
+}
+
+/// An operation as a menu entry: its icon in a column of its own, then its name.
+pub(crate) fn menu_op_button(icon: &str, name: &str) -> egui::Button<'static> {
+    use egui::AtomExt as _;
+
+    egui::Button::new((
+        egui::RichText::new(icon).atom_size(egui::vec2(18.0, 14.0)),
+        name.to_owned(),
+    ))
+}
+
+/// Whether a visualizer needs the scanned files themselves, which the web version can't reach.
+const fn needs_files(mode: VisMode) -> bool {
+    matches!(
+        mode,
+        VisMode::Deduplicator | VisMode::Docker | VisMode::Cleanup
+    )
+}
+
+/// The visualizers on offer, with their tabs' labels, from the left.
+fn visualizer_tabs() -> Vec<(VisMode, std::borrow::Cow<'static, str>)> {
+    let mut tabs = vec![
+        (VisMode::Treemap, t!("vis-mode-treemap")),
+        (VisMode::Plots, t!("vis-mode-plots")),
+        (VisMode::Deduplicator, t!("vis-mode-deduplicator")),
+        (VisMode::Docker, t!("vis-mode-docker")),
+        (VisMode::Cleanup, t!("vis-mode-cleanup")),
+    ];
+    tabs.retain(|&(mode, _)| crate::IS_NATIVE || !crate::HIDE_NA_UI || !needs_files(mode));
+    tabs
+}
+
+/// The width of `text` in the body font.
+fn text_width(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER)
+        .size()
+        .x
+}
+
+/// The path of the scan's root.
+fn root_path(snapshot: &FileArenaSnapshot) -> String {
+    let name = snapshot.string_pool.get(snapshot.nodes[0].name_id);
+    crate::arena::clean_unc_path(name.unwrap_or("")).into_owned()
+}
+
+/// A folder's name in the treemap's path; the root's is the last part of its own path.
+fn breadcrumb_name(snapshot: &FileArenaSnapshot, node_idx: u32) -> String {
+    if node_idx == 0 {
+        let path = root_path(snapshot);
+        let name = std::path::Path::new(&path)
+            .file_name()
+            .map_or_else(|| path.as_str().into(), std::ffi::OsStr::to_string_lossy);
+        return format!("🏠 {name}");
+    }
+    let name_id = snapshot.nodes[node_idx as usize].name_id;
+    snapshot.string_pool.get(name_id).unwrap_or("").to_owned()
+}
+
 /// [`render_custom_op_button`] at a fraction of its default size: both the
 /// icon glyph and the button frame/padding scale together, so the rendered
 /// height shrinks proportionally (the default toolbar-sized button is ~26px
@@ -3602,6 +3700,17 @@ pub fn load_snapshot_from_js(bytes: &[u8], display_name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tab_for_every_visualizer_a_platform_has() {
+        let modes: Vec<VisMode> = visualizer_tabs()
+            .into_iter()
+            .map(|(mode, _)| mode)
+            .collect();
+        assert_eq!(modes[..2], [VisMode::Treemap, VisMode::Plots]);
+        assert!(!needs_files(VisMode::Treemap) && !needs_files(VisMode::Plots));
+        assert!(modes[2..].iter().all(|&mode| needs_files(mode)));
+    }
 
     /// The cleanup tab's per-row action cells render the trash/delete op
     /// buttons at 0.7x because the default toolbar size (measured ~25px tall

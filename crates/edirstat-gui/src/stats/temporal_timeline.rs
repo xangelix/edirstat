@@ -137,7 +137,7 @@ impl super::StatComponent for TemporalTimelineChart {
         let link_cursor = eframe::egui::Vec2b::new(true, false);
 
         let space_line = egui_plot::Line::new("Space Progress", space_points)
-            .color(crate::colors::get_color_scanning())
+            .color(crate::colors::get_plot_data())
             .width(2.0f32);
 
         let activity_line = egui_plot::Line::new("Activity Frequency", activity_points)
@@ -176,7 +176,13 @@ impl super::StatComponent for TemporalTimelineChart {
 
         // 2. Bottom Plot: Activity frequency spikes
         let bottom_x = vec![egui_plot::AxisHints::new_x().formatter(x_formatter)];
-        let bottom_y = vec![egui_plot::AxisHints::new_y().label("Files Modified")];
+        let bottom_y = vec![
+            egui_plot::AxisHints::new_y()
+                .label("Files Modified")
+                .formatter(|mark, _| {
+                    crate::gui::explorer::format_with_commas(mark.value.max(0.0) as u64)
+                }),
+        ];
         let plot_bottom = egui_plot::Plot::new("timeline_activity_plot")
             .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(half_height)
