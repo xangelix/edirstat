@@ -759,6 +759,9 @@ impl GuiApp {
 
         self.update_explorer_rows(snapshot);
 
+        // Selectable text takes the clicks that are meant for its row
+        ui.style_mut().interaction.selectable_labels = false;
+
         let row_height = 28.0;
 
         let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
