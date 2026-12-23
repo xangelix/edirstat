@@ -213,8 +213,8 @@ impl GuiApp {
     pub fn render_extension_panel(&mut self, ui: &mut egui::Ui) {
         egui::Panel::right("right_panel")
             .resizable(true)
-            .size_range(80.0..=250.0)
-            .default_size(210.0)
+            .size_range(100.0..=320.0)
+            .default_size(236.0)
             .show(ui, |ui| {
                 self.draw_extensions_contents(ui);
             });
