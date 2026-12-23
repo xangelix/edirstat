@@ -1771,7 +1771,7 @@ impl GuiApp {
                                         ui.hyperlink_to("edirstat.com", "https://edirstat.com");
                                         ui.add_space(8.0);
                                         ui.hyperlink_to(
-                                            "Privacy Policy",
+                                            t!("modal-about-privacy"),
                                             "https://raw.githubusercontent.com/xangelix/edirstat/main/PRIVACY.md",
                                         );
                                     },
@@ -1787,7 +1787,7 @@ impl GuiApp {
         // Render "How Deduplication Works" Modal
         if self.active_modal == Some(ActiveModal::HowItWorks) {
             let mut open = true;
-            egui::Window::new("ℹ How Deduplication Works")
+            egui::Window::new(t!("modal-how-dedup-title"))
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
                 .collapsible(false)
                 .resizable(false)

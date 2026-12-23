@@ -27,6 +27,7 @@
 - **🔤 System fonts for other scripts:** File names in scripts that Inter lacks are drawn with the operating system's fonts on Windows, macOS and Linux. The web version keeps its embedded Noto fonts.
 - **🏁 Start screen:** Before the first scan the explorer shows the logo with buttons to scan or to load a snapshot, and what needs a scan is disabled until there is one.
 - **🔍 The filter finds files in closed folders:** It opens the folders on the way to its matches. Clearing it closes them again, except around what is selected. Large scans scroll more smoothly too, as rows are laid out only when something changes.
+- **🌐 More of it translated:** The Cleanup tab, the plots, and the messages about snapshots, deleting and linking are translated in every language, and the rest of the Docker tab in Arabic, Bengali, Chinese, Hindi, Japanese and Korean.
 - **🖱️ Shorter right-click menu:** A row's menu has only what can be done with it, with the icons in front; it used to repeat the whole File menu.
 
 ### Fixed
@@ -35,6 +36,7 @@
 - **☑️ Invisible checkboxes:** Empty checkboxes and radio buttons have an outline in every theme, in menus too.
 - **🔢 Cut-off numbers:** The treemap leaves out a size or a count that doesn't fit, instead of showing its first digits.
 - **🔍 Empty filter results:** A filter that matches nothing says so.
+- **🎨 Toolbar colors:** The tools have their own colors in every language, not only in English.
 - **🔠 Filter options:** Match Case and Regular Expression work in the default layout: its filter ignored both buttons and always matched case.
 - **🌲 Names under sizes:** Far down the tree in the classic layout, a file's size covered its name.
 - **⏲️ Scan times:** A scan's time ends with the scan, not when the window next looks, which made small scans seem slower.

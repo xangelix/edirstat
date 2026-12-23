@@ -11,6 +11,24 @@ pub struct ExtensionStat {
     pub color: egui::Color32,
 }
 
+/// An extension as shown: itself, or a note that there's none.
+pub(crate) fn extension_name(ext: &str) -> std::borrow::Cow<'_, str> {
+    if ext == crate::arena::NO_EXTENSION {
+        t!("extensions-none")
+    } else {
+        ext.into()
+    }
+}
+
+/// [`extension_name`] with the dot, for the plots.
+pub(crate) fn dotted_extension(ext: &str) -> String {
+    if ext == crate::arena::NO_EXTENSION {
+        t!("extensions-none").into_owned()
+    } else {
+        format!(".{ext}")
+    }
+}
+
 impl GuiApp {
     pub fn draw_extensions_contents(&mut self, ui: &mut egui::Ui) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
@@ -86,7 +104,7 @@ impl GuiApp {
                                     |ui| {
                                         ui.style_mut().wrap_mode =
                                             Some(egui::TextWrapMode::Truncate);
-                                        ui.label(stat.ext.as_str()).on_hover_text(
+                                        ui.label(extension_name(&stat.ext)).on_hover_text(
                                             t!("extensions-hover-files", {
                                                 "count" => stat.file_count
                                             }),

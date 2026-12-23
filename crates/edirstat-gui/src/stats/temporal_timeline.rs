@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use fluent_zero::t;
+
 use crate::arena::FileArenaSnapshot;
 
 pub struct TemporalTimelineChart {
@@ -83,7 +85,7 @@ impl super::StatComponent for TemporalTimelineChart {
 
         if self.sorted_days.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label("No file modification metadata available to construct timelines.");
+                ui.label(t!("plot-time-empty"));
             });
             return;
         }
@@ -136,27 +138,25 @@ impl super::StatComponent for TemporalTimelineChart {
         let link_axis = eframe::egui::Vec2b::new(true, false); // link X only, do not scale Y together
         let link_cursor = eframe::egui::Vec2b::new(true, false);
 
-        let space_line = egui_plot::Line::new("Space Progress", space_points)
+        let space_line = egui_plot::Line::new(t!("plot-axis-space"), space_points)
             .color(crate::colors::get_plot_data())
             .width(2.0f32);
 
-        let activity_line = egui_plot::Line::new("Activity Frequency", activity_points)
+        let activity_line = egui_plot::Line::new(t!("plot-axis-modified"), activity_points)
             .color(crate::colors::get_light_red())
             .width(1.5f32);
 
         // Render dual layout
         let half_height = (ui.available_height() - 40.0) / 2.0;
 
-        ui.label(
-            "Timeline views are dynamically linked; zooming/panning one will scroll the other.",
-        );
+        ui.label(t!("plot-time-hint"));
         ui.add_space(4.0);
 
         // 1. Top Plot: Cumulative Storage Growth
         let top_x = vec![egui_plot::AxisHints::new_x().formatter(x_formatter)];
         let top_y = vec![
             egui_plot::AxisHints::new_y()
-                .label("Disk Space")
+                .label(t!("plot-axis-space"))
                 .formatter(y_space_formatter),
         ];
         let plot_top = egui_plot::Plot::new("timeline_space_plot")
@@ -178,7 +178,7 @@ impl super::StatComponent for TemporalTimelineChart {
         let bottom_x = vec![egui_plot::AxisHints::new_x().formatter(x_formatter)];
         let bottom_y = vec![
             egui_plot::AxisHints::new_y()
-                .label("Files Modified")
+                .label(t!("plot-axis-modified"))
                 .formatter(|mark, _| {
                     crate::gui::explorer::format_with_commas(mark.value.max(0.0) as u64)
                 }),

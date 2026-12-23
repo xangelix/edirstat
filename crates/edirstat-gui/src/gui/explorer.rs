@@ -1284,7 +1284,7 @@ impl GuiApp {
 
                                 let trash_btn = draw_action_button(
                                     ui,
-                                    "♻ Move to Trash",
+                                    &t!("explorer-action-move-trash"),
                                     egui::Color32::from_rgb(234, 179, 8), // Yellow/Orange
                                     !is_scanning,
                                 );
@@ -1308,7 +1308,7 @@ impl GuiApp {
 
                                 let delete_btn = draw_action_button(
                                     ui,
-                                    "🗑 Permanently delete",
+                                    &format!("🗑 {}", t!("op-permanently-delete")),
                                     egui::Color32::from_rgb(239, 68, 68), // Red
                                     !is_scanning,
                                 );

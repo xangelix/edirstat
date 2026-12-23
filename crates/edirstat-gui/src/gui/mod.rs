@@ -752,7 +752,7 @@ impl GuiApp {
         let loaded = crate::snapshot::load_snapshot_full(&path)?;
         self.ingest_loaded_snapshot(loaded);
         let file_name = path.file_name().map_or_default(|s| s.to_string_lossy());
-        crate::gui::toast_success(format!("Loaded snapshot: {file_name}"));
+        crate::gui::toast_success(t!("toast-snapshot-loaded", { "name" => file_name.as_ref() }));
         self.current_scan_path = Some(path);
         Ok(())
     }
@@ -960,10 +960,10 @@ impl GuiApp {
         {
             let file_opt = FileDialog::new()
                 .add_filter(
-                    "eDirStat Compressed Snapshot (*.edst.zst)",
+                    format!("{} (*.edst.zst)", t!("file-dialog-compressed")),
                     &["edst.zst", "zst"],
                 )
-                .add_filter("eDirStat Uncompressed Snapshot (*.edst)", &["edst"])
+                .add_filter(format!("{} (*.edst)", t!("file-dialog-plain")), &["edst"])
                 .set_file_name(&default_name)
                 .save_file();
             if let Some(path) = file_opt {
@@ -971,18 +971,14 @@ impl GuiApp {
                 match save_snapshot(&snapshot.nodes, &snapshot.string_pool, &path, compress) {
                     Ok(()) => {
                         let file_name = path.file_name().map_or_default(|s| s.to_string_lossy());
-                        if compress {
-                            crate::gui::toast_success(format!(
-                                "Saved compressed snapshot: {file_name} (Zstandard)"
-                            ));
-                        } else {
-                            crate::gui::toast_success(format!(
-                                "Saved uncompressed snapshot: {file_name}"
-                            ));
-                        }
+                        crate::gui::toast_success(t!("toast-snapshot-saved", {
+                            "name" => file_name.as_ref()
+                        }));
                     }
                     Err(e) => {
-                        crate::gui::toast_error(format!("Failed to save snapshot: {e}"));
+                        crate::gui::toast_error(
+                            t!("toast-snapshot-save-failed", { "error" => e.to_string() }),
+                        );
                     }
                 }
             }
@@ -995,10 +991,10 @@ impl GuiApp {
             wasm_bindgen_futures::spawn_local(async move {
                 if let Some(handle) = rfd::AsyncFileDialog::new()
                     .add_filter(
-                        "eDirStat Compressed Snapshot (*.edst.zst)",
+                        format!("{} (*.edst.zst)", t!("file-dialog-compressed")),
                         &["edst.zst", "zst"],
                     )
-                    .add_filter("eDirStat Uncompressed Snapshot (*.edst)", &["edst"])
+                    .add_filter(format!("{} (*.edst)", t!("file-dialog-plain")), &["edst"])
                     .set_file_name(&default_name)
                     .save_file()
                     .await
@@ -1013,19 +1009,19 @@ impl GuiApp {
                     match result {
                         Ok(bytes) => {
                             if let Err(e) = handle.write(&bytes).await {
-                                crate::gui::toast_error(format!("Failed to save snapshot: {e}"));
-                            } else if compress {
-                                crate::gui::toast_success(format!(
-                                    "Saved compressed snapshot: {file_name} (Zstandard)"
-                                ));
+                                crate::gui::toast_error(
+                                    t!("toast-snapshot-save-failed", { "error" => e.to_string() }),
+                                );
                             } else {
-                                crate::gui::toast_success(format!(
-                                    "Saved uncompressed snapshot: {file_name}"
-                                ));
+                                crate::gui::toast_success(t!("toast-snapshot-saved", {
+                                    "name" => file_name.as_str()
+                                }));
                             }
                         }
                         Err(e) => {
-                            crate::gui::toast_error(format!("Failed to save snapshot: {e}"));
+                            crate::gui::toast_error(
+                                t!("toast-snapshot-save-failed", { "error" => e.to_string() }),
+                            );
                         }
                     }
                 }
@@ -1660,7 +1656,9 @@ impl GuiApp {
                 }
                 crate::gui::operations::AppCommand::LoadSnapshotBytes { name, bytes } => {
                     if let Err(e) = self.load_snapshot_bytes(&name, &bytes) {
-                        crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
+                        crate::gui::toast_error(
+                            t!("toast-snapshot-load-failed", { "error" => e.to_string() }),
+                        );
                     }
                 }
                 crate::gui::operations::AppCommand::RefreshSubtrees(dirs) => {
@@ -1706,59 +1704,27 @@ impl GuiApp {
                         } => {
                             if to_trash {
                                 if !successfully_deleted.is_empty() {
-                                    crate::gui::toast_success(format!(
-                                        "Moved {} item(s) to trash",
-                                        successfully_deleted.len()
-                                    ));
+                                    crate::gui::toast_success(
+                                        t!("toast-trashed", { "count" => successfully_deleted.len() }),
+                                    );
                                 }
                                 if !failures.is_empty() {
-                                    let perm_count =
-                                        failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                    if perm_count == failures.len() {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to move {} item(s) to trash (Permission Denied). Try running with elevated privileges.",
-                                            failures.len()
-                                        ));
-                                    } else if perm_count > 0 {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to move {} item(s) to trash ({} due to Permission Denied).",
-                                            failures.len(),
-                                            perm_count
-                                        ));
-                                    } else {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to move {} item(s) to trash",
-                                            failures.len()
-                                        ));
-                                    }
+                                    toast_failures(
+                                        &t!("toast-trash-failed", { "count" => failures.len() }),
+                                        &failures,
+                                    );
                                 }
                             } else {
                                 if !successfully_deleted.is_empty() {
-                                    crate::gui::toast_success(format!(
-                                        "Permanently deleted {} item(s)",
-                                        successfully_deleted.len()
-                                    ));
+                                    crate::gui::toast_success(
+                                        t!("toast-deleted", { "count" => successfully_deleted.len() }),
+                                    );
                                 }
                                 if !failures.is_empty() {
-                                    let perm_count =
-                                        failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                    if perm_count == failures.len() {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to delete {} item(s) (Permission Denied). Try running with elevated privileges.",
-                                            failures.len()
-                                        ));
-                                    } else if perm_count > 0 {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to delete {} item(s) ({} due to Permission Denied).",
-                                            failures.len(),
-                                            perm_count
-                                        ));
-                                    } else {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to delete {} item(s)",
-                                            failures.len()
-                                        ));
-                                    }
+                                    toast_failures(
+                                        &t!("toast-delete-failed", { "count" => failures.len() }),
+                                        &failures,
+                                    );
                                 }
                             }
 
@@ -1818,31 +1784,15 @@ impl GuiApp {
                             snapshot: op_snapshot,
                         } => {
                             if !successfully_linked.is_empty() {
-                                crate::gui::toast_success(format!(
-                                    "Successfully replaced {} duplicate(s) with hardlinks",
-                                    successfully_linked.len()
-                                ));
+                                crate::gui::toast_success(
+                                    t!("toast-hardlinked", { "count" => successfully_linked.len() }),
+                                );
                             }
                             if !failures.is_empty() {
-                                let perm_count =
-                                    failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                if perm_count == failures.len() {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to hardlink {} duplicate(s) (Permission Denied).",
-                                        failures.len()
-                                    ));
-                                } else if perm_count > 0 {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to hardlink {} duplicate(s) ({} due to Permission Denied).",
-                                        failures.len(),
-                                        perm_count
-                                    ));
-                                } else {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to hardlink {} duplicate(s)",
-                                        failures.len()
-                                    ));
-                                }
+                                toast_failures(
+                                    &t!("toast-link-failed", { "count" => failures.len() }),
+                                    &failures,
+                                );
                             }
 
                             if Arc::ptr_eq(snapshot, &op_snapshot)
@@ -1883,31 +1833,15 @@ impl GuiApp {
                             snapshot: op_snapshot,
                         } => {
                             if !successfully_linked.is_empty() {
-                                crate::gui::toast_success(format!(
-                                    "Successfully replaced {} duplicate(s) with softlinks",
-                                    successfully_linked.len()
-                                ));
+                                crate::gui::toast_success(
+                                    t!("toast-softlinked", { "count" => successfully_linked.len() }),
+                                );
                             }
                             if !failures.is_empty() {
-                                let perm_count =
-                                    failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                if perm_count == failures.len() {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to softlink {} duplicate(s) (Permission Denied).",
-                                        failures.len()
-                                    ));
-                                } else if perm_count > 0 {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to softlink {} duplicate(s) ({} due to Permission Denied).",
-                                        failures.len(),
-                                        perm_count
-                                    ));
-                                } else {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to softlink {} duplicate(s)",
-                                        failures.len()
-                                    ));
-                                }
+                                toast_failures(
+                                    &t!("toast-link-failed", { "count" => failures.len() }),
+                                    &failures,
+                                );
                             }
 
                             if Arc::ptr_eq(snapshot, &op_snapshot)
@@ -2847,12 +2781,12 @@ impl GuiApp {
     fn prompt_load_snapshot(&mut self, _ctx: &egui::Context) {
         let file = FileDialog::new()
             .add_filter(SNAPSHOT_FILTER.0, SNAPSHOT_FILTER.1)
-            .add_filter("All Files (*)", &["*"])
+            .add_filter(format!("{} (*)", t!("file-dialog-all")), &["*"])
             .pick_file();
         if let Some(path) = file
             && let Err(e) = self.load_snapshot_file(path)
         {
-            crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
+            crate::gui::toast_error(t!("toast-snapshot-load-failed", { "error" => e.to_string() }));
         }
     }
 
@@ -2864,7 +2798,7 @@ impl GuiApp {
         wasm_bindgen_futures::spawn_local(async move {
             if let Some(handle) = rfd::AsyncFileDialog::new()
                 .add_filter(SNAPSHOT_FILTER.0, SNAPSHOT_FILTER.1)
-                .add_filter("All Files (*)", &["*"])
+                .add_filter(format!("{} (*)", t!("file-dialog-all")), &["*"])
                 .pick_file()
                 .await
             {
@@ -3299,17 +3233,29 @@ impl GuiApp {
     }
 }
 
-fn get_op_hover_color(op_name: &str) -> egui::Color32 {
-    match op_name {
-        "Up One Level" => egui::Color32::from_rgb(59, 130, 246), // Blue
-        "Refresh Entire Scan" => egui::Color32::from_rgb(16, 185, 129), // Emerald Green
-        "Refresh Directory" => egui::Color32::from_rgb(34, 197, 94), // Green
-        "Open in File Manager" => egui::Color32::from_rgb(245, 158, 11), // Orange/Amber
-        "Open Terminal Here" => egui::Color32::from_rgb(6, 182, 212), // Cyan/Teal
-        "Copy Path" | "Copy Name" => egui::Color32::from_rgb(139, 92, 246), // Purple
-        "Move to Trash" => egui::Color32::from_rgb(234, 179, 8), // Yellow/Orange
-        "Permanently Delete" => egui::Color32::from_rgb(239, 68, 68), // Red
-        _ => egui::Color32::from_rgb(96, 165, 250),              // Default light blue
+/// An operation's color, by its icon: its name is another one in every language.
+fn get_op_hover_color(icon: &str) -> egui::Color32 {
+    match icon {
+        "⏶" => egui::Color32::from_rgb(59, 130, 246), // Up one level: blue
+        "🔁" => egui::Color32::from_rgb(16, 185, 129), // Refresh the scan: emerald
+        "🔄" => egui::Color32::from_rgb(34, 197, 94), // Refresh a folder: green
+        "🗁" => egui::Color32::from_rgb(245, 158, 11), // File manager: amber
+        "💻" => egui::Color32::from_rgb(6, 182, 212), // Terminal: cyan
+        "📎" | "📋" => egui::Color32::from_rgb(139, 92, 246), // Copy: violet
+        "♻" => egui::Color32::from_rgb(234, 179, 8),  // Trash: yellow
+        "🗑" => egui::Color32::from_rgb(239, 68, 68),  // Delete: red
+        _ => egui::Color32::from_rgb(96, 165, 250),   // Light blue
+    }
+}
+
+/// Reports what an operation couldn't do, and whether elevated privileges would help.
+fn toast_failures(message: &str, failures: &[(String, String, bool)]) {
+    let denied = failures.iter().filter(|(_, _, denied)| *denied).count();
+    if denied == 0 {
+        crate::gui::toast_error(message);
+    } else {
+        let denied = t!("toast-permission-denied", { "count" => denied });
+        crate::gui::toast_error(format!("{message}\n{denied}"));
     }
 }
 
@@ -3437,7 +3383,7 @@ fn render_custom_op_button_scaled(
     reason: &str,
     scale: f32,
 ) -> egui::Response {
-    let hover_color = get_op_hover_color(name);
+    let hover_color = get_op_hover_color(icon);
 
     ui.add_enabled_ui(enabled, |ui| {
         let mut response = ui
@@ -3645,6 +3591,18 @@ pub fn load_snapshot_from_js(bytes: &[u8], display_name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn operations_have_their_colors_in_every_language() {
+        let default = get_op_hover_color("");
+        let ops: [&dyn egui_table_kit::operations::TableOperation; 2] = [
+            &crate::gui::operations::TrashSelectedOp::new(std::sync::mpsc::channel().0),
+            &crate::gui::operations::DeleteSelectedOp::new(std::sync::mpsc::channel().0),
+        ];
+        for op in ops {
+            assert_ne!(get_op_hover_color(op.icon()), default, "{}", op.icon());
+        }
+    }
 
     #[test]
     fn a_tab_for_every_visualizer_a_platform_has() {

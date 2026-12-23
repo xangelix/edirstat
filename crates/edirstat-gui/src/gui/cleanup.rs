@@ -122,11 +122,10 @@ struct CleanupRow {
     /// snapshot — enforced by the render path before any row is built).
     node_index: u32,
     tier: CleanupTier,
-    /// Rule title; rules carry English `&'static str` display data by design
-    /// (same precedent as the hardcoded-English deletion toasts).
-    title: &'static str,
+    /// What the directory holds.
+    title: Cow<'static, str>,
     /// What it costs to get the data back (button/tooltip text).
-    hint: &'static str,
+    hint: Cow<'static, str>,
     /// Full path of the flagged directory.
     path: String,
     size_str: String,
@@ -219,8 +218,11 @@ impl TableProvider for CleanupTableProvider<'_> {
         };
         let cell: TableCell<'_> = match col_index {
             0 => (Cow::Owned(tier_label(row.tier).into_owned()), None),
-            // Hover carries the restore hint; the title itself is static English.
-            1 => (Cow::Borrowed(row.title), Some(Cow::Borrowed(row.hint))),
+            // Hover carries the restore hint.
+            1 => (
+                Cow::Borrowed(row.title.as_ref()),
+                Some(Cow::Borrowed(row.hint.as_ref())),
+            ),
             2 => (
                 Cow::Borrowed(row.path.as_str()),
                 Some(Cow::Borrowed(row.path.as_str())),
@@ -291,7 +293,7 @@ impl TableProvider for CleanupTableProvider<'_> {
             0 => self.sort_rows(active_rows, ascending, |a, b| {
                 Self::tier_rank(a).cmp(&Self::tier_rank(b))
             }),
-            1 => self.sort_rows(active_rows, ascending, |a, b| a.title.cmp(b.title)),
+            1 => self.sort_rows(active_rows, ascending, |a, b| a.title.cmp(&b.title)),
             2 => self.sort_rows(active_rows, ascending, |a, b| a.path.cmp(&b.path)),
             3 => self.sort_rows(active_rows, ascending, |a, b| a.sort_size.cmp(&b.sort_size)),
             4 => self.sort_rows(active_rows, ascending, |a, b| {
@@ -309,6 +311,56 @@ fn tier_label(tier: CleanupTier) -> Cow<'static, str> {
         CleanupTier::Regenerable => t!("cleanup-tier-regenerable"),
         CleanupTier::ToolMediated => t!("cleanup-tier-tool"),
     }
+}
+
+/// What a rule's directories hold, in the interface's language. The rules themselves are in
+/// English, for programs.
+fn rule_title(rule: &crate::cleanup::CleanupRule) -> Option<Cow<'static, str>> {
+    let cache = |name: &'static str| t!("cleanup-what-cache", { "name" => name });
+    Some(match rule.id {
+        "rust-target" => t!("cleanup-what-rust"),
+        "node-modules" => t!("cleanup-what-node"),
+        "python-venv" => t!("cleanup-what-venv"),
+        "thumbnail-cache" => t!("cleanup-what-thumbnails"),
+        "systemd-journal" => t!("cleanup-what-journal"),
+        "cargo-registry" => cache("Cargo"),
+        "pip-cache" => cache("pip"),
+        "uv-cache" => cache("uv"),
+        "go-build-cache" => cache("Go build"),
+        "go-module-cache" => cache("Go module"),
+        "npm-cache" => cache("npm"),
+        "yarn-cache" => cache("Yarn"),
+        "pnpm-store" => cache("pnpm"),
+        "gradle-cache" => cache("Gradle"),
+        "maven-cache" => cache("Maven"),
+        "ccache" => cache("ccache"),
+        "pacman-cache" => cache("pacman"),
+        "paru-cache" => cache("paru"),
+        "yay-cache" => cache("yay"),
+        "apt-cache" => cache("APT"),
+        "dnf-cache" => cache("DNF"),
+        _ => return None,
+    })
+}
+
+/// What it takes to get a rule's directories back, in the interface's language.
+fn rule_hint(rule: &crate::cleanup::CleanupRule) -> Option<Cow<'static, str>> {
+    let command = |command: &'static str| t!("cleanup-hint-command", { "command" => command });
+    Some(match rule.id {
+        "rust-target" => command("cargo build"),
+        "node-modules" => command("npm install"),
+        "go-build-cache" => command("go build"),
+        "go-module-cache" => command("go mod download"),
+        "python-venv" => t!("cleanup-hint-venv"),
+        "ccache" | "thumbnail-cache" | "xcode-derived-data" => t!("cleanup-hint-rebuild"),
+        "pacman-cache" | "paru-cache" | "yay-cache" => t!("cleanup-hint-packages"),
+        "systemd-journal" => t!("cleanup-hint-journal"),
+        "cargo-registry" | "pip-cache" | "uv-cache" | "npm-cache" | "yarn-cache" | "pnpm-store"
+        | "gradle-cache" | "maven-cache" | "apt-cache" | "dnf-cache" => {
+            t!("cleanup-hint-download")
+        }
+        _ => return None,
+    })
 }
 
 #[must_use]
@@ -650,8 +702,9 @@ impl super::GuiApp {
                 CleanupRow {
                     node_index: finding.node_index,
                     tier: finding.rule.tier,
-                    title: finding.rule.title,
-                    hint: finding.rule.restore_hint,
+                    title: rule_title(finding.rule).unwrap_or(Cow::Borrowed(finding.rule.title)),
+                    hint: rule_hint(finding.rule)
+                        .unwrap_or(Cow::Borrowed(finding.rule.restore_hint)),
                     path: snapshot.get_full_path(finding.node_index),
                     size_str: format_size(finding.size),
                     age_str,
@@ -731,8 +784,8 @@ mod tests {
             CleanupRow {
                 node_index: 0,
                 tier: CleanupTier::ToolMediated,
-                title: "systemd journal logs",
-                hint: "Vacuums journal files down to 100 MB.",
+                title: "systemd journal logs".into(),
+                hint: "Vacuums journal files down to 100 MB.".into(),
                 path: "/var/log/journal".to_string(),
                 size_str: "4 MB".to_string(),
                 age_str: "Recent".to_string(),
@@ -743,8 +796,8 @@ mod tests {
             CleanupRow {
                 node_index: 1,
                 tier: CleanupTier::Regenerable,
-                title: "Rust build artifacts",
-                hint: "Rebuilt with `cargo build`.",
+                title: "Rust build artifacts".into(),
+                hint: "Rebuilt with `cargo build`.".into(),
                 path: "/home/user/project/target".to_string(),
                 size_str: "50 MB".to_string(),
                 age_str: "400 days".to_string(),
@@ -820,5 +873,14 @@ mod tests {
         );
         assert!(rows[0].command.is_some());
         assert!(rows[1].command.is_none());
+    }
+
+    #[test]
+    fn every_rule_has_words_of_its_own() {
+        for rule in crate::cleanup::rules() {
+            // Xcode's folder has only the one name
+            let named = rule_title(rule).is_some() || rule.id == "xcode-derived-data";
+            assert!(named && rule_hint(rule).is_some(), "{}", rule.id);
+        }
     }
 }

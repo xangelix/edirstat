@@ -1,3 +1,5 @@
+use fluent_zero::t;
+
 pub struct FileAgeSizeScatterChart {
     pub top_files: Vec<(u32, u64)>, // (node_idx, size)
     pub max_timestamp: u32,
@@ -73,7 +75,7 @@ impl super::StatComponent for FileAgeSizeScatterChart {
 
         if self.top_files.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label("No file data available to plot.");
+                ui.label(t!("plot-no-files"));
             });
             return;
         }
@@ -116,14 +118,14 @@ impl super::StatComponent for FileAgeSizeScatterChart {
             }
         };
 
-        let x_axes = vec![egui_plot::AxisHints::new_x().label("File Age (Days unmodified)")];
+        let x_axes = vec![egui_plot::AxisHints::new_x().label(t!("plot-axis-age"))];
         let y_axes = vec![
             egui_plot::AxisHints::new_y()
-                .label("File Size (Logarithmic)")
+                .label(t!("plot-axis-size"))
                 .formatter(y_formatter),
         ];
 
-        let points = egui_plot::Points::new("Top 5,000 Space Hogs", plot_points)
+        let points = egui_plot::Points::new(t!("plot-top-files"), plot_points)
             .radius(2.0f32)
             .color(crate::colors::get_plot_data());
 
@@ -200,12 +202,9 @@ impl super::StatComponent for FileAgeSizeScatterChart {
                     .show(|ui| {
                         ui.style_mut().wrap_mode = Some(eframe::egui::TextWrapMode::Extend);
                         let cleaned_path = crate::arena::clean_unc_path(&path_str);
-                        ui.label(format!("📄 Path: {cleaned_path}"));
-                        ui.label(format!(
-                            "💾 {} {size_str}",
-                            fluent_zero::t!("explorer-grid-size")
-                        ));
-                        ui.label(format!("⏳ Age: {age_days} days unmodified"));
+                        ui.label(format!("📄 {cleaned_path}"));
+                        ui.label(format!("💾 {} {size_str}", t!("explorer-grid-size")));
+                        ui.label(format!("⏳ {}: {age_days}", t!("plot-axis-age")));
                     });
                 }
             }
