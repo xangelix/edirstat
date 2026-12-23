@@ -9,9 +9,12 @@ use fluent_zero::t;
 use super::{GuiApp, LayoutMode, PlotType, VisMode, explorer, fonts::semibold, shortcuts, theme};
 use crate::arena::FileArenaSnapshot;
 
-/// The height of the header and of the toolbar.
+/// The height of the header, and of the buttons in it: slim, as it is there all the time.
+const HEADER_HEIGHT: f32 = 34.0;
+const HEADER_CONTROL_HEIGHT: f32 = 26.0;
+/// The height of the toolbar.
 pub const BAR_HEIGHT: f32 = 48.0;
-/// The height of the buttons and the filter in them.
+/// The height of the buttons and the filter in it.
 pub const CONTROL_HEIGHT: f32 = 32.0;
 const CONTROL_RADIUS: u8 = 7;
 /// The height of the row with the visualizers' tabs.
@@ -48,6 +51,13 @@ fn flat_buttons(ui: &mut egui::Ui) {
             widget.bg_stroke = Stroke::NONE;
         }
     }
+}
+
+/// [`flat_buttons`] for the header.
+fn header_buttons(ui: &mut egui::Ui) {
+    flat_buttons(ui);
+    ui.spacing_mut().button_padding = vec2(7.0, 2.0);
+    ui.spacing_mut().interact_size.y = HEADER_CONTROL_HEIGHT;
 }
 
 /// A short line between groups of controls.
@@ -152,7 +162,7 @@ impl GuiApp {
     ) {
         let panel = egui::Panel::top("top_panel")
             .frame(bar_frame())
-            .exact_size(BAR_HEIGHT);
+            .exact_size(HEADER_HEIGHT);
         panel.show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
@@ -164,7 +174,7 @@ impl GuiApp {
                     egui::Image::new(egui::include_image!(
                         "../../assets/img/icon-transparent.png"
                     ))
-                    .max_height(24.0),
+                    .max_height(20.0),
                 );
                 // The logo's own lettering; "Dir" is white on dark themes and dark on light
                 let wordmark = if theme::get_current_theme() == theme::AppTheme::Light {
@@ -174,18 +184,16 @@ impl GuiApp {
                 };
                 ui.add(
                     egui::Image::new(wordmark)
-                        .max_height(17.0)
+                        .max_height(15.0)
                         .alt_text("eDirStat"),
                 );
-                ui.add_space(4.0);
 
                 ui.scope(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    flat_buttons(ui);
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    header_buttons(ui);
                     self.draw_menus(ui, snapshot);
                 });
                 divider(ui);
-                ui.add_space(4.0);
 
                 let (status, status_color) = self.scan_status(is_scanning);
                 let status_width = super::text_width(ui, &status) + 24.0;
@@ -214,7 +222,7 @@ impl GuiApp {
         let (scan, save, load) = (t!("new-scan"), t!("save-snapshot"), t!("load-snapshot"));
         let names: f32 = [&scan, &save, &load]
             .iter()
-            .map(|label| super::text_width(ui, label) + 38.0)
+            .map(|label| super::text_width(ui, label) + 24.0)
             .sum();
         let with_names = ui.available_width() >= names + status_width + 110.0;
 
@@ -223,8 +231,8 @@ impl GuiApp {
             let has_scanner = self.scanner.is_some();
             let res = ui
                 .add_enabled_ui(has_scanner, |ui| {
-                    ui.spacing_mut().button_padding = vec2(13.0, 4.0);
-                    self.draw_scan_button(ui, vec2(0.0, CONTROL_HEIGHT));
+                    ui.spacing_mut().button_padding = vec2(9.0, 2.0);
+                    self.draw_scan_button(ui, vec2(0.0, HEADER_CONTROL_HEIGHT));
                 })
                 .response;
             if !has_scanner {
@@ -233,8 +241,8 @@ impl GuiApp {
         }
 
         ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            flat_buttons(ui);
+            ui.spacing_mut().item_spacing.x = 2.0;
+            header_buttons(ui);
             let button = |label: &str| {
                 let label = if with_names { label } else { icon_of(label) };
                 egui::Button::new(label.to_owned()).wrap_mode(egui::TextWrapMode::Extend)
@@ -337,7 +345,7 @@ impl GuiApp {
     /// scan bring the treemap back to them.
     fn draw_scan_path(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
         const GAP: f32 = 5.0;
-        const ARROW: f32 = 10.0;
+        const ARROW: f32 = 11.0;
         let (path, crumbs) = self.scan_path(snapshot);
         let room = ui.available_width() - 16.0;
         if crumbs.is_empty() || room < 60.0 {
@@ -368,7 +376,7 @@ impl GuiApp {
             ui.spacing_mut().item_spacing.x = GAP;
             let arrow = |ui: &mut egui::Ui| {
                 ui.add(egui::Label::new(
-                    RichText::new("⏵").size(ARROW - 1.0).weak(),
+                    RichText::new("⏵").size(ARROW - 2.0).weak(),
                 ));
             };
             let mut target = None;
@@ -376,7 +384,7 @@ impl GuiApp {
                 let hidden = &crumbs[..first];
                 if hidden.iter().any(|crumb| crumb.node.is_some()) {
                     ui.scope(|ui| {
-                        flat_buttons(ui);
+                        header_buttons(ui);
                         ui.spacing_mut().button_padding.x = 3.0;
                         ui.menu_button("…", |ui| {
                             for crumb in hidden.iter().filter(|crumb| crumb.node.is_some()) {
