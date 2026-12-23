@@ -16,6 +16,7 @@ monospace-paths = 🅰 고정폭 경로
 highlight-duplicates = ✨ 중복 강조 표시
 treemap-borders = 🔳 트리맵 테두리
 treemap-style =  트리맵 스타일
+treemap-classic = 클래식
 treemap-style-flat = 단색
 treemap-style-vertical = 세로 그라데이션
 treemap-style-offset-vertical = 오프셋 세로 그라데이션

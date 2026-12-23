@@ -120,7 +120,9 @@ pub struct GuiApp {
     /// panel (e.g. a host app's back/navigation button). `None` for the
     /// standalone app.
     pub top_panel_prefix: Option<TopPanelPrefix>,
-    pub(crate) treemap_style: stats::treemap::TreemapStyle,
+    pub(crate) classic_treemap: bool,
+    pub(crate) classic_treemap_style: stats::treemap::TreemapStyle,
+    pub(crate) labeled_treemap_style: stats::treemap::TreemapStyle,
     pub(crate) left_panel_collapsed: bool,
     pub(crate) right_panel_collapsed: bool,
 
@@ -531,7 +533,9 @@ impl GuiApp {
             treemap_borders: prefs.treemap_borders,
             theme: prefs.theme,
             top_panel_prefix: None,
-            treemap_style: prefs.treemap_style,
+            classic_treemap: prefs.classic_treemap,
+            classic_treemap_style: prefs.classic_treemap_style,
+            labeled_treemap_style: prefs.labeled_treemap_style,
             left_panel_collapsed: false,
             right_panel_collapsed: false,
             filter_case_sensitive: false,
@@ -1020,6 +1024,15 @@ impl GuiApp {
     /// Renders the "New Scan" button (with an attention pulse while no snapshot
     /// is loaded) and handles opening the scan options modal. Only called when
     /// a native scanner backend is present.
+    /// The style of the treemap on show: the classic one and the labeled one each have their own.
+    const fn treemap_style_mut(&mut self) -> &mut stats::treemap::TreemapStyle {
+        if self.classic_treemap {
+            &mut self.classic_treemap_style
+        } else {
+            &mut self.labeled_treemap_style
+        }
+    }
+
     /// Gives the scan's largest extensions their colors, when its extension stats changed (or, to
     /// settle them, without `keep`ing the colors they have).
     fn rank_extensions(&mut self, keep: bool) {
@@ -1214,7 +1227,12 @@ impl GuiApp {
             .unwrap_or("");
         let display_name = if node_idx == 0 {
             let cleaned = crate::arena::clean_unc_path(raw_name);
-            format!("🏠 {cleaned}")
+            // Zoomed in, the folders on the way need the room more than the root's whole path
+            let name = std::path::Path::new(cleaned.as_ref())
+                .file_name()
+                .filter(|_| !is_current)
+                .map_or_else(|| cleaned.clone(), std::ffi::OsStr::to_string_lossy);
+            format!("🏠 {name}")
         } else {
             raw_name.to_string()
         };
@@ -1358,9 +1376,14 @@ impl GuiApp {
                     );
 
                     if !snapshot.nodes.is_empty() {
-                        ui.add_space(4.0);
+                        ui.toggle_value(&mut self.classic_treemap, t!("treemap-classic"));
+                        // Parts of the frame already drawn have extensions' colors too
+                        if self.classic_treemap != theme::is_classic_treemap() {
+                            theme::set_classic_treemap(self.classic_treemap);
+                            ui.ctx().request_repaint();
+                        }
+                        self.treemap_chart.style = *self.treemap_style_mut();
                         ui.separator();
-                        ui.add_space(4.0);
                         self.draw_treemap_zoom_controls(ui, snapshot);
                     }
                 }
@@ -1944,6 +1967,7 @@ impl eframe::App for GuiApp {
         let snapshot_ptr = std::sync::Arc::as_ptr(&snapshot.nodes) as usize;
 
         self.rank_extensions(true);
+        theme::set_classic_treemap(self.classic_treemap);
 
         // Escape: always allowed to dismiss active modal or clear search focus/query
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -2251,6 +2275,8 @@ impl eframe::App for GuiApp {
                     ui.checkbox(&mut self.trash_confirmation, t!("trash-confirmation"));
 
                     ui.menu_button(t!("treemap-style"), |ui| {
+                        ui.checkbox(&mut self.classic_treemap, t!("treemap-classic"));
+                        ui.separator();
                         let styles = [
                             (
                                 stats::treemap::TreemapStyle::Flat,
@@ -2274,9 +2300,14 @@ impl eframe::App for GuiApp {
                             ),
                         ];
                         for (style, label) in styles {
-                            let is_selected = self.treemap_style == style;
-                            if ui.selectable_label(is_selected, label).clicked() {
-                                self.treemap_style = style;
+                            if self.classic_treemap
+                                && !stats::treemap::TreemapStyle::CLASSIC.contains(&style)
+                            {
+                                continue;
+                            }
+                            let current = self.treemap_style_mut();
+                            if ui.selectable_label(*current == style, label).clicked() {
+                                *current = style;
                                 ui.close_kind(egui::UiKind::Menu);
                             }
                         }
@@ -2689,7 +2720,9 @@ impl eframe::App for GuiApp {
             trash_confirmation: self.trash_confirmation,
             treemap_borders: self.treemap_borders,
             theme: self.theme,
-            treemap_style: self.treemap_style,
+            classic_treemap: self.classic_treemap,
+            classic_treemap_style: self.classic_treemap_style,
+            labeled_treemap_style: self.labeled_treemap_style,
             locale: self.locale_preference,
         };
 
@@ -2914,7 +2947,6 @@ impl GuiApp {
                             deduplicator_results: Some(&self.deduplicator_results),
                         };
                         self.treemap_chart.draw_borders = self.treemap_borders;
-                        self.treemap_chart.style = self.treemap_style;
                         self.treemap_chart.render(ui, snapshot, &mut context);
 
                         if self.treemap_chart.zoom_root != 0
@@ -3166,7 +3198,6 @@ impl GuiApp {
                                 deduplicator_results: Some(&self.deduplicator_results),
                             };
                             self.treemap_chart.draw_borders = self.treemap_borders;
-                            self.treemap_chart.style = self.treemap_style;
                             self.treemap_chart.render(ui, snapshot, &mut context);
 
                             if self.treemap_chart.zoom_root != 0

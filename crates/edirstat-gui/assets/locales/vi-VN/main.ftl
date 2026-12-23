@@ -16,6 +16,7 @@ monospace-paths = 🅰 Đường dẫn đơn cách
 highlight-duplicates = ✨ Tô sáng tệp trùng lặp
 treemap-borders = 🔳 Viền treemap
 treemap-style =  Kiểu treemap
+treemap-classic = Cổ điển
 treemap-style-flat = Phẳng
 treemap-style-vertical = Chuyển màu dọc
 treemap-style-offset-vertical = Chuyển màu dọc lệch

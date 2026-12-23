@@ -16,6 +16,7 @@ monospace-paths = 🅰 Percorsi a spaziatura fissa
 highlight-duplicates = ✨ Evidenzia duplicati
 treemap-borders = 🔳 Bordi della treemap
 treemap-style =  Stile della treemap
+treemap-classic = Classico
 treemap-style-flat = Piatto
 treemap-style-vertical = Gradiente verticale
 treemap-style-offset-vertical = Gradiente verticale sfalsato

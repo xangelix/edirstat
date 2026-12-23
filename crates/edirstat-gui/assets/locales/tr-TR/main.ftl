@@ -16,6 +16,7 @@ monospace-paths = 🅰 Eş aralıklı yollar
 highlight-duplicates = ✨ Yinelenenleri vurgula
 treemap-borders = 🔳 Treemap kenarlıkları
 treemap-style =  Treemap stili
+treemap-classic = Klasik
 treemap-style-flat = Düz
 treemap-style-vertical = Dikey geçiş
 treemap-style-offset-vertical = Kaydırılmış dikey geçiş

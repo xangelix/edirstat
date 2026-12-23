@@ -16,6 +16,7 @@ monospace-paths = 🅰 मोनोस्पेस पथ
 highlight-duplicates = ✨ डुप्लिकेट हाइलाइट करें
 treemap-borders = 🔳 ट्रीमैप बॉर्डर
 treemap-style =  ट्रीमैप शैली
+treemap-classic = क्लासिक
 treemap-style-flat = सपाट
 treemap-style-vertical = ऊर्ध्वाधर ग्रेडिएंट
 treemap-style-offset-vertical = ऑफ़सेट ऊर्ध्वाधर ग्रेडिएंट

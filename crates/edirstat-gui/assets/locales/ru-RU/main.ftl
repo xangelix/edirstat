@@ -16,6 +16,7 @@ monospace-paths = 🅰 Моноширинные пути
 highlight-duplicates = ✨ Подсветка дубликатов
 treemap-borders = 🔳 Границы древовидной карты
 treemap-style =  Стиль древовидной карты
+treemap-classic = Классический
 treemap-style-flat = Плоский
 treemap-style-vertical = Вертикальный градиент
 treemap-style-offset-vertical = Смещенный вертикальный градиент

@@ -16,6 +16,7 @@ monospace-paths = 🅰 مسارات بخط أحادي المسافة
 highlight-duplicates = ✨ تمييز الملفات المكررة
 treemap-borders = 🔳 حدود الخريطة الشجرية
 treemap-style =  نمط الخريطة الشجرية
+treemap-classic = كلاسيكي
 treemap-style-flat = مسطح
 treemap-style-vertical = تدرج عمودي
 treemap-style-offset-vertical = تدرج عمودي مُزاح

@@ -16,6 +16,7 @@ monospace-paths = 🅰 Polices à espacement fixe
 highlight-duplicates = ✨ Mettre en évidence les doublons
 treemap-borders = 🔳 Bordures de la treemap
 treemap-style =  Style de la treemap
+treemap-classic = Classique
 treemap-style-flat = Plat
 treemap-style-vertical = Dégradé vertical
 treemap-style-offset-vertical = Dégradé vertical décalé

@@ -16,6 +16,7 @@ monospace-paths = 🅰 等幅パス
 highlight-duplicates = ✨ 重複を強調表示
 treemap-borders = 🔳 ツリーマップの境界線
 treemap-style =  ツリーマップのスタイル
+treemap-classic = クラシック
 treemap-style-flat = フラット
 treemap-style-vertical = 垂直グラデーション
 treemap-style-offset-vertical = オフセット垂直グラデーション

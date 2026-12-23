@@ -16,6 +16,7 @@ monospace-paths = 🅰 Ścieżki o stałej szerokości
 highlight-duplicates = ✨ Wyróżnij duplikaty
 treemap-borders = 🔳 Obramowania mapy drzewa
 treemap-style =  Styl mapy drzewa
+treemap-classic = Klasyczny
 treemap-style-flat = Płaski
 treemap-style-vertical = Gradient pionowy
 treemap-style-offset-vertical = Przesunięty gradient pionowy

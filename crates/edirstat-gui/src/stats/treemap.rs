@@ -84,6 +84,16 @@ pub struct TreemapChart {
     last_color_generation: u64,
 }
 
+impl TreemapStyle {
+    /// The styles the classic treemap has always had.
+    pub const CLASSIC: [Self; 4] = [
+        Self::VerticalGradient,
+        Self::OffsetVerticalGradient,
+        Self::DiagonalGradient,
+        Self::Cushion,
+    ];
+}
+
 impl TreemapChart {
     #[must_use]
     pub fn new() -> Self {
@@ -213,12 +223,13 @@ impl StatComponent for TreemapChart {
             if snapshot_ptr != self.last_snapshot_ptr {
                 self.dominant.borrow_mut().clear();
             }
+            let classic = colors::is_classic_treemap();
             let mut blocks = Vec::new();
             let headers = if snapshot.nodes.is_empty() {
                 Vec::new()
             } else {
                 let config = TreemapConfig {
-                    folders: Some(FolderLooks {
+                    folders: (!classic).then(|| FolderLooks {
                         headers: RefCell::default(),
                         dominant: &self.dominant,
                     }),
@@ -235,13 +246,18 @@ impl StatComponent for TreemapChart {
                 blocks.truncate(TRUNCATE_DEPTH);
             }
 
-            self.labels = block_labels(snapshot, &blocks);
-            self.folder_blocks = blocks
-                .iter()
-                .filter(|block| snapshot.nodes[block.node_idx as usize].is_directory())
-                .map(|block| block.rect)
-                .filter(|rect| rect.width() > 24.0 && rect.height() > 24.0)
-                .collect();
+            if classic {
+                self.labels.clear();
+                self.folder_blocks.clear();
+            } else {
+                self.labels = block_labels(snapshot, &blocks);
+                self.folder_blocks = blocks
+                    .iter()
+                    .filter(|block| snapshot.nodes[block.node_idx as usize].is_directory())
+                    .map(|block| block.rect)
+                    .filter(|rect| rect.width() > 24.0 && rect.height() > 24.0)
+                    .collect();
+            }
             self.headers = headers;
             self.cached_blocks = blocks;
             self.last_color_generation = colors::color_generation();
@@ -251,7 +267,12 @@ impl StatComponent for TreemapChart {
         }
 
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, colors::get_bg_panel());
+        let background = if colors::is_classic_treemap() {
+            Color32::BLACK
+        } else {
+            colors::get_bg_panel()
+        };
+        painter.rect_filled(rect, 0.0, background);
         let mut hovered_block = None;
         let hover_pos = response.hover_pos();
 

@@ -113,6 +113,9 @@ thread_local! {
     static EXTENSION_RANKS: RefCell<[Option<String>; EXTENSION_COLORS.len()]> =
         const { RefCell::new([const { None }; EXTENSION_COLORS.len()]) };
 
+    /// Whether extensions have the classic treemap's colors ([`set_classic_treemap`]).
+    static CLASSIC_TREEMAP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+
     /// Counts the changes to the colors of extensions and folders.
     static COLOR_GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -363,6 +366,61 @@ pub fn get_treemap_dir_color(name: &str) -> Color32 {
     }
 }
 
+/// Switches the treemap, and the colors of extensions everywhere, to the classic look or back:
+/// a color for each extension, folders in browns, no names and no ranking.
+pub fn set_classic_treemap(classic: bool) {
+    if CLASSIC_TREEMAP.with(|c| c.replace(classic)) != classic {
+        clear_color_cache();
+    }
+}
+
+/// Whether the treemap has its classic look.
+#[must_use]
+pub fn is_classic_treemap() -> bool {
+    CLASSIC_TREEMAP.with(std::cell::Cell::get)
+}
+
+/// A lowercase extension's color in the classic treemap.
+fn classic_color(ext: &str) -> Color32 {
+    match ext {
+        "rs" => Color32::from_rgb(239, 68, 68),
+        "toml" => Color32::from_rgb(59, 130, 246),
+        "git" | "gitignore" => Color32::from_rgb(107, 114, 128),
+        "js" | "ts" => Color32::from_rgb(234, 179, 8),
+        "json" | "yaml" => Color32::from_rgb(168, 85, 247),
+        "html" | "css" => Color32::from_rgb(249, 115, 22),
+        "py" => Color32::from_rgb(16, 185, 129),
+        "c" | "cpp" | "h" => Color32::from_rgb(6, 182, 212),
+        "zip" | "tar" | "gz" => Color32::from_rgb(236, 72, 153),
+        "mp3" | "wav" | "flac" => Color32::from_rgb(14, 165, 233),
+        "mp4" | "mkv" | "avi" => Color32::from_rgb(20, 184, 166),
+        crate::arena::NO_EXTENSION => match get_current_theme() {
+            AppTheme::Dark => Color32::from_rgb(80, 90, 125),
+            AppTheme::HighContrast => Color32::from_gray(180),
+            AppTheme::Light => Color32::from_rgb(70, 80, 115),
+        },
+        _ => hashed_color(ext, 0.75, 0.55),
+    }
+}
+
+/// A stable color for a lowercase extension, its hue from the name's hash.
+fn hashed_color(ext: &str, saturation: f32, value: f32) -> Color32 {
+    COLOR_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(&color) = cache.get(ext) {
+            return color;
+        }
+        let hash = ext.bytes().fold(5381u32, |hash, b| {
+            (hash << 5).wrapping_add(hash).wrapping_add(u32::from(b))
+        });
+        #[allow(clippy::cast_precision_loss)]
+        let hue = (hash % 360) as f32 / 360.0;
+        let color = Color32::from(egui::epaint::Hsva::new(hue, saturation, value, 1.0));
+        cache.insert(ext.to_owned(), color);
+        color
+    })
+}
+
 /// The color of every extension outside the ranked ones.
 #[must_use]
 pub fn get_ext_other_color() -> Color32 {
@@ -421,6 +479,9 @@ fn ranked_color(ext: &str) -> Option<Color32> {
 /// for the scan's largest extensions ([`rank_extensions`]), one gray for all others.
 #[must_use]
 pub fn get_color_for_extension(ext: &str) -> Color32 {
+    if is_classic_treemap() {
+        return with_lowercase_ext(ext, classic_color);
+    }
     with_lowercase_ext(ext, ranked_color).unwrap_or_else(get_ext_other_color)
 }
 
@@ -429,26 +490,15 @@ pub fn get_color_for_extension(ext: &str) -> Color32 {
 #[must_use]
 pub fn get_plot_color_for_extension(ext: &str) -> Color32 {
     with_lowercase_ext(ext, |ext| {
-        if let Some(color) = ranked_color(ext) {
-            return color;
+        if is_classic_treemap() {
+            return classic_color(ext);
         }
-        if ext == crate::arena::NO_EXTENSION {
-            return get_ext_other_color();
-        }
-        COLOR_CACHE.with(|cache| {
-            let mut cache = cache.borrow_mut();
-            if let Some(&color) = cache.get(ext) {
-                return color;
+        ranked_color(ext).unwrap_or_else(|| {
+            if ext == crate::arena::NO_EXTENSION {
+                get_ext_other_color()
+            } else {
+                hashed_color(ext, 0.45, 0.45)
             }
-            // A stable hue from the name's hash
-            let hash = ext.bytes().fold(5381u32, |hash, b| {
-                (hash << 5).wrapping_add(hash).wrapping_add(u32::from(b))
-            });
-            #[allow(clippy::cast_precision_loss)]
-            let hue = (hash % 360) as f32 / 360.0;
-            let color = Color32::from(egui::epaint::Hsva::new(hue, 0.45, 0.45, 1.0));
-            cache.insert(ext.to_owned(), color);
-            color
         })
     })
 }
@@ -616,6 +666,26 @@ mod tests {
         assert_eq!(get_color_for_extension("mp4"), pak);
         rank_extensions(std::iter::empty(), false);
         assert_eq!(get_color_for_extension("mp4"), other);
+    }
+
+    #[test]
+    fn the_classic_treemap_has_its_old_colors_back() {
+        rank_extensions(["pak"].into_iter(), false);
+        let ranked = get_color_for_extension("pak");
+        let before = color_generation();
+        set_classic_treemap(true);
+        assert_ne!(color_generation(), before);
+        assert_eq!(
+            get_color_for_extension("RS"),
+            Color32::from_rgb(239, 68, 68)
+        );
+        // Every extension has its own, not only the largest.
+        assert_ne!(get_color_for_extension("txt"), get_ext_other_color());
+        assert_ne!(get_color_for_extension("pak"), ranked);
+        set_classic_treemap(false);
+        assert_eq!(get_color_for_extension("pak"), ranked);
+        assert_eq!(get_color_for_extension("txt"), get_ext_other_color());
+        rank_extensions(std::iter::empty(), false);
     }
 
     #[test]
