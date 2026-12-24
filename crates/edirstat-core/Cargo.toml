@@ -10,12 +10,18 @@ authors.workspace = true
 [package.metadata.cargo-shear]
 ignored = ["getrandom"]
 
+[features]
+# `export::parquet`. The parquet crate without arrow, which only holds tables in memory.
+export-parquet = ["dep:bytes", "dep:parquet"]
+
 [dependencies]
 ahash = "0.8.12"
 arc-swap = "1.9.2"
 bytemuck = { version = "1.25.2", features = ["derive"] }
+bytes = { version = "1.12.1", optional = true }
 chrono = "0.4.45"
 compact_str = "0.10.0"
+parquet = { version = "60.2.0", default-features = false, features = ["zstd"], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 thiserror = "2.0.20"
