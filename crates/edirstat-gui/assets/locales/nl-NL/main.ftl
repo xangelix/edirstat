@@ -207,6 +207,8 @@ op-copy-path = Pad kopiëren
 op-copy-name = Naam kopiëren
 op-move-trash = Naar prullenbak verplaatsen
 op-permanently-delete = Permanent verwijderen
+operation-one = Selecteer eerst precies één element
+operation-at-least-one = Selecteer eerst minstens één element
 
 # Toast Notifications
 toast-already-root = Al op het hoogste niveau

@@ -204,6 +204,8 @@ op-copy-path = 复制路径
 op-copy-name = 复制名称
 op-move-trash = 移至回收站
 op-permanently-delete = 永久删除
+operation-one = 请先仅选择一个项目
+operation-at-least-one = 请先选择至少一个项目
 
 # Toast Notifications
 toast-already-root = 已位于根目录层级

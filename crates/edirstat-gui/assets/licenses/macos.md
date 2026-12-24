@@ -6,7 +6,7 @@ This page lists the licenses of the projects used in eDirStat.
 
 ## Overview of licenses
 
-* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (232)
+* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (235)
 * [MIT License](https://spdx.org/licenses/MIT.html) (70)
 * [Unicode License v3](https://spdx.org/licenses/Unicode-3.0.html) (20)
 * [BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License](https://spdx.org/licenses/BSD-3-Clause.html) (6)
@@ -4743,6 +4743,7 @@ limitations under the License.
 * [indexmap](https://github.com/indexmap-rs/indexmap)
 * [itertools](https://github.com/rust-itertools/itertools)
 * [lock_api](https://github.com/Amanieu/parking_lot)
+* [lock_api](https://github.com/Amanieu/parking_lot)
 * [log](https://github.com/rust-lang/log)
 * [mime](https://github.com/hyperium/mime)
 * [ntfs-ng](https://github.com/xangelix/ntfs-ng)
@@ -4750,6 +4751,8 @@ limitations under the License.
 * [object](https://github.com/gimli-rs/object)
 * [once_cell](https://github.com/matklad/once_cell)
 * [parking_lot](https://github.com/Amanieu/parking_lot)
+* [parking_lot](https://github.com/Amanieu/parking_lot)
+* [parking_lot_core](https://github.com/Amanieu/parking_lot)
 * [parking_lot_core](https://github.com/Amanieu/parking_lot)
 * [parlance](https://github.com/linebender/parley)
 * [percent-encoding](https://github.com/servo/rust-url/)
@@ -7969,6 +7972,37 @@ SOFTWARE.
 
 ### MIT License
 **Used by:**
+* [fluent-zero](https://github.com/xangelix/fluent-zero)
+
+```text
+MIT License
+
+Copyright (c) 2026 Cody Wyatt Neiman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+-----
+
+### MIT License
+**Used by:**
 * [edirstat-core](https://github.com/xangelix/edirstat)
 * [edirstat-gui](https://github.com/xangelix/edirstat)
 * [edirstat_app](https://github.com/xangelix/edirstat)
@@ -7979,7 +8013,6 @@ SOFTWARE.
 * [dispatch](http://github.com/SSheldon/rust-dispatch)
 * [dpi](https://github.com/rust-windowing/winit)
 * [egui-table-kit](https://github.com/xangelix/egui-table-kit)
-* [fluent-zero](https://github.com/xangelix/fluent-zero)
 * [include_packed](https://github.com/xangelix/include_packed)
 * [include_packed_macros](https://github.com/xangelix/include_packed)
 * [libm](https://github.com/rust-lang/compiler-builtins)

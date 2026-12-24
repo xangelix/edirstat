@@ -218,6 +218,8 @@ op-copy-path = نسخ المسار
 op-copy-name = نسخ الاسم
 op-move-trash = نقل إلى سلة المهملات
 op-permanently-delete = حذف نهائي
+operation-one = حدد عنصرًا واحدًا فقط أولاً
+operation-at-least-one = حدد عنصرًا واحدًا على الأقل أولاً
 
 # Toast Notifications
 toast-already-root = أنت بالفعل في المستوى الجذر

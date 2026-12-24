@@ -24,16 +24,16 @@ atomic-progress = { version = "0.1.6", default-features = false, features = [
 ] }
 compact_str = "0.10.0"
 egui = { version = "0.38.0", default-features = false }
-egui-table-kit = "0.12.1"
+egui-table-kit = "0.13.0"
 egui_extras = { version = "0.38.0", features = ["image"] }
 egui_plot = "0.39.0"
 # The fonts `gui::fonts` takes from egui: Hack for code, and the emoji and icon fonts, since
 # the app's icons are glyphs tinted with its text colors, the same on every platform.
 epaint_default_fonts = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
-fluent-zero = "0.1.4"
+fluent-zero = "0.2.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 include_packed = "0.1.7"
-parking_lot = { version = "0.12.5", features = ["hardware-lock-elision"] }
+parking_lot = "0.13.0"
 prettier-bytes = "0.2.1"
 rfd = "0.17.2"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -85,7 +85,7 @@ trash = "5.2.9"
 uzers = "0.12.2"
 
 [build-dependencies]
-fluent-zero-build = "0.1.4"
+fluent-zero-build = "0.2.0"
 include_packed = { version = "0.1.7", features = ["build"] }
 
 [dev-dependencies]

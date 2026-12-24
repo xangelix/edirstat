@@ -204,6 +204,8 @@ op-copy-path = Yolu kopyala
 op-copy-name = Adı kopyala
 op-move-trash = Çöp kutusuna taşı
 op-permanently-delete = Kalıcı olarak sil
+operation-one = Önce yalnızca bir öğe seçin
+operation-at-least-one = Önce en az bir öğe seçin
 
 # Toast Notifications
 toast-already-root = Zaten kök düzeydesiniz

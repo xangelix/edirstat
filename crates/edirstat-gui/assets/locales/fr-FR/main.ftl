@@ -207,6 +207,8 @@ op-copy-path = Copier le chemin
 op-copy-name = Copier le nom
 op-move-trash = Déplacer vers la corbeille
 op-permanently-delete = Supprimer définitivement
+operation-one = Sélectionnez d'abord un seul élément
+operation-at-least-one = Sélectionnez d'abord au moins un élément
 
 # Toast Notifications
 toast-already-root = Déjà au niveau racine

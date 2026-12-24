@@ -180,6 +180,10 @@ mod tests {
         }
     }
 
+    /// What `egui-table-kit`'s own translations need beyond the app's, as in
+    /// `scripts/subset_fonts.py`.
+    const TABLE_KIT_CHARS: &str = "\u{9dc}切冪剛增擱昇欄游滑若順須鼠순야텍";
+
     /// Verifies that all characters in the Fluent translation corpus are covered
     /// by the web build's fonts, which can't fall back on the system's.
     /// If a PR adds new characters to translations without updating the font subsets,
@@ -196,7 +200,8 @@ mod tests {
         add_noto_subsets(&mut fonts);
         context(fonts).fonts_mut(|fonts| {
             let font_id = egui::FontId::proportional(14.0);
-            for c in crate::CHARSET.chars().filter(|c| !c.is_whitespace()) {
+            let corpus = crate::CHARSET.chars().chain(TABLE_KIT_CHARS.chars());
+            for c in corpus.filter(|c| !c.is_whitespace()) {
                 assert!(
                     fonts.has_glyph(&font_id, c) || fonts.glyph_width(&font_id, c) > 0.0,
                     "Missing glyph in installed fonts for char {c:?} (U+{:04X}) from Fluent corpus! Run scripts/update_fonts.sh to update font subsets.",

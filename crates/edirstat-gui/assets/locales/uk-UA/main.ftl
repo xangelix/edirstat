@@ -213,6 +213,8 @@ op-copy-path = Копіювати шлях
 op-copy-name = Копіювати ім'я
 op-move-trash = Перемістити в кошик
 op-permanently-delete = Видалити остаточно
+operation-one = Спочатку виділіть рівно один елемент
+operation-at-least-one = Спочатку виділіть хоча б один елемент
 
 # Toast Notifications
 toast-already-root = Ви вже на кореневому рівні

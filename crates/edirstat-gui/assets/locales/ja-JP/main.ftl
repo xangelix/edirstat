@@ -204,6 +204,8 @@ op-copy-path = パスをコピー
 op-copy-name = 名前をコピー
 op-move-trash = ゴミ箱に移動
 op-permanently-delete = 完全に削除
+operation-one = 先に項目を1つだけ選択してください
+operation-at-least-one = 先に項目を1つ以上選択してください
 
 # Toast Notifications
 toast-already-root = すでにルートレベルにあります

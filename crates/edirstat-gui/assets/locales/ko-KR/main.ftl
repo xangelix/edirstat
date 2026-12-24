@@ -204,6 +204,8 @@ op-copy-path = 경로 복사
 op-copy-name = 이름 복사
 op-move-trash = 휴지통으로 이동
 op-permanently-delete = 영구적으로 삭제
+operation-one = 먼저 항목을 하나만 선택하세요
+operation-at-least-one = 먼저 항목을 하나 이상 선택하세요
 
 # Toast Notifications
 toast-already-root = 이미 루트 수준입니다

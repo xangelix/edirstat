@@ -207,6 +207,8 @@ op-copy-path = पथ कॉपी करें
 op-copy-name = नाम कॉपी करें
 op-move-trash = ट्रैश में ले जाएँ
 op-permanently-delete = स्थायी रूप से हटाएँ
+operation-one = पहले केवल एक आइटम चुनें
+operation-at-least-one = पहले कम से कम एक आइटम चुनें
 
 # Toast Notifications
 toast-already-root = पहले से ही रूट स्तर पर हैं

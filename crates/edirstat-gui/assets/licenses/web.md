@@ -6,7 +6,7 @@ This page lists the licenses of the projects used in eDirStat.
 
 ## Overview of licenses
 
-* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (144)
+* [Apache License 2.0](https://spdx.org/licenses/Apache-2.0.html) (147)
 * [MIT License](https://spdx.org/licenses/MIT.html) (30)
 * [Unicode License v3](https://spdx.org/licenses/Unicode-3.0.html) (7)
 * [BSD 3-Clause &quot;New&quot; or &quot;Revised&quot; License](https://spdx.org/licenses/BSD-3-Clause.html) (4)
@@ -2170,11 +2170,14 @@ limitations under the License.
 * [itertools](https://github.com/rust-itertools/itertools)
 * [js-sys](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys)
 * [lock_api](https://github.com/Amanieu/parking_lot)
+* [lock_api](https://github.com/Amanieu/parking_lot)
 * [log](https://github.com/rust-lang/log)
 * [mime](https://github.com/hyperium/mime)
 * [num-traits](https://github.com/rust-num/num-traits)
 * [once_cell](https://github.com/matklad/once_cell)
 * [parking_lot](https://github.com/Amanieu/parking_lot)
+* [parking_lot](https://github.com/Amanieu/parking_lot)
+* [parking_lot_core](https://github.com/Amanieu/parking_lot)
 * [parking_lot_core](https://github.com/Amanieu/parking_lot)
 * [percent-encoding](https://github.com/servo/rust-url/)
 * [png](https://github.com/image-rs/image-png)
@@ -4295,11 +4298,41 @@ SOFTWARE.
 
 ### MIT License
 **Used by:**
+* [fluent-zero](https://github.com/xangelix/fluent-zero)
+
+```text
+MIT License
+
+Copyright (c) 2026 Cody Wyatt Neiman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+-----
+
+### MIT License
+**Used by:**
 * [edirstat-core](https://github.com/xangelix/edirstat)
 * [edirstat-gui](https://github.com/xangelix/edirstat)
 * [atomic-progress](https://github.com/xangelix/atomic-progress)
 * [egui-table-kit](https://github.com/xangelix/egui-table-kit)
-* [fluent-zero](https://github.com/xangelix/fluent-zero)
 * [include_packed](https://github.com/xangelix/include_packed)
 * [include_packed_macros](https://github.com/xangelix/include_packed)
 * [libm](https://github.com/rust-lang/compiler-builtins)

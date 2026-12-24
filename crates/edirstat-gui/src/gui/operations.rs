@@ -117,7 +117,7 @@ impl TableOperation for ZoomTreemapOp {
                 }
             }
         }
-        (false, t!("operation-one-selected"))
+        (false, t!("operation-one"))
     }
 
     fn exec(&mut self, ctx: &mut OperationContext<'_, '_>) -> Result<(), TableError> {
@@ -818,7 +818,8 @@ impl TableOperation for DockerRefreshOp {
         state: &egui_table_kit::state::TableState,
     ) -> (bool, Cow<'static, str>) {
         if !Self::is_docker_table(state) {
-            return (false, t!("operation-at-least-one-filtered"));
+            // Never shown: the toolbar offers a table only its own tools
+            return (false, Cow::Borrowed(""));
         }
         if !crate::IS_NATIVE {
             return (false, t!("web-not-available"));
@@ -859,7 +860,8 @@ fn docker_delete_enablement(
     scanner: Option<&Arc<dyn crate::ScanController>>,
 ) -> (bool, Cow<'static, str>) {
     if state.id != kind.table_id() {
-        return (false, t!("operation-one"));
+        // Never shown: the toolbar offers a table only its own tools
+        return (false, Cow::Borrowed(""));
     }
     if !crate::IS_NATIVE {
         return (false, t!("web-not-available"));

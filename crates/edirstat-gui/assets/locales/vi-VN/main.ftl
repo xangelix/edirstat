@@ -198,6 +198,8 @@ op-copy-path = Sao chép đường dẫn
 op-copy-name = Sao chép tên
 op-move-trash = Chuyển vào Thùng Rác
 op-permanently-delete = Xóa vĩnh viễn
+operation-one = Trước tiên hãy chọn đúng một mục
+operation-at-least-one = Trước tiên hãy chọn ít nhất một mục
 
 # Toast Notifications
 toast-already-root = Đã ở cấp gốc

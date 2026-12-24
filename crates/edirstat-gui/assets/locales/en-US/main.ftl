@@ -216,6 +216,8 @@ op-copy-path = Copy Path
 op-copy-name = Copy Name
 op-move-trash = Move to Trash
 op-permanently-delete = Permanently Delete
+operation-one = Select exactly one item first
+operation-at-least-one = Select at least one item first
 
 # Toast Notifications
 toast-already-root = Already at the root level

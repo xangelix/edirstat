@@ -1257,7 +1257,7 @@ impl super::GuiApp {
 
                 if response.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                    response = response.on_hover_text(t!("docker-cancel-hover"));
+                    response = response.on_hover_text(t!("dedup-cancel-hover"));
 
                     let stroke = egui::Stroke::new(2.0f32, crate::colors::get_warning_red());
                     let inset = 4.0;
