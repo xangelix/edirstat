@@ -297,16 +297,14 @@ impl super::GuiApp {
             });
 
             if progress_snap.finished {
+                let summary = self.deduplicator_results.read().summary();
                 if let Some(err) = &progress_snap.error {
                     ui.colored_label(
                         crate::colors::get_warning_yellow(),
                         t!("dedup-scan-cancelled-with-error", { "error" => err.as_str() }),
                     );
-                } else if !progress_snap.name.is_empty() && progress_snap.name != "Deduplicator" {
-                    ui.colored_label(
-                        crate::colors::get_color_scan_complete(),
-                        progress_snap.name.as_str(),
-                    );
+                } else if let Some(summary) = summary {
+                    ui.colored_label(crate::colors::get_color_scan_complete(), summary);
                 }
             }
         }

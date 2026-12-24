@@ -299,6 +299,7 @@ mod tests {
                 },
             ],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();
@@ -337,6 +338,7 @@ mod tests {
                 file_ids: vec![(1, 1), (1, 1)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();
@@ -375,6 +377,7 @@ mod tests {
         let results = DeduplicationResults {
             groups,
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();
@@ -416,6 +419,7 @@ mod tests {
                 file_ids: vec![(0, 0), (0, 0)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();

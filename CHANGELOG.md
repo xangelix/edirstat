@@ -51,6 +51,11 @@
 - **📐 Files out of line:** Files in the explorer line up with the folders beside them, in both layouts; they were a few pixels to the right.
 - **↔️ Details that widened:** Selecting a file no longer widens the details panel at the table's expense. Its buttons go on to the next line, in languages with long names too.
 - **⏲️ Scan times:** A scan's time ends with the scan, not when the window next looks, which made small scans seem slower.
+- **🪟 A map that jumped:** Opening folders, or clicking a file in the treemap, no longer makes the explorer taller and the map under the pointer smaller. The explorer kept room for ten rows, whatever its height.
+- **🗑️ Counts after deleting a folder:** The folders above it, the lists of extensions and ages, and the plots no longer count the files that were in it, and the duplicate finder no longer lists them. Refreshing a folder updates the list of extensions too.
+- **👥 Duplicates found:** The line that says how many groups there are, and how much space they take, follows what is deleted or linked.
+- **🔤 Cut-off column titles:** Columns are wide enough for their titles in every language, with the sort arrow and the menu's button beside them.
+- **✨ Smaller things:** The list beside the treemap no longer goes blank for a moment when its colors change their meaning, and the question before deleting several files no longer calls them duplicates when they aren't.
 - **🧮 Totals over 4 GiB in the web viewer:** The scanned total in the web version wrapped around every 4 GiB, so a 17.5 GiB snapshot showed 1.5 GiB. It is counted in 64 bits now.
 - **⏱️ Scan time of 0.000 s:** The window could take a scan it had just started for a finished one, and then showed no time for it and looked for cleanups in an empty scan.
 - **🔗 Hard links in MFT scans:** Every name of a hard-linked file is listed, including several names in one folder, which collapsed into one.

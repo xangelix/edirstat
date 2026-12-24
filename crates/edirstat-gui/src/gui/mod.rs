@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     path::PathBuf,
     str::FromStr as _,
     sync::{Arc, atomic::Ordering},
@@ -9,7 +9,6 @@ use std::{
 #[cfg(not(target_family = "wasm"))]
 use std::path::Path;
 
-use compact_str::CompactString;
 use eframe::egui;
 use fluent_zero::t;
 use strum::IntoEnumIterator as _;
@@ -820,8 +819,7 @@ impl GuiApp {
         self.scan_start_time = None;
 
         // Rebuild extension stats and accumulate total stats in a single pass
-        let mut ext_map: HashMap<CompactString, (u64, u32), ahash::RandomState> =
-            HashMap::with_hasher(ahash::RandomState::new());
+        let mut extension_totals = extensions::ExtensionTotals::default();
 
         let mut total_files = 0;
         let mut total_dirs = 0;
@@ -838,13 +836,7 @@ impl GuiApp {
             total_bytes += node.size;
 
             if let Some(name) = snapshot.string_pool.get(node.name_id) {
-                let ext_slice = super::arena::get_ext_slice(name);
-                super::arena::with_lowercase_ext(ext_slice, |ext_lowercased| {
-                    let ext = CompactString::new(ext_lowercased);
-                    let entry = ext_map.entry(ext).or_insert((0, 0));
-                    entry.0 += node.size;
-                    entry.1 += 1;
-                });
+                extension_totals.add(name, node.size);
             }
         }
 
@@ -862,12 +854,7 @@ impl GuiApp {
             .bytes_scanned
             .store(total_bytes, Ordering::SeqCst);
 
-        let mut stats: Vec<(CompactString, u64, u32)> = ext_map
-            .into_iter()
-            .map(|(ext, (total_size, file_count))| (ext, total_size, file_count))
-            .collect();
-        stats.sort_by_key(|b| std::cmp::Reverse(b.1));
-        self.shared_state.extension_stats.store(Arc::new(stats));
+        extension_totals.publish(&self.shared_state);
     }
 
     /// Opens the scan options modal, seeding it with the active or current working directory.
@@ -1069,6 +1056,15 @@ impl GuiApp {
             &mut self.classic_treemap_style
         } else {
             &mut self.labeled_treemap_style
+        }
+    }
+
+    /// Takes rows that are gone out of the selection.
+    fn deselect_rows(&mut self, gone: &HashSet<u32>) {
+        let selected = &mut self.table_state.selected_rows;
+        let stale: Vec<u32> = selected.iter().filter(|idx| gone.contains(idx)).collect();
+        for idx in stale {
+            selected.remove(idx);
         }
     }
 
@@ -1321,32 +1317,16 @@ impl GuiApp {
                             if Arc::ptr_eq(snapshot, &op_snapshot)
                                 && !successfully_deleted.is_empty()
                             {
-                                {
-                                    let mut results = self.deduplicator_results.write();
-                                    for group in &mut results.groups {
-                                        let mut i = 0;
-                                        while i < group.nodes.len() {
-                                            if successfully_deleted.contains(&group.nodes[i]) {
-                                                group.nodes.remove(i);
-                                                if i < group.file_ids.len() {
-                                                    group.file_ids.remove(i);
-                                                }
-                                            } else {
-                                                i += 1;
-                                            }
-                                        }
-                                    }
-                                    results.groups.retain(|group| group.nodes.len() >= 2);
-                                    results.rebuild_flat_rows(snapshot);
-                                }
-
-                                self.selected_duplicates
-                                    .retain(|idx| !successfully_deleted.contains(idx));
-
-                                // Clean up selections inside RoaringBitmap
-                                for &idx in &successfully_deleted {
-                                    self.table_state.selected_rows.remove(idx);
-                                }
+                                // What was in a deleted folder is gone too
+                                let gone = modals::with_descendants(
+                                    &snapshot.nodes,
+                                    &successfully_deleted,
+                                );
+                                self.deduplicator_results
+                                    .write()
+                                    .remove_nodes(&gone, snapshot);
+                                self.selected_duplicates.retain(|idx| !gone.contains(idx));
+                                self.deselect_rows(&gone);
 
                                 self.remove_nodes_from_snapshot(&successfully_deleted);
 
@@ -1437,32 +1417,13 @@ impl GuiApp {
                             if Arc::ptr_eq(snapshot, &op_snapshot)
                                 && !successfully_linked.is_empty()
                             {
-                                {
-                                    let mut results = self.deduplicator_results.write();
-                                    for group in &mut results.groups {
-                                        let mut i = 0;
-                                        while i < group.nodes.len() {
-                                            if successfully_linked.contains(&group.nodes[i]) {
-                                                group.nodes.remove(i);
-                                                if i < group.file_ids.len() {
-                                                    group.file_ids.remove(i);
-                                                }
-                                            } else {
-                                                i += 1;
-                                            }
-                                        }
-                                    }
-                                    results.groups.retain(|group| group.nodes.len() >= 2);
-                                    results.rebuild_flat_rows(snapshot);
-                                }
-
-                                self.selected_duplicates
-                                    .retain(|idx| !successfully_linked.contains(idx));
-
-                                // Clean up selections inside RoaringBitmap
-                                for &idx in &successfully_linked {
-                                    self.table_state.selected_rows.remove(idx);
-                                }
+                                let gone: HashSet<u32> =
+                                    successfully_linked.iter().copied().collect();
+                                self.deduplicator_results
+                                    .write()
+                                    .remove_nodes(&gone, snapshot);
+                                self.selected_duplicates.retain(|idx| !gone.contains(idx));
+                                self.deselect_rows(&gone);
 
                                 self.remove_nodes_from_snapshot(&successfully_linked);
                             }

@@ -143,6 +143,16 @@ impl FileNode {
         }
     }
 
+    /// Empties a node that has left the tree. It keeps its slot, as an empty folder: statistics
+    /// go through all nodes, and count files.
+    pub const fn retire(&mut self) {
+        self.size = 0;
+        self.file_count = 0;
+        self.first_child = NO_INDEX;
+        self.next_sibling = NO_INDEX;
+        self.flags = Self::FLAG_DIRECTORY;
+    }
+
     #[must_use]
     #[inline]
     pub fn from_metadata(name_id: StringId, parent: Option<u32>, meta: &EntryMetadata) -> Self {

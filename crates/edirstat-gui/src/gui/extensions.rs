@@ -1,8 +1,11 @@
+use std::{collections::HashMap, sync::Arc};
+
 use compact_str::CompactString;
 use eframe::egui;
 use fluent_zero::t;
 
 use super::{GuiApp, theme};
+use crate::state::SharedState;
 
 pub struct ExtensionStat {
     pub ext: CompactString,
@@ -27,6 +30,54 @@ pub(crate) fn dotted_extension(ext: &str) -> String {
     } else {
         format!(".{ext}")
     }
+}
+
+/// Files added up by extension: their size, and how many there are.
+#[derive(Default)]
+pub(crate) struct ExtensionTotals(HashMap<CompactString, (u64, u32), ahash::RandomState>);
+
+impl ExtensionTotals {
+    /// Adds a file.
+    pub fn add(&mut self, name: &str, size: u64) {
+        crate::arena::with_lowercase_ext(crate::arena::get_ext_slice(name), |ext| {
+            let total = self.0.entry(CompactString::new(ext)).or_default();
+            total.0 += size;
+            total.1 += 1;
+        });
+    }
+
+    /// The totals of `stats`, less the files `removed` from them, plus these.
+    fn changing(mut self, stats: &[(CompactString, u64, u32)], removed: &Self) -> Self {
+        for (ext, size, files) in stats {
+            let gone = removed.0.get(ext).copied().unwrap_or_default();
+            let total = self.0.entry(ext.clone()).or_default();
+            total.0 += size.saturating_sub(gone.0);
+            total.1 += files.saturating_sub(gone.1);
+        }
+        self.0.retain(|_, (_, files)| *files > 0);
+        self
+    }
+
+    /// Makes these the scan's totals, the largest first.
+    pub fn publish(self, shared: &SharedState) {
+        let mut stats: Vec<(CompactString, u64, u32)> = self
+            .0
+            .into_iter()
+            .map(|(ext, (size, files))| (ext, size, files))
+            .collect();
+        stats.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        shared.extension_stats.store(Arc::new(stats));
+    }
+}
+
+/// Updates the scan's totals after files left the tree and others came in.
+pub(crate) fn change_extension_totals(
+    shared: &SharedState,
+    removed: &ExtensionTotals,
+    added: ExtensionTotals,
+) {
+    let stats = shared.extension_stats.load();
+    added.changing(&stats, removed).publish(shared);
 }
 
 /// The height of a row in the list beside the treemap.

@@ -12,7 +12,6 @@ use std::{
 
 use prettier_bytes::ByteFormatter;
 
-#[cfg(not(target_family = "wasm"))]
 use fluent_zero::t;
 #[cfg(not(target_family = "wasm"))]
 use rayon::iter::{IntoParallelIterator as _, ParallelIterator as _};
@@ -32,6 +31,25 @@ pub struct DuplicateGroup {
     pub size: u64,
     pub nodes: Vec<u32>,
     pub file_ids: Vec<(u64, u64)>,
+}
+
+impl DuplicateGroup {
+    /// Bytes that keeping only one of the files would free. Hardlinks share one copy of the data.
+    #[must_use]
+    pub fn reclaimable(&self) -> u64 {
+        let mut ids: Vec<(u64, u64)> = Vec::new();
+        if self.file_ids.len() == self.nodes.len() {
+            ids.extend(self.file_ids.iter().filter(|&&id| id != (0, 0)));
+            ids.sort_unstable();
+            ids.dedup();
+        }
+        let copies = if ids.is_empty() {
+            self.nodes.len()
+        } else {
+            ids.len()
+        };
+        self.size * (copies as u64).saturating_sub(1)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -55,9 +73,50 @@ pub struct DuplicateRow {
 pub struct DeduplicationResults {
     pub groups: Vec<DuplicateGroup>,
     pub flat_rows: Vec<DuplicateRow>,
+    /// How long the search took, once it has finished.
+    pub finished_in: Option<std::time::Duration>,
 }
 
 impl DeduplicationResults {
+    /// Drops files that are gone, and the groups they leave with a single file.
+    pub fn remove_nodes(
+        &mut self,
+        gone: &std::collections::HashSet<u32>,
+        snapshot: &crate::arena::FileArenaSnapshot,
+    ) {
+        for group in &mut self.groups {
+            let mut i = 0;
+            while i < group.nodes.len() {
+                if gone.contains(&group.nodes[i]) {
+                    group.nodes.remove(i);
+                    if i < group.file_ids.len() {
+                        group.file_ids.remove(i);
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+        }
+        self.groups.retain(|group| group.nodes.len() >= 2);
+        self.rebuild_flat_rows(snapshot);
+    }
+
+    /// What the finished search found, less what has been deleted or linked since.
+    #[must_use]
+    pub fn summary(&self) -> Option<String> {
+        let duration = self.finished_in?;
+        let reclaimable = self.groups.iter().map(DuplicateGroup::reclaimable).sum();
+        let space = ByteFormatter::new().format(reclaimable).to_string();
+        Some(
+            t!("dedup-phase-finished", {
+                "duration" => format!("{duration:.2?}"),
+                "count" => self.groups.len(),
+                "space" => space.as_str()
+            })
+            .into_owned(),
+        )
+    }
+
     pub fn rebuild_flat_rows(&mut self, snapshot: &crate::arena::FileArenaSnapshot) {
         let current_total_files: usize = self.groups.iter().map(|g| g.nodes.len()).sum();
         let mut flat_rows = Vec::with_capacity(current_total_files);
@@ -97,21 +156,7 @@ impl DeduplicationResults {
                 name_a.len().cmp(&name_b.len())
             });
 
-            let unique_inodes_count = {
-                let mut ids: Vec<(u64, u64)> = paired
-                    .iter()
-                    .map(|p| p.1)
-                    .filter(|&id| id != (0, 0))
-                    .collect();
-                ids.sort_unstable();
-                ids.dedup();
-                ids.len()
-            };
-            let total_reclaimable = if unique_inodes_count > 0 {
-                group.size * (unique_inodes_count as u64 - 1)
-            } else {
-                group.size * (paired.len().saturating_sub(1) as u64)
-            };
+            let total_reclaimable = group.reclaimable();
 
             for (f_idx, &(node_idx, file_id)) in paired.iter().enumerate() {
                 let full_path = snapshot.get_full_path(node_idx);
@@ -769,42 +814,8 @@ pub fn run_deduplication(
 
     final_groups.sort_by_key(|g| std::cmp::Reverse(g.size));
 
-    let final_groups_count = final_groups.len();
-    let duration = start_time.elapsed();
-
-    let reclaimable: u64 = final_groups
-        .iter()
-        .map(|g| {
-            let unique_count = {
-                let mut ids: Vec<(u64, u64)> = g
-                    .file_ids
-                    .iter()
-                    .copied()
-                    .filter(|&id| id != (0, 0))
-                    .collect();
-                ids.sort_unstable();
-                ids.dedup();
-                ids.len()
-            };
-            if unique_count > 0 {
-                g.size * (unique_count as u64 - 1)
-            } else {
-                g.size * (g.nodes.len() as u64 - 1)
-            }
-        })
-        .sum();
-
-    let space_str = prettier_bytes::ByteFormatter::new()
-        .format(reclaimable)
-        .to_string();
-
     update_results(final_groups);
-
-    progress.set_name(t!("dedup-phase-finished", {
-        "duration" => format!("{duration:.2?}"),
-        "count" => final_groups_count,
-        "space" => space_str.as_str()
-    }));
+    results.write().finished_in = Some(start_time.elapsed());
     progress.finish();
 }
 
@@ -993,6 +1004,7 @@ mod tests {
                 file_ids: vec![(0, 0), (0, 0)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         results.rebuild_flat_rows(&snapshot);
@@ -1034,6 +1046,7 @@ mod tests {
                 file_ids: vec![(5, 5), (5, 5)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         results.rebuild_flat_rows(&snapshot);
@@ -1066,6 +1079,7 @@ mod tests {
                 },
             ],
             flat_rows: vec![],
+            finished_in: None,
         };
         let reclaim = |selected: &[u32]| results.reclaimable_for(|idx| selected.contains(&idx));
 
@@ -1112,6 +1126,7 @@ mod tests {
                 file_ids: vec![(0, 0), (0, 0)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         }));
         let cancel = Arc::new(AtomicBool::new(true)); // Cancelled immediately
         let progress = atomic_progress::Progress::new_spinner("Deduplicator");
@@ -1189,6 +1204,7 @@ mod tests {
                 file_ids: vec![],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         results.rebuild_flat_rows(&snapshot);
