@@ -250,7 +250,7 @@ toast-copied-names = تم نسخ { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = تذكّر التأكيد لجميع الملفات والمجلدات مستقبلًا
-modal-process-multiple = أنت على وشك معالجة { $count } من الملفات/العناصر المكررة:
+modal-process-multiple = أنت على وشك معالجة { $count } من الملفات/العناصر:
 modal-process-single = أنت على وشك معالجة المسار التالي:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ تحذير الحذف النهائي

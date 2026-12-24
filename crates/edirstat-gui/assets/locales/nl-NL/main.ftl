@@ -233,7 +233,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Bevestiging onthouden voor alle toekomstige bestanden en mappen
-modal-process-multiple = U staat op het punt om { $count } duplicaatbestanden/-items te verwerken:
+modal-process-multiple = U staat op het punt om { $count } bestanden/items te verwerken:
 modal-process-single = U staat op het punt het volgende pad te verwerken:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ WAARSCHUWING PERMANENTE VERWIJDERING

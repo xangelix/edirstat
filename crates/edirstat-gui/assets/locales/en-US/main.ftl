@@ -242,7 +242,7 @@ toast-copied-names = Copied { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Remember confirmation for all future files and directories
-modal-process-multiple = You are about to process { $count } duplicate files/items:
+modal-process-multiple = You are about to process { $count } files/items:
 modal-process-single = You are about to process the following path:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ PERMANENT DELETION WARNING

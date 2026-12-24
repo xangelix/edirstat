@@ -228,7 +228,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Tüm sonraki dosya ve dizinler için onayı hatırla
-modal-process-multiple = { $count } yinelenen dosya/öğe üzerinde işlem yapmak üzeresiniz:
+modal-process-multiple = { $count } dosya/öğe üzerinde işlem yapmak üzeresiniz:
 modal-process-single = Aşağıdaki yol üzerinde işlem yapmak üzeresiniz:
 
 # Confirm Deletion/Trash/Link Modals

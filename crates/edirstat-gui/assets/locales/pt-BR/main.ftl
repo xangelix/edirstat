@@ -233,7 +233,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Lembrar a confirmação para todos os arquivos e diretórios futuros
-modal-process-multiple = Você está prestes a processar { $count } arquivos/itens duplicados:
+modal-process-multiple = Você está prestes a processar { $count } arquivos/itens:
 modal-process-single = Você está prestes a processar o seguinte caminho:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ AVISO DE EXCLUSÃO PERMANENTE

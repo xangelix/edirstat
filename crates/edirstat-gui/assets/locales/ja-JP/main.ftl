@@ -228,7 +228,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = 今後すべてのファイルとディレクトリでこの確認内容を記憶する
-modal-process-multiple = { $count } 個の重複ファイル/項目を処理しようとしています：
+modal-process-multiple = { $count } 個のファイル/項目を処理しようとしています：
 modal-process-single = 次のパスを処理しようとしています：
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ 完全削除の警告

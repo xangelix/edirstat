@@ -228,7 +228,7 @@ toast-copied-names = 已複製 { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = 記住此確認，並套用至日後的所有檔案及目錄
-modal-process-multiple = 您即將處理 { $count } 個重複檔案/項目：
+modal-process-multiple = 您即將處理 { $count } 個檔案/項目：
 modal-process-single = 您即將處理下列路徑：
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ 永久刪除警告

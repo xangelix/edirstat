@@ -233,7 +233,7 @@ toast-copied-names = ক্লিপবোর্ডে { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = ভবিষ্যতের সব ফাইল ও ডিরেক্টরির জন্য নিশ্চিতকরণ মনে রাখুন
-modal-process-multiple = আপনি { $count }টি ডুপ্লিকেট ফাইল/আইটেম প্রসেস করতে চলেছেন:
+modal-process-multiple = আপনি { $count }টি ফাইল/আইটেম প্রসেস করতে চলেছেন:
 modal-process-single = আপনি নিচের পাথটি প্রসেস করতে চলেছেন:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ স্থায়ী মুছে ফেলার সতর্কতা

@@ -218,7 +218,7 @@ toast-copied-names = Đã sao chép { $count } tên vào clipboard
 
 # --- Modals ---
 modal-remember-confirmation = Ghi nhớ xác nhận cho tất cả các tệp và thư mục trong tương lai
-modal-process-multiple = Bạn sắp xử lý { $count } tệp/mục trùng lặp:
+modal-process-multiple = Bạn sắp xử lý { $count } tệp/mục:
 modal-process-single = Bạn sắp xử lý đường dẫn sau:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ CẢNH BÁO XÓA VĨNH VIỄN

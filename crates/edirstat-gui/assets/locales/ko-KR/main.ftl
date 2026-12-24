@@ -228,7 +228,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = 앞으로 모든 파일 및 디렉터리에 대해 이 확인을 기억합니다
-modal-process-multiple = { $count }개의 중복 파일/항목을 처리하려고 합니다:
+modal-process-multiple = { $count }개의 파일/항목을 처리하려고 합니다:
 modal-process-single = 다음 경로를 처리하려고 합니다:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ 영구적 삭제 경고

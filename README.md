@@ -207,7 +207,7 @@ If you need to analyze a server or remote environment:
 
 The traversal engine avoids the performance bottlenecks of standard recursive single-threaded walkers. It utilizes `crossbeam-deque` for task scheduling inspired by `ripgrep`:
 
-- **Workers & Stealers:** Each parallel thread operates on a local thread-safe FIFO task queue. When a thread runs out of directories to scan, it attempts to steal tasks from a global injector or peer worker queues.
+- **Workers & Stealers:** Each parallel thread operates on a local thread-safe LIFO task queue, so it goes depth-first. When a thread runs out of directories to scan, it attempts to steal tasks from a global injector or peer worker queues.
 - **Cycle Detection:** Avoids infinite directory loops (caused by recursive symbolic links) by checking filesystem identity descriptors (`dev`/`ino` on Unix, and `volume_serial_number`/`file_index` on Windows) against an inherited stack of ancestors.
 - **Cooperative Cancellation:** In-progress scans can be cancelled cleanly; workers poll a shared cancel token while scanning.
 - **Virtual Filesystem Guard:** Scans rooted at `/` automatically skip virtual and mounted system directories (such as `/proc`, `/sys`, and `/dev`).
