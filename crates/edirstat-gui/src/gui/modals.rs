@@ -3039,6 +3039,20 @@ mod tests {
         assert_eq!(files.map(|node| node.size).collect::<Vec<_>>(), [5, 1]);
     }
 
+    /// What was deleted keeps its slot in memory, but has no place in the file.
+    #[test]
+    fn a_snapshot_saved_after_a_delete_can_be_loaded() -> Result<(), crate::EdirstatError> {
+        let mut app = app_with_nested_files();
+        app.remove_nodes_from_snapshot(&[2]);
+        let snapshot = app.shared_state.current_snapshot.load();
+        let bytes =
+            crate::snapshot::save_snapshot_to_bytes(&snapshot.nodes, &snapshot.string_pool, false)?;
+        let (arena, _) = crate::snapshot::load_snapshot_from_bytes(&bytes)?;
+        assert_eq!(arena.nodes().len(), 4);
+        assert_eq!(arena.nodes()[0].size, 6);
+        Ok(())
+    }
+
     #[test]
     fn a_selection_inside_another_is_deleted_once() {
         let mut app = app_with_nested_files();

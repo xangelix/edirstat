@@ -57,6 +57,7 @@
 - **👥 Duplicates found:** The line that says how many groups there are, and how much space they take, follows what is deleted or linked.
 - **🔤 Cut-off column titles:** Columns are wide enough for their titles in every language, with the sort arrow and the menu's button beside them.
 - **✨ Smaller things:** The list beside the treemap no longer goes blank for a moment when its colors change their meaning, and the question before deleting several files no longer calls them duplicates when they aren't.
+- **💾 Snapshots saved after deleting:** A snapshot saved after something was deleted, or a folder refreshed, could not be opened again.
 - **💾 Where `--to` saves:** A name that ends in `.edst.zst` is kept, instead of getting the ending twice, and given an existing folder, the snapshot goes into it, named after what was scanned.
 - **🧮 Totals over 4 GiB in the web viewer:** The scanned total in the web version wrapped around every 4 GiB, so a 17.5 GiB snapshot showed 1.5 GiB. It is counted in 64 bits now.
 - **⏱️ Scan time of 0.000 s:** The window could take a scan it had just started for a finished one, and then showed no time for it and looked for cleanups in an empty scan.

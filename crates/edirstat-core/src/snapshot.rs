@@ -377,7 +377,8 @@ pub fn save_snapshot_to_bytes_ext(
         version: FILE_VERSION_V3,
         _padding: 0,
         uncompressed_size: uncompressed_size as u64,
-        node_count: nodes.len() as u64,
+        // Not `nodes.len()`: what was deleted or refreshed since the scan is still among them
+        node_count: dfs_order.len() as u64,
         string_pool_offset: nodes_size as u64,
         string_pool_length: string_pool_length as u64,
         reserved: [ext_dir_offset, 0, 0, 0],
