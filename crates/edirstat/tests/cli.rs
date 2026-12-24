@@ -122,6 +122,44 @@ fn test_to_dest_saves_compressed_snapshot() -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
+/// `--to <dest>.csv` lists every file and folder.
+#[test]
+fn test_to_csv_lists_files_and_folders() -> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = fresh_temp_dir("test_cli_to_csv")?;
+    let scan_dir = temp_dir.join("scan_input");
+    std::fs::create_dir_all(scan_dir.join("sub"))?;
+    std::fs::write(scan_dir.join("one.txt"), b"12345")?;
+    std::fs::write(scan_dir.join("sub").join("two, three.txt"), b"678")?;
+    let dest = temp_dir.join("list.csv");
+
+    let output = edirstat_cli()
+        .arg("--to")
+        .arg(&dest)
+        .arg(&scan_dir)
+        .output()?;
+    assert!(
+        output.status.success(),
+        "unexpected stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let csv = std::fs::read_to_string(&dest)?;
+    let mut rows: Vec<&str> = csv.lines().collect();
+    assert_eq!(rows.len(), 5, "{csv}");
+    assert_eq!(rows.remove(0), edirstat_core::export::csv::HEADER);
+    let has = |start: &str, end: &str| {
+        rows.iter()
+            .any(|row| row.starts_with(start) && row.contains(end))
+    };
+    assert!(has("directory,", "scan_input\",8,2,2"), "{csv}");
+    assert!(has("directory,", "sub\",3,1,2"), "{csv}");
+    assert!(has("file,", "one.txt\",5,,2"), "{csv}");
+    assert!(has("file,", "two, three.txt\",3,,2"), "{csv}");
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    Ok(())
+}
+
 /// `--to <dest> --no-compression` saves an uncompressed `<dest>.edst` snapshot
 /// with the raw `EDST` magic that round-trips through `load_snapshot`.
 #[test]

@@ -30,6 +30,7 @@ pub mod arena;
 pub mod cleanup;
 pub mod docker;
 pub mod error;
+pub mod export;
 pub mod extensions;
 pub mod file_id;
 pub mod fs_utils;

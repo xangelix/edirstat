@@ -133,6 +133,7 @@ You can also pass a directory path as a positional argument to automatically lau
 edirstat [path]                              # Scan a directory, or load a snapshot file
 edirstat /path --to mysnapshot               # Headless scan, saved to mysnapshot.edst.zst
 edirstat /path --to snap --no-compression    # Headless scan, uncompressed .edst output
+edirstat /path --to files.csv                # Headless scan, every file and folder as CSV
 edirstat /path --benchmark                   # Headless traversal timing report
 edirstat /path -x                            # Restrict the scan to the same filesystem
 ```
@@ -198,6 +199,18 @@ If you need to analyze a server or remote environment:
 1. `edirstat /path/to/my/dir --to mysnapshot`
 2. Transfer the `mysnapshot.edst` file to another machine.
 3. Launch `edirstat` and click **📖 Load Snapshot** to open and navigate the tree with full interactivity, requiring no active filesystem connection.
+
+### Lists for Scripts and Spreadsheets
+
+Give `--to` a name that ends in `.csv`, and you get a list instead of a snapshot, with a row for every file and folder:
+
+```csv
+type,path,size,files,modified,created
+directory,"/data/photos",7340032,2,2026-12-20 18:15:02,2026-12-01 09:30:00
+file,"/data/photos/beach.jpg",5242880,,2026-08-14 16:02:11,2026-12-01 09:30:00
+```
+
+`type` is `file`, `directory`, `link` or `special`; `size` is in bytes, a folder's with everything in it; `files` counts the files in a folder, at any depth; and the times are in UTC, empty when unknown. As in the app, a folder has the newest times of anything in it.
 
 ---
 

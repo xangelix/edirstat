@@ -29,7 +29,8 @@ struct Args {
     #[arg(long)]
     benchmark: bool,
 
-    /// Destination path or directory to save the scanned snapshot file (no-GUI/headless)
+    /// Destination path or directory to save the scanned snapshot file (no-GUI/headless);
+    /// a path ending in .csv gets a list of every file and folder instead
     #[arg(long)]
     to: Option<PathBuf>,
 
@@ -108,19 +109,25 @@ fn run_benchmark(
 }
 
 /// Where `--to` saves the scan of `scan_path`: in `to` if it is a directory, named after what
-/// was scanned; else at `to`, with the snapshot's extension unless it has it.
+/// was scanned; else at `to`, with the snapshot's extension unless it has it, or is a CSV file.
 fn snapshot_destination(scan_path: &Path, to: PathBuf, no_compression: bool) -> PathBuf {
     let ext = if no_compression { "edst" } else { "edst.zst" };
     let to = if to.is_dir() {
         to.join(scan_path.file_name().unwrap_or_else(|| "root".as_ref()))
     } else {
         let name = to.to_string_lossy().to_ascii_lowercase();
-        if name.ends_with(&format!(".{ext}")) {
+        if is_csv(&to) || name.ends_with(&format!(".{ext}")) {
             return to;
         }
         to
     };
     to.with_added_extension(ext)
+}
+
+/// Whether `--to` asks for CSV.
+fn is_csv(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"))
 }
 
 fn run_headless_scan_and_save(
@@ -171,6 +178,14 @@ fn run_headless_scan_and_save(
     let snapshot = shared_state.current_snapshot.load();
     if snapshot.nodes.is_empty() {
         return Err("Error: The completed scan resulted in an empty snapshot.".into());
+    }
+
+    if is_csv(&dest_path) {
+        println!("Saving CSV to: {}", dest_path.display());
+        let rows =
+            edirstat_core::export::csv::write_csv(&snapshot, std::fs::File::create(&dest_path)?)?;
+        println!("CSV saved successfully: {rows} files and folders.");
+        return Ok(());
     }
 
     // Best-effort Docker inventory: attached to the snapshot as the
@@ -316,6 +331,8 @@ mod tests {
             ("snap.edst.zst", false, "snap.edst.zst"),
             ("snap.edst", true, "snap.edst"),
             ("v2.0", false, "v2.0.edst.zst"),
+            ("list.csv", false, "list.csv"),
+            ("LIST.CSV", true, "LIST.CSV"),
         ] {
             let saved_to = snapshot_destination(scanned, PathBuf::from(to), no_compression);
             assert_eq!(saved_to, Path::new(saved));
