@@ -10,6 +10,7 @@ use std::{
 };
 
 use crate::{
+    arena::FileArenaSnapshot,
     coordinator::SharedState,
     engine::scanner::EngineScanController,
     extensions::{EXT_DOCKER_INVENTORY, EXT_DOCKER_INVENTORY_VERSION, ExtensionStore},
@@ -30,7 +31,7 @@ struct Args {
     benchmark: bool,
 
     /// Destination path or directory to save the scanned snapshot file (no-GUI/headless);
-    /// a path ending in .csv gets a list of every file and folder instead
+    /// a path ending in .csv or .parquet gets a list of every file and folder instead
     #[arg(long)]
     to: Option<PathBuf>,
 
@@ -109,14 +110,14 @@ fn run_benchmark(
 }
 
 /// Where `--to` saves the scan of `scan_path`: in `to` if it is a directory, named after what
-/// was scanned; else at `to`, with the snapshot's extension unless it has it, or is a CSV file.
+/// was scanned; else at `to`, with the snapshot's extension unless it has it, or is a list.
 fn snapshot_destination(scan_path: &Path, to: PathBuf, no_compression: bool) -> PathBuf {
     let ext = if no_compression { "edst" } else { "edst.zst" };
     let to = if to.is_dir() {
         to.join(scan_path.file_name().unwrap_or_else(|| "root".as_ref()))
     } else {
         let name = to.to_string_lossy().to_ascii_lowercase();
-        if is_csv(&to) || name.ends_with(&format!(".{ext}")) {
+        if ListFormat::of(&to).is_some() || name.ends_with(&format!(".{ext}")) {
             return to;
         }
         to
@@ -124,10 +125,41 @@ fn snapshot_destination(scan_path: &Path, to: PathBuf, no_compression: bool) -> 
     to.with_added_extension(ext)
 }
 
-/// Whether `--to` asks for CSV.
-fn is_csv(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"))
+/// A list that `--to` can write instead of a snapshot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ListFormat {
+    Csv,
+    Parquet,
+}
+
+impl ListFormat {
+    /// The format a path asks for with its extension.
+    fn of(path: &Path) -> Option<Self> {
+        let ext = path.extension()?;
+        if ext.eq_ignore_ascii_case("csv") {
+            Some(Self::Csv)
+        } else if ext.eq_ignore_ascii_case("parquet") {
+            Some(Self::Parquet)
+        } else {
+            None
+        }
+    }
+
+    const fn is_supported(self) -> bool {
+        matches!(self, Self::Csv) || cfg!(feature = "export-parquet")
+    }
+
+    /// Lists every file and folder in a new file, and returns how many there were.
+    fn write(self, snapshot: &FileArenaSnapshot, path: &Path) -> std::io::Result<u64> {
+        let file = std::fs::File::create(path)?;
+        match self {
+            Self::Csv => edirstat_core::export::csv::write_csv(snapshot, file),
+            #[cfg(feature = "export-parquet")]
+            Self::Parquet => edirstat_core::export::parquet::write_parquet(snapshot, file),
+            #[cfg(not(feature = "export-parquet"))]
+            Self::Parquet => Err(std::io::ErrorKind::Unsupported.into()),
+        }
+    }
 }
 
 fn run_headless_scan_and_save(
@@ -156,6 +188,14 @@ fn run_headless_scan_and_save(
     }
 
     let dest_path = snapshot_destination(&scan_path, to_path, no_compression);
+    let list = ListFormat::of(&dest_path);
+    if list.is_some_and(|format| !format.is_supported()) {
+        return Err(
+            "This build of eDirStat can't write Parquet. Use .csv, or install it \
+             with `cargo install edirstat --features export-parquet`."
+                .into(),
+        );
+    }
 
     println!("Headless scanning started for: {}", scan_path.display());
 
@@ -180,11 +220,10 @@ fn run_headless_scan_and_save(
         return Err("Error: The completed scan resulted in an empty snapshot.".into());
     }
 
-    if is_csv(&dest_path) {
-        println!("Saving CSV to: {}", dest_path.display());
-        let rows =
-            edirstat_core::export::csv::write_csv(&snapshot, std::fs::File::create(&dest_path)?)?;
-        println!("CSV saved successfully: {rows} files and folders.");
+    if let Some(format) = list {
+        println!("Saving list to: {}", dest_path.display());
+        let rows = format.write(&snapshot, &dest_path)?;
+        println!("List saved successfully: {rows} files and folders.");
         return Ok(());
     }
 
@@ -333,6 +372,7 @@ mod tests {
             ("v2.0", false, "v2.0.edst.zst"),
             ("list.csv", false, "list.csv"),
             ("LIST.CSV", true, "LIST.CSV"),
+            ("list.parquet", false, "list.parquet"),
         ] {
             let saved_to = snapshot_destination(scanned, PathBuf::from(to), no_compression);
             assert_eq!(saved_to, Path::new(saved));

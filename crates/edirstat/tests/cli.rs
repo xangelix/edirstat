@@ -160,6 +160,35 @@ fn test_to_csv_lists_files_and_folders() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
+/// `--to <dest>.parquet` writes Parquet, or says at once that this build can't.
+#[test]
+fn test_to_parquet_writes_it_or_says_why_not() -> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = fresh_temp_dir("test_cli_to_parquet")?;
+    let scan_dir = temp_dir.join("scan_input");
+    std::fs::create_dir_all(&scan_dir)?;
+    let dest = temp_dir.join("list.parquet");
+    let output = edirstat_cli()
+        .arg("--to")
+        .arg(&dest)
+        .arg(&scan_dir)
+        .output()?;
+
+    if cfg!(feature = "export-parquet") {
+        assert!(output.status.success());
+        let bytes = std::fs::read(&dest)?;
+        assert!(bytes.starts_with(b"PAR1") && bytes.ends_with(b"PAR1"));
+    } else {
+        assert!(!output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("--features export-parquet"), "{stderr}");
+        assert!(output.stdout.is_empty(), "nothing was scanned");
+        assert!(!dest.exists());
+    }
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    Ok(())
+}
+
 /// `--to <dest> --no-compression` saves an uncompressed `<dest>.edst` snapshot
 /// with the raw `EDST` magic that round-trips through `load_snapshot`.
 #[test]

@@ -28,6 +28,8 @@ include = [
 [features]
 default = ["online", "unsafe"]
 online = ["edirstat-gui/online"]
+# `--to list.parquet`
+export-parquet = ["edirstat-core/export-parquet"]
 profile-tracy = ["tracy-client", "edirstat-gui/profile-tracy"]
 
 # This crate's own unsafe code, each call with a safe fallback (its dependencies have their own).

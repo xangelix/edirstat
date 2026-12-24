@@ -212,6 +212,13 @@ file,"/data/photos/beach.jpg",5242880,,2026-08-14 16:02:11,2026-12-01 09:30:00
 
 `type` is `file`, `directory`, `link` or `special`; `size` is in bytes, a folder's with everything in it; `files` counts the files in a folder, at any depth; and the times are in UTC, empty when unknown. As in the app, a folder has the newest times of anything in it.
 
+For DuckDB, pandas, Spark and the like, a name that ends in `.parquet` gets the same rows as [Parquet](https://parquet.apache.org), smaller and with typed columns. That is an optional feature, so build it in first:
+
+```bash
+cargo install edirstat --features export-parquet
+edirstat /path --to files.parquet
+```
+
 ---
 
 ## ⚙️ Architectural Design & Internals

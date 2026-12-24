@@ -5,6 +5,8 @@ use std::io;
 use crate::arena::{FileArenaSnapshot, FileNode, clean_unc_path};
 
 pub mod csv;
+#[cfg(feature = "export-parquet")]
+pub mod parquet;
 
 /// Calls `visit` with every file and folder and its full path, a folder before what is in it,
 /// and returns how many there were. `push` appends a name to a path, escaped as the format needs.

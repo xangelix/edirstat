@@ -64,6 +64,7 @@ check_shear() {
 check_clippy() {
     group_start "Checking lints (cargo clippy)"
     cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy -p edirstat-core -p edirstat --all-targets --features edirstat/export-parquet -- -D warnings
     if rustup target list --installed 2>/dev/null | grep -q "^wasm32-unknown-unknown$"; then
         RUSTFLAGS="${RUSTFLAGS:-} -D warnings" cargo check -p edirstat-gui --bin edirstat-web --target wasm32-unknown-unknown --release
     fi
@@ -77,6 +78,7 @@ check_test() {
         exit 1
     fi
     cargo nextest run --workspace
+    cargo nextest run -p edirstat-core -p edirstat --features edirstat/export-parquet export parquet
     echo "==> Running documentation tests (cargo test --doc)..."
     cargo test --doc --workspace
     group_end
