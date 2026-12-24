@@ -313,6 +313,16 @@ pub fn ink_on(fill: Color32) -> Color32 {
     }
 }
 
+/// A table row's fill under the pointer, fainter than a selected row's.
+#[must_use]
+pub fn get_row_hover() -> Color32 {
+    match get_current_theme() {
+        AppTheme::Dark => Color32::from_rgb(27, 31, 42),
+        AppTheme::HighContrast => Color32::from_rgb(65, 65, 65),
+        AppTheme::Light => Color32::from_rgb(238, 240, 247),
+    }
+}
+
 /// The fill behind the tables' column titles.
 #[must_use]
 pub fn get_table_header() -> Color32 {

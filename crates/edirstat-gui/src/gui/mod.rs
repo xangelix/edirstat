@@ -2332,11 +2332,7 @@ impl GuiApp {
             }
 
             // The rest is the table view
-            let frame = area.inner_margin(egui::Margin {
-                left: 4,
-                ..egui::Margin::ZERO
-            });
-            egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            egui::CentralPanel::default().frame(area).show(ui, |ui| {
                 self.render_hierarchical_table(ui, snapshot);
             });
         });

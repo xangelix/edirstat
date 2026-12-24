@@ -15,6 +15,11 @@ use crate::{
     colors::{AppTheme, get_current_theme},
 };
 
+/// How much further in each level of the classic layout's tree begins.
+const INDENT: f32 = 22.0;
+/// The room of a row's expand arrow, which rows without one leave empty.
+const ARROW_SIZE: egui::Vec2 = egui::Vec2::splat(14.0);
+
 /// Resolves the primary icon badge and localized tooltip for a file node.
 ///
 /// `docker` optionally classifies the node's full path against the probed
@@ -512,7 +517,7 @@ impl GuiApp {
         let horizontal_res = ui.horizontal(|ui| {
             // Indent padding
             #[allow(clippy::cast_precision_loss)]
-            ui.add_space(indent_level as f32 * 22.0);
+            ui.add_space(indent_level as f32 * INDENT);
 
             // Icon & Expand Arrow
             let full_path = snapshot.get_full_path(node_idx);
@@ -520,15 +525,13 @@ impl GuiApp {
 
             ui.scope(|ui| {
                 ui.spacing_mut().interact_size.x = 0.0;
-                ui.spacing_mut().button_padding = egui::vec2(2.0, 2.0);
                 ui.spacing_mut().item_spacing.x = 4.0;
 
                 if has_children {
                     let arrow = if is_expanded { "⏷" } else { "⏵" };
 
                     // Allocate an exact interactive rectangle
-                    let (rect, response) =
-                        ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::click());
+                    let (rect, response) = ui.allocate_exact_size(ARROW_SIZE, egui::Sense::click());
                     arrow_rect = Some(rect);
 
                     // Resolve responsive colors based on interaction states
@@ -565,10 +568,8 @@ impl GuiApp {
                         }
                     }
                 } else {
-                    let dummy_arrow = egui::RichText::new("⏵").color(egui::Color32::TRANSPARENT);
-                    ui.add_enabled_ui(false, |ui| {
-                        let _ = ui.selectable_label(false, dummy_arrow);
-                    });
+                    // The arrow's room, so that files are in line with the folders beside them
+                    ui.allocate_exact_size(ARROW_SIZE, egui::Sense::hover());
                 }
             });
 
@@ -601,8 +602,8 @@ impl GuiApp {
                 .format(node.size)
                 .to_string();
             let room = ui.available_width();
-            let sized = room >= 72.0 + 50.0;
-            let name_width = if sized { room - 72.0 } else { room.max(20.0) };
+            let sized = room >= 78.0 + 50.0;
+            let name_width = if sized { room - 78.0 } else { room.max(20.0) };
 
             ui.allocate_ui(egui::vec2(name_width, ui.spacing().interact_size.y), |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
@@ -614,6 +615,8 @@ impl GuiApp {
 
             if sized {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Off the end of the row's fill
+                    ui.add_space(6.0);
                     ui.label(size);
                 });
             }
@@ -659,13 +662,10 @@ impl GuiApp {
             ui.painter()
                 .set(bg_idx, egui::Shape::rect_filled(rect, 4.0, fill_color));
         } else if hovered {
-            let hover_color = match get_current_theme() {
-                AppTheme::HighContrast => egui::Color32::from_rgb(65, 65, 65),
-                AppTheme::Light => egui::Color32::from_rgb(236, 238, 244),
-                AppTheme::Dark => ui.visuals().widgets.hovered.bg_fill.linear_multiply(0.04),
-            };
-            ui.painter()
-                .set(bg_idx, egui::Shape::rect_filled(rect, 4.0, hover_color));
+            ui.painter().set(
+                bg_idx,
+                egui::Shape::rect_filled(rect, 4.0, theme::get_row_hover()),
+            );
         }
 
         let double_clicked = response.double_clicked()
@@ -708,7 +708,7 @@ impl GuiApp {
         let stroke = egui::Stroke::new(1.0f32, theme::get_indent_guideline());
         for i in 0..indent_level {
             #[allow(clippy::cast_precision_loss)]
-            let x = (i as f32).mul_add(22.0, rect.min.x) + 11.0;
+            let x = (i as f32).mul_add(INDENT, rect.min.x) + ARROW_SIZE.x / 2.0;
 
             // Draw a dashed vertical line
             let dash_length = 2.0;
@@ -1069,6 +1069,7 @@ impl GuiApp {
         // The selected row's edge and fill mark it already. The outline stays on the row last
         // clicked, wherever the selection has gone since (from the treemap, say).
         delegate.focus_outline = high_contrast;
+        delegate.hover_color = Some(theme::get_row_hover());
         delegate.selected_edge = Some(egui::Stroke::new(3.0, theme::get_accent()));
 
         // The lines between columns only show under the pointer, where they can be dragged; high
@@ -1467,6 +1468,8 @@ impl GuiApp {
 
                     // Wrapped, or the buttons would widen the panel at the table's expense
                     ui.horizontal_wrapped(|ui| {
+                        // Lines as far apart as the buttons below
+                        ui.spacing_mut().item_spacing.y = 8.0;
                         let copy_btn = draw_action_button(
                             ui,
                             &t!("explorer-action-copy-path"),
@@ -1479,16 +1482,12 @@ impl GuiApp {
 
                         // Opening the file directly in system default application is native-only
                         if !is_dir && (crate::IS_NATIVE || !crate::HIDE_NA_UI) {
-                            let mut open_file_btn = ui
-                                .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                                    draw_action_button(
-                                        ui,
-                                        &t!("explorer-action-open-file"),
-                                        egui::Color32::from_rgb(59, 130, 246), // Blue
-                                        true,
-                                    )
-                                })
-                                .inner;
+                            let mut open_file_btn = draw_action_button(
+                                ui,
+                                &t!("explorer-action-open-file"),
+                                egui::Color32::from_rgb(59, 130, 246), // Blue
+                                crate::IS_NATIVE,
+                            );
                             if !crate::IS_NATIVE {
                                 open_file_btn =
                                     open_file_btn.on_disabled_hover_text(t!("web-not-available"));
@@ -1504,16 +1503,12 @@ impl GuiApp {
 
                         // Opening the system file manager is native-only
                         if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                            let mut open_btn = ui
-                                .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                                    draw_action_button(
-                                        ui,
-                                        &t!("explorer-action-open-manager"),
-                                        egui::Color32::from_rgb(245, 158, 11), // Amber/Orange
-                                        true,
-                                    )
-                                })
-                                .inner;
+                            let mut open_btn = draw_action_button(
+                                ui,
+                                &t!("explorer-action-open-manager"),
+                                egui::Color32::from_rgb(245, 158, 11), // Amber/Orange
+                                crate::IS_NATIVE,
+                            );
                             if !crate::IS_NATIVE {
                                 open_btn = open_btn.on_disabled_hover_text(t!("web-not-available"));
                             }
@@ -1780,37 +1775,34 @@ fn draw_action_button(
     color: egui::Color32,
     enabled: bool,
 ) -> egui::Response {
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.scope(|ui| {
-            let color = theme::readable(color);
-            ui.style_mut().visuals.button_frame = true;
+    // Its style is set on `ui` itself and put back after: in a scope of its own, the button
+    // wouldn't go on to the next line when a wrapped row is full
+    let style = Arc::clone(ui.style());
+    let color = theme::readable(color);
+    let visuals = ui.visuals_mut();
+    visuals.button_frame = true;
+    let widgets = &mut visuals.widgets;
 
-            // Inactive (transparent/very subtle background border; the light theme's own outline)
-            if get_current_theme() != AppTheme::Light {
-                ui.style_mut().visuals.widgets.inactive.weak_bg_fill = color.linear_multiply(0.04);
-                ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                    egui::Stroke::new(1.0f32, color.linear_multiply(0.2));
-            }
-            ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                egui::Stroke::new(1.0f32, ui.visuals().widgets.inactive.text_color());
+    // Inactive (transparent/very subtle background border; the light theme's own outline)
+    if get_current_theme() != AppTheme::Light {
+        widgets.inactive.weak_bg_fill = color.linear_multiply(0.04);
+        widgets.inactive.bg_stroke = egui::Stroke::new(1.0f32, color.linear_multiply(0.2));
+    }
+    widgets.inactive.fg_stroke = egui::Stroke::new(1.0f32, widgets.inactive.text_color());
 
-            // Hovered (soft fill, solid border)
-            ui.style_mut().visuals.widgets.hovered.weak_bg_fill = color.linear_multiply(0.12);
-            ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                egui::Stroke::new(1.0f32, color.linear_multiply(0.45));
-            ui.style_mut().visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0f32, color);
+    // Hovered (soft fill, solid border)
+    widgets.hovered.weak_bg_fill = color.linear_multiply(0.12);
+    widgets.hovered.bg_stroke = egui::Stroke::new(1.0f32, color.linear_multiply(0.45));
+    widgets.hovered.fg_stroke = egui::Stroke::new(1.0f32, color);
 
-            // Active (pressed)
-            ui.style_mut().visuals.widgets.active.weak_bg_fill = color.linear_multiply(0.22);
-            ui.style_mut().visuals.widgets.active.bg_stroke =
-                egui::Stroke::new(1.0f32, color.linear_multiply(0.65));
-            ui.style_mut().visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0f32, color);
+    // Active (pressed)
+    widgets.active.weak_bg_fill = color.linear_multiply(0.22);
+    widgets.active.bg_stroke = egui::Stroke::new(1.0f32, color.linear_multiply(0.65));
+    widgets.active.fg_stroke = egui::Stroke::new(1.0f32, color);
 
-            ui.button(label)
-        })
-        .inner
-    })
-    .inner
+    let button = ui.add_enabled(enabled, egui::Button::new(label));
+    ui.set_style(style);
+    button
 }
 
 /// Compares two arena nodes based on the selected column index and metadata.
