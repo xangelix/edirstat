@@ -441,12 +441,20 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
 }
 
 impl GuiApp {
+    /// Closes every folder but the scan's own.
+    pub(crate) fn collapse_all(&mut self) {
+        self.table_state.collapse_all();
+        self.root_closed = false;
+    }
+
     /// Brings the explorer's rows up to date with the filter and the expanded folders.
     pub(crate) fn update_explorer_rows(&mut self, snapshot: &FileArenaSnapshot) {
         use egui_table_kit::filter::search::SearchOptions;
 
-        // The root is open unless something else is
-        if self.table_state.expanded_rows.is_empty() {
+        // With nothing open the root opens, as after a scan, unless it was closed by hand
+        if self.table_state.expanded_rows.contains(0) {
+            self.root_closed = false;
+        } else if self.table_state.expanded_rows.is_empty() && !self.root_closed {
             self.table_state.expanded_rows.insert(0);
         }
 
@@ -760,6 +768,7 @@ impl GuiApp {
         }
 
         self.update_explorer_rows(snapshot);
+        let root_was_open = self.table_state.expanded_rows.contains(0);
 
         // Selectable text takes the clicks that are meant for its row
         ui.style_mut().interaction.selectable_labels = false;
@@ -1158,9 +1167,17 @@ impl GuiApp {
             });
         }
 
+        self.root_closed |= root_was_open && !self.table_state.expanded_rows.contains(0);
+
+        let was_dirty = self.table_state.filter_cache_dirty;
         let _ = self
             .table_state
             .process_responses(&provider, collected_responses);
+        if was_dirty && !self.table_state.filter_cache_dirty {
+            // That laid the rows out anew
+            self.shown_expansion
+                .clone_from(&self.table_state.expanded_rows);
+        }
 
         // A resort reorders rows out from under the current scroll offset, which can
         // leave the selection far off-screen. Trigger a scroll to the top-most selected
@@ -2107,5 +2124,76 @@ mod tests {
         app.table_state.expanded_rows.remove(2);
         assert_eq!(rows(&mut app, "^DATA", false, true), [0, 2]);
         assert_eq!(rows(&mut app, "", false, true), [0, 1, 2]);
+    }
+
+    /// Closes and opens the scan's folder with its arrow, by the pointer, in `layout`.
+    fn root_opens_after_closing(layout: super::super::LayoutMode) {
+        let snapshot = filter_snapshot();
+        let state = Arc::new(crate::state::SharedState::new());
+        let mut app = GuiApp::new(state, None, None, false);
+        let ctx = egui::Context::default();
+        crate::colors::setup_custom_style(&ctx, crate::colors::ThemePreference::Dark);
+        let classic = layout == super::super::LayoutMode::Classic;
+        // On the first row's arrow, below the header the default layout has
+        let arrow = egui::pos2(12.0, if classic { 14.0 } else { 42.0 });
+
+        let mut time = 0.0;
+        let mut frame = |app: &mut GuiApp, events: Vec<egui::Event>| -> Vec<usize> {
+            time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1000.0, 400.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                if classic {
+                    app.render_classic_tree(ui, &snapshot);
+                } else {
+                    app.render_hierarchical_table(ui, &snapshot);
+                }
+            });
+            output.textures_delta.clear();
+            app.table_state.active_rows.iter().collect()
+        };
+        let mut click = |app: &mut GuiApp| {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: arrow,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(app, vec![egui::Event::PointerMoved(arrow)]);
+            frame(app, vec![button(true)]);
+            frame(app, vec![button(false)]);
+            for _ in 0..10 {
+                frame(app, vec![]);
+            }
+            frame(app, vec![])
+        };
+
+        for _ in 0..3 {
+            assert_eq!(click(&mut app), [0], "closes");
+            assert_eq!(click(&mut app), [0, 1, 2], "opens");
+        }
+
+        // Collapsing everything leaves the scan's folder open, closed by hand or not
+        assert_eq!(click(&mut app), [0]);
+        app.collapse_all();
+        app.update_explorer_rows(&snapshot);
+        assert_eq!(app.table_state.active_rows, [0, 1, 2]);
+    }
+
+    #[test]
+    fn the_root_opens_after_closing() {
+        root_opens_after_closing(super::super::LayoutMode::WinDirStat);
+    }
+
+    #[test]
+    fn the_root_opens_after_closing_in_the_classic_layout() {
+        root_opens_after_closing(super::super::LayoutMode::Classic);
     }
 }

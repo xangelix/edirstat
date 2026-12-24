@@ -159,6 +159,8 @@ pub struct GuiApp {
     // Caching layer for tree search matches
     /// The expanded folders the explorer's rows were last laid out for.
     pub(crate) shown_expansion: egui_table_kit::roaring::RoaringBitmap,
+    /// Whether the scan's folder was closed by hand; it opens by itself otherwise.
+    pub(crate) root_closed: bool,
 
     // Visualization tabs
     pub(crate) vis_mode: VisMode,
@@ -583,6 +585,7 @@ impl GuiApp {
             time_format: prefs.time_format.clone(),
             last_saved_preferences: prefs.clone(),
             shown_expansion: egui_table_kit::roaring::RoaringBitmap::new(),
+            root_closed: false,
             vis_mode: VisMode::Treemap,
             plot_type: PlotType::SizeDistribution,
             layout_mode: LayoutMode::WinDirStat,
@@ -671,6 +674,7 @@ impl GuiApp {
         self.table_state.selected_rows.clear();
         self.table_state
             .set_expanded(egui_table_kit::roaring::RoaringBitmap::new());
+        self.root_closed = false;
         self.table_state.active_rows.clear();
         self.table_state.sorted_children_cache.clear();
         self.focus_node_idx = None;
@@ -1559,7 +1563,7 @@ impl eframe::App for GuiApp {
 
             // Collapse All (Shift+Cmd+C / Shift+Ctrl+C)
             if ctx.input_mut(|i| i.consume_shortcut(&shortcuts::SHORTCUT_COLLAPSE_ALL)) {
-                self.table_state.collapse_all();
+                self.collapse_all();
             }
 
             // Help / About (F1)
@@ -1996,7 +2000,7 @@ impl GuiApp {
                 ))
                 .clicked()
             {
-                self.table_state.collapse_all();
+                self.collapse_all();
                 ui.close_kind(egui::UiKind::Menu);
             }
         });
@@ -2035,56 +2039,62 @@ impl GuiApp {
             if snapshot.nodes.is_empty() {
                 self.render_start_screen(ui);
             } else {
-                self.update_explorer_rows(snapshot);
-                let row_count = self.table_state.active_rows.len();
-                if row_count == 0 {
-                    ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
-                    return;
-                }
-
-                // Fetch the exact layout spacing variables
-                let row_height = ui.spacing().interact_size.y;
-                let spacing_y = ui.spacing().item_spacing.y;
-                let row_stride = row_height + spacing_y; // Actual pixel gap per item index
-                let available_height = ui.available_height(); // Height of the left panel
-
-                // --- Mathematically Correct Programmatic Scrolling ---
-                let mut scroll_area = egui::ScrollArea::vertical();
-                if self.scroll_to_selected {
-                    if let Some(selected_idx) = self.selected_node_idx() {
-                        // Find the index of the selected item in the flat visible list
-                        if let Some(row_index) =
-                            self.table_state.active_rows.position(selected_idx as usize)
-                        {
-                            #[allow(clippy::cast_precision_loss)]
-                            let target_y = (row_index as f32) * row_stride;
-
-                            // Calculate center offset relative to the available height of the viewport
-                            let center_offset = (available_height - row_height) / 2.0;
-                            let offset = (target_y - center_offset).max(0.0);
-
-                            scroll_area = scroll_area.vertical_scroll_offset(offset);
-                        }
-                    }
-                    self.scroll_to_selected = false; // Reset the scroll trigger
-                }
-
-                let nodes = Arc::clone(&snapshot.nodes);
-                scroll_area.show_rows(ui, row_height, row_count, |ui, row_range| {
-                    for row in row_range {
-                        let Some(node_idx) = self.table_state.active_rows.get(row) else {
-                            break;
-                        };
-                        let depth =
-                            std::iter::successors(nodes[node_idx].parent_opt(), |&parent| {
-                                nodes[parent as usize].parent_opt()
-                            })
-                            .count();
-                        self.render_tree_node_row(ui, snapshot, node_idx as u32, depth);
-                    }
-                });
+                self.render_classic_tree(ui, snapshot);
             }
         });
+    }
+
+    /// The classic layout's explorer: names and sizes.
+    pub(crate) fn render_classic_tree(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        self.update_explorer_rows(snapshot);
+        let row_count = self.table_state.active_rows.len();
+        if row_count == 0 {
+            ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
+            return;
+        }
+
+        // Fetch the exact layout spacing variables
+        let row_height = ui.spacing().interact_size.y;
+        let spacing_y = ui.spacing().item_spacing.y;
+        let row_stride = row_height + spacing_y; // Actual pixel gap per item index
+        let available_height = ui.available_height(); // Height of the left panel
+
+        // --- Mathematically Correct Programmatic Scrolling ---
+        let mut scroll_area = egui::ScrollArea::vertical();
+        if self.scroll_to_selected {
+            if let Some(selected_idx) = self.selected_node_idx() {
+                // Find the index of the selected item in the flat visible list
+                if let Some(row_index) =
+                    self.table_state.active_rows.position(selected_idx as usize)
+                {
+                    #[allow(clippy::cast_precision_loss)]
+                    let target_y = (row_index as f32) * row_stride;
+
+                    // Calculate center offset relative to the available height of the viewport
+                    let center_offset = (available_height - row_height) / 2.0;
+                    let offset = (target_y - center_offset).max(0.0);
+
+                    scroll_area = scroll_area.vertical_scroll_offset(offset);
+                }
+            }
+            self.scroll_to_selected = false; // Reset the scroll trigger
+        }
+
+        let root_was_open = self.table_state.expanded_rows.contains(0);
+        let nodes = Arc::clone(&snapshot.nodes);
+        scroll_area.show_rows(ui, row_height, row_count, |ui, row_range| {
+            for row in row_range {
+                let Some(node_idx) = self.table_state.active_rows.get(row) else {
+                    break;
+                };
+                let depth = std::iter::successors(nodes[node_idx].parent_opt(), |&parent| {
+                    nodes[parent as usize].parent_opt()
+                })
+                .count();
+                self.render_tree_node_row(ui, snapshot, node_idx as u32, depth);
+            }
+        });
+        self.root_closed |= root_was_open && !self.table_state.expanded_rows.contains(0);
     }
 
     /// Asks for a snapshot file and loads it.

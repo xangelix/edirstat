@@ -43,6 +43,7 @@
 - **🖱️ Clicks on a name:** In the default layout, clicking a name in the explorer selects its row; only the space around it did.
 - **🔠 Filter options:** Match Case and Regular Expression work in the default layout: its filter ignored both buttons and always matched case.
 - **🌲 Names under sizes:** Far down the tree in the classic layout, a file's size covered its name.
+- **📁 Closing the scanned folder:** The top folder in the explorer can be closed and opened like any other. It opened again at once.
 - **📐 Files out of line:** Files in the explorer line up with the folders beside them, in both layouts; they were a few pixels to the right.
 - **↔️ Details that widened:** Selecting a file no longer widens the details panel at the table's expense. Its buttons go on to the next line, in languages with long names too.
 - **⏲️ Scan times:** A scan's time ends with the scan, not when the window next looks, which made small scans seem slower.
