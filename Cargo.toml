@@ -16,9 +16,6 @@ repository = "https://github.com/xangelix/edirstat"
 [workspace.dependencies]
 seaworthy-launcher = { git = "https://github.com/xangelix/seaworthy", rev = "21a23431487ca40f2f249c0edde938efc8e09b1e" }
 
-[patch.crates-io]
-winit = { git = "https://github.com/xangelix/winit.git", branch = "blur-fix" }
-
 [profile.release]
 panic = "abort"
 strip = true

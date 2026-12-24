@@ -214,6 +214,7 @@ validate_bundle() {
       echo "ERROR: Prohibited private Apple API symbol found in $bin_path:" >&2
       echo "$private_api_hits" | sed 's/^/         /' >&2
       echo "       Mac App Store will automatically reject binaries containing these symbols." >&2
+      echo "       patches/ and scripts/patch_winit.sh should have taken them out of winit." >&2
       return 1
     fi
     echo "  ✓ No prohibited private Apple APIs detected."
@@ -437,6 +438,12 @@ if [[ "$NO_DEFAULT_FEATURES" -eq 1 ]]; then
   echo "==> Building with --no-default-features (online features disabled)"
   CARGO_BUILD_ARGS+=(--no-default-features)
 fi
+
+# winit without the private API that App Review rejects (see patches/). Every
+# channel gets it, so CI's ad-hoc packages try it, and the check for the API in
+# validate_bundle, before a release does.
+WINIT_DIR="$(./scripts/patch_winit.sh)"
+CARGO_BUILD_ARGS+=(--config "paths=[\"$WINIT_DIR\"]")
 
 cargo build --release --target "$TARGET" "${CARGO_BUILD_ARGS[@]}"
 
