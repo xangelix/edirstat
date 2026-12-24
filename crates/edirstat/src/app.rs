@@ -107,9 +107,25 @@ fn run_benchmark(
     Ok(())
 }
 
+/// Where `--to` saves the scan of `scan_path`: in `to` if it is a directory, named after what
+/// was scanned; else at `to`, with the snapshot's extension unless it has it.
+fn snapshot_destination(scan_path: &Path, to: PathBuf, no_compression: bool) -> PathBuf {
+    let ext = if no_compression { "edst" } else { "edst.zst" };
+    let to = if to.is_dir() {
+        to.join(scan_path.file_name().unwrap_or_else(|| "root".as_ref()))
+    } else {
+        let name = to.to_string_lossy().to_ascii_lowercase();
+        if name.ends_with(&format!(".{ext}")) {
+            return to;
+        }
+        to
+    };
+    to.with_added_extension(ext)
+}
+
 fn run_headless_scan_and_save(
     scan_path: &Path,
-    mut to_path: PathBuf,
+    to_path: PathBuf,
     no_compression: bool,
     no_docker: bool,
     same_filesystem: bool,
@@ -132,10 +148,7 @@ fn run_headless_scan_and_save(
         .into());
     }
 
-    let ext = if no_compression { "edst" } else { "edst.zst" };
-    if to_path.extension().is_none_or(|s| s != ext) {
-        to_path = to_path.with_added_extension(ext);
-    }
+    let dest_path = snapshot_destination(&scan_path, to_path, no_compression);
 
     println!("Headless scanning started for: {}", scan_path.display());
 
@@ -165,14 +178,6 @@ fn run_headless_scan_and_save(
     let mut extensions = snapshot.extensions.clone();
     if !no_docker {
         collect_docker_to_extensions(&shared_state.scan_cancel, &mut extensions);
-    }
-
-    let mut dest_path = to_path;
-    if dest_path.is_dir() {
-        let folder_name = scan_path
-            .file_name()
-            .map_or_else(|| "root".to_string(), |s| s.to_string_lossy().into_owned());
-        dest_path.push(format!("{folder_name}.{ext}"));
     }
 
     println!("Saving snapshot to: {}", dest_path.display());
@@ -295,4 +300,33 @@ pub fn main() -> anyhow::Result<()> {
     )?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_snapshot_is_saved_where_it_was_asked_for() {
+        let folder = std::env::temp_dir();
+        let scanned = Path::new("/data/photos");
+        for (to, no_compression, saved) in [
+            ("snap", false, "snap.edst.zst"),
+            ("snap", true, "snap.edst"),
+            ("snap.edst.zst", false, "snap.edst.zst"),
+            ("snap.edst", true, "snap.edst"),
+            ("v2.0", false, "v2.0.edst.zst"),
+        ] {
+            let saved_to = snapshot_destination(scanned, PathBuf::from(to), no_compression);
+            assert_eq!(saved_to, Path::new(saved));
+        }
+        assert_eq!(
+            snapshot_destination(scanned, folder.clone(), false),
+            folder.join("photos.edst.zst")
+        );
+        assert_eq!(
+            snapshot_destination(Path::new("/"), folder.clone(), true),
+            folder.join("root.edst")
+        );
+    }
 }
