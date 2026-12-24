@@ -1,6 +1,6 @@
 use std::{
     borrow::Cow,
-    sync::{Arc, mpsc::Sender},
+    sync::{Arc, atomic::Ordering, mpsc::Sender},
 };
 
 #[cfg(not(target_family = "wasm"))]
@@ -117,7 +117,7 @@ impl TableOperation for ZoomTreemapOp {
                 }
             }
         }
-        (false, t!("operation-one-selected"))
+        (false, t!("operation-one"))
     }
 
     fn exec(&mut self, ctx: &mut OperationContext<'_, '_>) -> Result<(), TableError> {
@@ -224,10 +224,14 @@ impl TableOperation for RefreshRootOp {
         &self,
         _state: &egui_table_kit::state::TableState,
     ) -> (bool, Cow<'static, str>) {
-        if crate::IS_NATIVE {
-            (true, Cow::Borrowed(""))
-        } else {
+        if !crate::IS_NATIVE {
             (false, t!("web-not-available"))
+        } else if self.shared_state.is_scanning.load(Ordering::SeqCst) {
+            (false, t!("scanning-disk"))
+        } else if get_snapshot(&self.shared_state).nodes.is_empty() {
+            (false, t!("explorer-empty-state"))
+        } else {
+            (true, Cow::Borrowed(""))
         }
     }
 
@@ -614,7 +618,7 @@ impl TableOperation for CopyNameOp {
     }
 
     fn icon(&self) -> &'static str {
-        "📋"
+        "🏷"
     }
 
     fn enabled(&self) -> TableOperationEnablement {
@@ -814,7 +818,8 @@ impl TableOperation for DockerRefreshOp {
         state: &egui_table_kit::state::TableState,
     ) -> (bool, Cow<'static, str>) {
         if !Self::is_docker_table(state) {
-            return (false, t!("operation-at-least-one-filtered"));
+            // Never shown: the toolbar offers a table only its own tools
+            return (false, Cow::Borrowed(""));
         }
         if !crate::IS_NATIVE {
             return (false, t!("web-not-available"));
@@ -855,7 +860,8 @@ fn docker_delete_enablement(
     scanner: Option<&Arc<dyn crate::ScanController>>,
 ) -> (bool, Cow<'static, str>) {
     if state.id != kind.table_id() {
-        return (false, t!("operation-one"));
+        // Never shown: the toolbar offers a table only its own tools
+        return (false, Cow::Borrowed(""));
     }
     if !crate::IS_NATIVE {
         return (false, t!("web-not-available"));

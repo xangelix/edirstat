@@ -8,7 +8,7 @@ use directories::ProjectDirs;
 
 use crate::{
     gui::{Locale, theme::ThemePreference},
-    stats::treemap::TreemapStyle,
+    stats::treemap::{ColorBy, TreemapStyle},
     time_utils::TimeFormat,
 };
 
@@ -29,14 +29,41 @@ pub struct UserPreferences {
     pub treemap_borders: bool,
     #[serde(default)]
     pub theme: ThemePreference,
+    /// Whether the treemap has its classic look: no names, and a color for each extension.
     #[serde(default)]
-    pub treemap_style: TreemapStyle,
+    pub classic_treemap: bool,
+    /// The classic treemap's style, under the name every earlier version saved it with.
+    #[serde(
+        rename = "treemap_style",
+        default = "default_classic_style",
+        deserialize_with = "classic_style"
+    )]
+    pub classic_treemap_style: TreemapStyle,
+    #[serde(default)]
+    pub labeled_treemap_style: TreemapStyle,
+    /// What the labeled treemap's colors tell apart.
+    #[serde(default)]
+    pub treemap_color_by: ColorBy,
     #[serde(default)]
     pub locale: Option<Locale>,
 }
 
 const fn default_true() -> bool {
     true
+}
+
+const fn default_classic_style() -> TreemapStyle {
+    TreemapStyle::OffsetVerticalGradient
+}
+
+/// The classic treemap has no flat style.
+fn classic_style<'de, D: serde::Deserializer<'de>>(from: D) -> Result<TreemapStyle, D::Error> {
+    let style = TreemapStyle::deserialize(from)?;
+    Ok(if TreemapStyle::CLASSIC.contains(&style) {
+        style
+    } else {
+        default_classic_style()
+    })
 }
 
 impl Default for UserPreferences {
@@ -49,7 +76,10 @@ impl Default for UserPreferences {
             trash_confirmation: true,
             treemap_borders: false,
             theme: ThemePreference::default(),
-            treemap_style: TreemapStyle::default(),
+            classic_treemap: false,
+            classic_treemap_style: default_classic_style(),
+            labeled_treemap_style: TreemapStyle::default(),
+            treemap_color_by: ColorBy::default(),
             locale: None,
         }
     }
@@ -110,7 +140,12 @@ mod tests {
         assert!(!prefs.highlight_duplicates);
         assert!(!prefs.treemap_borders);
         assert_eq!(prefs.theme, ThemePreference::System);
-        assert_eq!(prefs.treemap_style, TreemapStyle::OffsetVerticalGradient);
+        assert!(!prefs.classic_treemap);
+        assert_eq!(prefs.labeled_treemap_style, TreemapStyle::Flat);
+        assert_eq!(
+            prefs.classic_treemap_style,
+            TreemapStyle::OffsetVerticalGradient
+        );
         assert_eq!(prefs.locale, None);
     }
 
@@ -129,9 +164,29 @@ mod tests {
         assert!(prefs.trash_confirmation);
         assert!(!prefs.treemap_borders);
         assert_eq!(prefs.theme, ThemePreference::System);
-        assert_eq!(prefs.treemap_style, TreemapStyle::OffsetVerticalGradient);
+        assert!(!prefs.classic_treemap);
+        assert_eq!(prefs.labeled_treemap_style, TreemapStyle::Flat);
+        assert_eq!(
+            prefs.classic_treemap_style,
+            TreemapStyle::OffsetVerticalGradient
+        );
         assert_eq!(prefs.locale, None);
 
+        Ok(())
+    }
+
+    /// A style saved before the treemap had names is the classic one's; the new one starts flat.
+    #[test]
+    fn test_treemap_styles_of_earlier_versions() -> Result<(), toml::de::Error> {
+        let prefs: UserPreferences = toml::from_str("treemap_style = \"Cushion\"")?;
+        assert_eq!(prefs.classic_treemap_style, TreemapStyle::Cushion);
+        assert_eq!(prefs.labeled_treemap_style, TreemapStyle::Flat);
+
+        let prefs: UserPreferences = toml::from_str("treemap_style = \"Flat\"")?;
+        assert_eq!(
+            prefs.classic_treemap_style,
+            TreemapStyle::OffsetVerticalGradient
+        );
         Ok(())
     }
 
@@ -142,7 +197,9 @@ mod tests {
             trash_confirmation: false,
             monospace_paths: true,
             theme: ThemePreference::Light,
-            treemap_style: TreemapStyle::Cushion,
+            classic_treemap: true,
+            classic_treemap_style: TreemapStyle::Cushion,
+            labeled_treemap_style: TreemapStyle::DiagonalGradient,
             locale: Some(Locale::TrTr),
             ..Default::default()
         };

@@ -4,9 +4,9 @@ view = View
 help = Help
 
 # Menu Bar Actions
-new-scan = 📁 New Scan
-save-snapshot = 💾 Save Snapshot
-load-snapshot = 📖 Load Snapshot
+new-scan = 🔍 New scan
+save-snapshot = 💾 Save snapshot
+load-snapshot = 📂 Load snapshot
 
 # Menu Bar Status
 idle = Idle
@@ -15,7 +15,9 @@ idle = Idle
 monospace-paths = 🅰 Monospace Paths
 highlight-duplicates = ✨ Highlight Duplicates
 treemap-borders = 🔳 Treemap Borders
-treemap-style =  Treemap Style
+treemap-style =  Treemap Style
+treemap-classic = Classic
+treemap-style-flat = Flat
 treemap-style-vertical = Vertical Gradient
 treemap-style-offset-vertical = Offset Vertical Gradient
 treemap-style-diagonal = Diagonal Gradient
@@ -27,26 +29,25 @@ language = 💬 Language
 layout-mode = Layout Mode:
 classic-layout = Classic Layout
 windirstat-layout = WinDirStat Layout
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Plots
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Plots
 select-plot-label = Select Plot:
 vis-mode-deduplicator = 👥 Duplicate File Finder
-search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Show Left Panel (F9)
-   *[false] ◀ Hide Left Panel (F9)
+    [true] ▶ Show Left Panel
+   *[false] ◀ Hide Left Panel
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Show Right Panel (F11)
-       *[false] ▶ Show Extensions Panel (F11)
+        [true] ◀ Show Right Panel
+       *[false] ▶ Show Extensions Panel
     }
    *[false] { $is_classic ->
-        [true] ▶ Hide Right Panel (F11)
-       *[false] ◀ Hide Extensions Panel (F11)
+        [true] ▶ Hide Right Panel
+       *[false] ◀ Hide Extensions Panel
     }
 }
 
@@ -55,26 +56,26 @@ about = ℹ About
 web-not-available = Feature not available in the web version
 
 # Status Indicators
-scanning-disk = Scanning Disk...
-scan-complete = Scan Complete
-scan-cancelled = Scan Cancelled
-path-label = Path: { $path }
-worker-threads = ⚡ { $count } Worker Threads
+scanning-disk = Scanning disk...
+scan-complete = ✓ Scan complete
+scan-cancelled = Scan cancelled
+worker-threads = ⚡ { $count } worker threads
 worker-threads-hover = The number of parallel, work-stealing CPU cores allocated for directory traversal.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Directories: { $count }
-files-count = 📄 Files: { $count }
-total-size = 💾 Total Size: { $size }
-elapsed-time = ⏱ Time: { $time }
-scan-speed = ⚡ Speed: { $speed }/s
+directories-count = { $n ->
+    [one] { $count } directory
+   *[other] { $count } directories
+}
+files-count = { $n ->
+    [one] { $count } file
+   *[other] { $count } files
+}
+total-size = { $size }
+elapsed-time = Time: { $time }
+scan-speed = Speed: { $speed }/s
 
 # Selection Info
-selection-path = Selection: { $path }
-selection-items = Selection: { $count ->
-    [one] 1 item
-   *[other] { $count } items
-}
 
 # Plot Types
 plot-size-distribution = 📊 File Size Distribution
@@ -136,7 +137,6 @@ dedup-phase-finished = Finished in { $duration }! Found { $count } duplicate gro
 dedup-scan-cancelled-with-error = Scan was cancelled: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Filename
 dedup-hdr-directory = Parent Directory
 dedup-hdr-size = Size
@@ -149,22 +149,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Details
 explorer-deselect-hover = Deselect items
-explorer-deselect-single-hover = Deselect item
 explorer-selected-items-count = { $count ->
     [one] 1 Selected Item
    *[other] { $count } Selected Items
 }
-explorer-total-size = Total Size: { $size }
-explorer-files = Files: { $count }
-explorer-directories = Directories: { $count }
 explorer-actions-title = Actions
 explorer-actions-operations = Operations:
 explorer-action-refresh-hover = Refresh all selected directory subtrees
 explorer-grid-type = Type:
 explorer-grid-size = Size:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Items:
 explorer-grid-files = Files:
 explorer-grid-subdirs = Subdirs:
@@ -188,9 +182,9 @@ explorer-action-delete-permanently = 🗑 Delete Permanently
 explorer-action-refresh-directory = 🔄 Refresh Directory
 
 # Explorer Empty State
-explorer-empty-state = Click 'New Scan' to explore disk usage.
+explorer-empty-state = Click 'New scan' to explore disk usage.
+explorer-no-matches = No names match “{ $query }”.
 choose-an-option = Choose an Option
-web-viewer = Web Viewer
 load-demo = 👁 Load Sample Demo Snapshot
 placeholder-treemap = Scanned filesystem will be visualized as a treemap here.
 placeholder-plots = Scanned filesystem will be plotted here.
@@ -203,9 +197,12 @@ zoom-up-level = ⏶ Go Up One Level
 zoom-empty-dir = Directory is empty
 
 # --- Extensions Panel ---
-extensions-header = 📂 Extensions
+extensions-header = Extensions
 extensions-empty = No statistics gathered yet.
-extensions-hover-files = Files: { $count }
+extensions-hover-files = { $n ->
+    [one] { $count } file
+   *[other] { $count } files
+}
 
 # --- Operations (Context Actions) ---
 op-up-one-level = Up One Level
@@ -219,6 +216,8 @@ op-copy-path = Copy Path
 op-copy-name = Copy Name
 op-move-trash = Move to Trash
 op-permanently-delete = Permanently Delete
+operation-one = Select exactly one item first
+operation-at-least-one = Select at least one item first
 
 # Toast Notifications
 toast-already-root = Already at the root level
@@ -243,7 +242,7 @@ toast-copied-names = Copied { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Remember confirmation for all future files and directories
-modal-process-multiple = You are about to process { $count } duplicate files/items:
+modal-process-multiple = You are about to process { $count } files/items:
 modal-process-single = You are about to process the following path:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ PERMANENT DELETION WARNING
@@ -517,7 +516,7 @@ badge-docker-vm = Docker virtual disk
 badge-docker-area = Docker { $area } storage
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
+vis-mode-cleanup = 🧹 Cleanup
 cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
 cleanup-summary = { $count } locations can free up { $size }
 cleanup-regenerable-total = { $size } directly reclaimable
@@ -537,3 +536,73 @@ cleanup-hdr-title = What
 cleanup-hdr-path = Location
 cleanup-hdr-age = Age
 cleanup-hdr-action = Action
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Loaded snapshot: { $name }
+toast-snapshot-saved = Saved snapshot: { $name }
+toast-snapshot-load-failed = Could not load the snapshot: { $error }
+toast-snapshot-save-failed = Could not save the snapshot: { $error }
+toast-trashed = Moved to trash: { $count }
+toast-trash-failed = Could not move to trash: { $count }
+toast-deleted = Permanently deleted: { $count }
+toast-delete-failed = Could not delete: { $count }
+toast-hardlinked = Replaced with hardlinks: { $count }
+toast-softlinked = Replaced with softlinks: { $count }
+toast-link-failed = Could not replace with links: { $count }
+toast-permission-denied = Permission denied: { $count }. Try running with elevated privileges.
+file-dialog-all = All files
+file-dialog-compressed = Compressed snapshot
+file-dialog-plain = Uncompressed snapshot
+modal-about-privacy = Privacy Policy
+extensions-none = (no extension)
+plot-no-files = No file data to plot.
+plot-folder-empty = The selected folder has nothing in it to plot.
+plot-folder = Folder: { $name }
+plot-other = Other
+plot-axis-children = Folder contents
+plot-axis-cumulative = Cumulative size
+plot-waste-no-scan = No duplicate data yet. Run a scan in the Duplicate File Finder first.
+plot-waste-none = No duplicates waste space here.
+plot-waste-total = Total wasted space:
+plot-axis-extension = File extension
+plot-axis-wasted = Wasted space
+plot-box-too-few = No extension has enough files for a box plot.
+plot-axis-top-extensions = Most frequent extensions
+plot-axis-size = File size
+plot-axis-size-range = File size range
+plot-axis-count = Number of files
+plot-axis-age = Days since last change
+plot-axis-space = Disk space
+plot-axis-modified = Files modified
+plot-time-empty = No modification times to plot.
+plot-time-hint = Both timelines zoom and scroll together.
+plot-top-files = 5,000 largest files
+cleanup-what-cache = { $name } cache
+cleanup-what-rust = Rust build files
+cleanup-what-node = Node.js packages
+cleanup-what-venv = Python virtual environment
+cleanup-what-thumbnails = Thumbnails
+cleanup-what-journal = systemd journal
+cleanup-hint-command = Restored with `{ $command }`.
+cleanup-hint-download = Downloaded again when needed.
+cleanup-hint-rebuild = Created again when needed.
+cleanup-hint-venv = Recreated from the project's requirements.
+cleanup-hint-packages = Removes packages that are no longer installed.
+cleanup-hint-journal = Keeps the latest 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Filter files and folders
+color-by = Color by
+color-by-type = Type
+color-by-age = Age
+color-by-folder = Folder
+extensions-other = Everything else
+details-bytes = { $count } bytes
+details-share = { $share } of this scan
+status-selected = { $size } selected
+age-month = Under a month
+age-half-year = 1–6 months
+age-year = 6–12 months
+age-two-years = 1–2 years
+age-older = Over 2 years
+age-unknown = No date

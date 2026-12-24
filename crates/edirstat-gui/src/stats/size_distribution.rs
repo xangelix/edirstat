@@ -1,4 +1,5 @@
 use egui_plot::{Bar, BarChart};
+use fluent_zero::t;
 
 pub struct SizeDistributionChart {
     pub cached_counts: Option<[u64; 8]>,
@@ -98,11 +99,11 @@ impl super::StatComponent for SizeDistributionChart {
 
                     Bar::new(index, count)
                         .name(labels[i])
-                        .fill(crate::colors::COLOR_SCANNING)
+                        .fill(crate::colors::get_plot_data())
                 })
                 .collect();
 
-            let bar_chart = BarChart::new("Size Distribution", bars).width(0.6);
+            let bar_chart = BarChart::new(t!("plot-axis-count"), bars).width(0.6);
 
             let formatter = |mark: egui_plot::GridMark, _range: &std::ops::RangeInclusive<f64>| {
                 let labels = [
@@ -136,15 +137,22 @@ impl super::StatComponent for SizeDistributionChart {
 
             let x_axes = vec![
                 egui_plot::AxisHints::new_x()
-                    .label("File Size Bracket")
+                    .label(t!("plot-axis-size-range"))
                     .formatter(formatter),
             ];
 
             let plot = egui_plot::Plot::new("size_dist_plot")
+                .grid_color(crate::colors::get_plot_grid(ui.visuals()))
                 .height(ui.available_height() - 10.0)
                 .custom_x_axes(x_axes)
                 .x_grid_spacer(x_grid)
-                .y_axis_label("File Count")
+                .custom_y_axes(vec![
+                    egui_plot::AxisHints::new_y()
+                        .label(t!("plot-axis-count"))
+                        .formatter(|mark, _| {
+                            crate::gui::explorer::format_with_commas(mark.value.max(0.0) as u64)
+                        }),
+                ])
                 .allow_zoom(false)
                 .allow_drag(false)
                 .allow_scroll(false);

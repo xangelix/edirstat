@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use egui_plot::{Bar, BarChart};
+use fluent_zero::t;
 
 use crate::arena::FileArenaSnapshot;
 
@@ -64,7 +65,7 @@ impl DuplicateWasteChart {
                 let first_node = &snapshot.nodes[first_node_idx as usize];
                 if let Some(name) = snapshot.string_pool.get(first_node.name_id) {
                     let ext = std::path::Path::new(name).extension().map_or_else(
-                        || "(no extension)".to_string(),
+                        || crate::arena::NO_EXTENSION.to_owned(),
                         |s| s.to_string_lossy().to_ascii_lowercase(),
                     );
                     *ext_waste.entry(ext).or_insert(0) += wasted_bytes;
@@ -104,7 +105,7 @@ impl super::StatComponent for DuplicateWasteChart {
     ) {
         let Some(results_lock) = context.deduplicator_results else {
             ui.centered_and_justified(|ui| {
-                ui.label("Deduplicator results are unavailable in this context.");
+                ui.label(t!("plot-waste-no-scan"));
             });
             return;
         };
@@ -113,7 +114,7 @@ impl super::StatComponent for DuplicateWasteChart {
 
         if results_count == 0 {
             ui.centered_and_justified(|ui| {
-                ui.label("No duplicate data available. Run a 'Duplicate File Finder' scan under the Deduplicator tab to generate duplicate waste analytics.");
+                ui.label(t!("plot-waste-no-scan"));
             });
             return;
         }
@@ -131,7 +132,7 @@ impl super::StatComponent for DuplicateWasteChart {
 
         if self.top_extensions.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label("No space-wasting duplicates detected (all duplicates may be hardlinks or single copies).");
+                ui.label(t!("plot-waste-none"));
             });
             return;
         }
@@ -143,10 +144,10 @@ impl super::StatComponent for DuplicateWasteChart {
 
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
-                ui.strong("👥 Duplicate Waste by Extension");
+                ui.strong(t!("plot-deduplicator-waste"));
                 ui.separator();
-                ui.label("Total Wasted Space:");
-                ui.colored_label(crate::colors::WARNING_RED, formatted_total);
+                ui.label(t!("plot-waste-total"));
+                ui.colored_label(crate::colors::get_warning_red(), formatted_total);
             });
             ui.add_space(6.0);
 
@@ -160,12 +161,12 @@ impl super::StatComponent for DuplicateWasteChart {
                     let index = i as f64;
                     let height = *wasted_bytes as f64;
                     Bar::new(index, height)
-                        .name(format!(".{ext}"))
-                        .fill(crate::colors::get_color_for_extension(ext))
+                        .name(crate::gui::extensions::dotted_extension(ext))
+                        .fill(crate::colors::get_plot_color_for_extension(ext))
                 })
                 .collect();
 
-            let bar_chart = BarChart::new("Duplicate Waste", bars).width(0.6);
+            let bar_chart = BarChart::new(t!("plot-axis-wasted"), bars).width(0.6);
 
             let ext_names: Vec<String> = self
                 .top_extensions
@@ -208,16 +209,17 @@ impl super::StatComponent for DuplicateWasteChart {
 
             let x_axes = vec![
                 egui_plot::AxisHints::new_x()
-                    .label("File Extension")
+                    .label(t!("plot-axis-extension"))
                     .formatter(x_formatter),
             ];
             let y_axes = vec![
                 egui_plot::AxisHints::new_y()
-                    .label("Wasted Disk Space")
+                    .label(t!("plot-axis-wasted"))
                     .formatter(y_formatter),
             ];
 
             let plot = egui_plot::Plot::new("duplicate_waste_plot")
+                .grid_color(crate::colors::get_plot_grid(ui.visuals()))
                 .height(ui.available_height() - 10.0)
                 .custom_x_axes(x_axes)
                 .custom_y_axes(y_axes)
@@ -297,6 +299,7 @@ mod tests {
                 },
             ],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();
@@ -335,6 +338,7 @@ mod tests {
                 file_ids: vec![(1, 1), (1, 1)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();
@@ -373,6 +377,7 @@ mod tests {
         let results = DeduplicationResults {
             groups,
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();
@@ -414,6 +419,7 @@ mod tests {
                 file_ids: vec![(0, 0), (0, 0)],
             }],
             flat_rows: vec![],
+            finished_in: None,
         };
 
         let mut chart = DuplicateWasteChart::new();

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use egui_plot::{Bar, BarChart};
+use fluent_zero::t;
 
 use crate::arena::{FileArenaSnapshot, FileNode, NO_INDEX, StringPool};
 
@@ -90,7 +91,7 @@ impl super::StatsChart for DirCompositionChart {
                 );
             } else {
                 let ext = std::path::Path::new(&name).extension().map_or_else(
-                    || "(no extension)".to_string(),
+                    || crate::arena::NO_EXTENSION.to_owned(),
                     |s| s.to_string_lossy().to_ascii_lowercase(),
                 );
                 ext_map.insert(ext, child_node.size);
@@ -146,9 +147,7 @@ impl super::StatComponent for DirCompositionChart {
 
         if self.children_composition.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label(
-                    "Selected path has no nested subdirectories or files to display composition.",
-                );
+                ui.label(t!("plot-folder-empty"));
             });
             return;
         }
@@ -157,7 +156,10 @@ impl super::StatComponent for DirCompositionChart {
             .string_pool
             .get(snapshot.nodes[active_dir as usize].name_id)
             .unwrap_or("Root");
-        ui.strong(format!("📁 Active Directory: {parent_name}"));
+        ui.strong(format!(
+            "📁 {}",
+            t!("plot-folder", { "name" => parent_name })
+        ));
         ui.add_space(4.0);
 
         // Build stacked BarCharts on demand
@@ -178,8 +180,8 @@ impl super::StatComponent for DirCompositionChart {
             }
             let chart = BarChart::new(ext.clone(), bars)
                 .width(0.5)
-                .name(format!(".{ext} files"))
-                .color(crate::colors::get_color_for_extension(ext));
+                .name(crate::gui::extensions::dotted_extension(ext))
+                .color(crate::colors::get_plot_color_for_extension(ext));
             unstacked_charts.push(chart);
         }
 
@@ -198,11 +200,10 @@ impl super::StatComponent for DirCompositionChart {
             #[allow(clippy::cast_precision_loss)]
             let height = other_height as f64;
 
-            other_bars.push(Bar::new(index, height).name("Other"));
+            other_bars.push(Bar::new(index, height).name(t!("plot-other")));
         }
-        let other_chart = BarChart::new("Other".to_string(), other_bars)
+        let other_chart = BarChart::new(t!("plot-other"), other_bars)
             .width(0.5)
-            .name("Other files")
             .color(crate::colors::TREEMAP_DIR_FALLBACK);
         unstacked_charts.push(other_chart);
 
@@ -258,16 +259,17 @@ impl super::StatComponent for DirCompositionChart {
 
         let x_axes = vec![
             egui_plot::AxisHints::new_x()
-                .label("Direct Children")
+                .label(t!("plot-axis-children"))
                 .formatter(x_formatter),
         ];
         let y_axes = vec![
             egui_plot::AxisHints::new_y()
-                .label("Cumulative Space")
+                .label(t!("plot-axis-cumulative"))
                 .formatter(y_formatter),
         ];
 
         let plot = egui_plot::Plot::new("dir_composition_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(ui.available_height() - 30.0)
             .custom_x_axes(x_axes)
             .custom_y_axes(y_axes)
@@ -312,7 +314,7 @@ pub fn gather_dir_extensions(
         } else {
             let name = string_pool.get(node.name_id).unwrap_or("");
             let ext = std::path::Path::new(name).extension().map_or_else(
-                || "(no extension)".to_string(),
+                || crate::arena::NO_EXTENSION.to_owned(),
                 |s| s.to_string_lossy().to_ascii_lowercase(),
             );
             *ext_sizes.entry(ext).or_insert(0) += node.size;

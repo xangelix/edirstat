@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashSet,
     path::PathBuf,
     str::FromStr as _,
     sync::{Arc, atomic::Ordering},
@@ -9,10 +9,8 @@ use std::{
 #[cfg(not(target_family = "wasm"))]
 use std::path::Path;
 
-use compact_str::CompactString;
 use eframe::egui;
 use fluent_zero::t;
-use smallvec::SmallVec;
 use strum::IntoEnumIterator as _;
 
 #[cfg(not(target_family = "wasm"))]
@@ -31,6 +29,7 @@ use super::{
 #[cfg(not(target_family = "wasm"))]
 use super::snapshot::save_snapshot;
 
+pub(crate) mod chrome;
 pub mod cleanup;
 pub mod deduplicator;
 pub mod docker;
@@ -44,6 +43,7 @@ pub mod reveal;
 pub mod shortcuts;
 pub mod theme;
 
+pub(crate) use crate::stats::treemap::ColorBy;
 pub use extensions::ExtensionStat;
 pub use modals::{ActiveModal, LicenseTab};
 pub use notifications::{show_toasts, toast_error, toast_info, toast_success, toast_warning};
@@ -65,6 +65,28 @@ pub enum PlotType {
     ExtensionBoxplot,
     TemporalTimeline,
     DeduplicatorWaste,
+}
+
+impl PlotType {
+    const ALL: [Self; 6] = [
+        Self::SizeDistribution,
+        Self::AgeSizeScatter,
+        Self::DirComposition,
+        Self::ExtensionBoxplot,
+        Self::TemporalTimeline,
+        Self::DeduplicatorWaste,
+    ];
+
+    fn label(self) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::SizeDistribution => t!("plot-size-distribution"),
+            Self::AgeSizeScatter => t!("plot-age-size"),
+            Self::DirComposition => t!("plot-dir-composition"),
+            Self::ExtensionBoxplot => t!("plot-extension-boxplot"),
+            Self::TemporalTimeline => t!("plot-temporal-timeline"),
+            Self::DeduplicatorWaste => t!("plot-deduplicator-waste"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,7 +142,11 @@ pub struct GuiApp {
     /// panel (e.g. a host app's back/navigation button). `None` for the
     /// standalone app.
     pub top_panel_prefix: Option<TopPanelPrefix>,
-    pub(crate) treemap_style: stats::treemap::TreemapStyle,
+    pub(crate) classic_treemap: bool,
+    pub(crate) classic_treemap_style: stats::treemap::TreemapStyle,
+    pub(crate) labeled_treemap_style: stats::treemap::TreemapStyle,
+    /// What the treemap's colors tell apart, outside its classic look.
+    pub(crate) color_by: ColorBy,
     pub(crate) left_panel_collapsed: bool,
     pub(crate) right_panel_collapsed: bool,
 
@@ -130,9 +156,10 @@ pub struct GuiApp {
     pub(crate) time_format: crate::time_utils::TimeFormat,
 
     // Caching layer for tree search matches
-    pub(crate) query_coordinator: crate::gui::explorer::QueryCoordinator,
-
-    pub(crate) initial_name_col_width: Option<f32>,
+    /// The expanded folders the explorer's rows were last laid out for.
+    pub(crate) shown_expansion: egui_table_kit::roaring::RoaringBitmap,
+    /// Whether the scan's folder was closed by hand; it opens by itself otherwise.
+    pub(crate) root_closed: bool,
 
     // Visualization tabs
     pub(crate) vis_mode: VisMode,
@@ -200,6 +227,10 @@ pub struct GuiApp {
     pub(crate) remember_confirmation: bool,
     pub(crate) last_rendered_snapshot_ptr: usize,
     pub(crate) last_extension_stats_ptr: usize,
+    /// [`theme::color_generation`] of the colors in `extension_stats`.
+    pub(crate) last_extension_colors: u64,
+    /// The extension stats that the extensions' colors were ranked from.
+    last_ranked_stats_ptr: usize,
 
     /// Expanded folders (and treemap zoom) captured when a rescan started, so
     /// they can be re-resolved after the rescan re-indexes the refreshed nodes.
@@ -217,10 +248,6 @@ pub struct GuiApp {
     pub(crate) locale: Locale,
 
     pub(crate) locale_preference: Option<Locale>,
-
-    /// One-shot guard: non-Latin fallback fonts are installed on the first
-    /// rendered frame (`fonts::install_fonts` is a no-op when none were built).
-    pub(crate) fonts_installed: bool,
 
     #[cfg(all(feature = "online", not(target_family = "wasm")))]
     pub(crate) update_checker: egui_async::Bind<Option<String>, String>,
@@ -382,6 +409,12 @@ impl Locale {
     }
 }
 
+/// The file dialogs' filter for snapshots.
+const SNAPSHOT_FILTER: (&str, &[&str]) = (
+    "eDirStat Snapshot (*.edst.zst, *.edst)",
+    &["edst.zst", "edst", "zst"],
+);
+
 impl GuiApp {
     #[must_use]
     pub fn new(
@@ -522,7 +555,13 @@ impl GuiApp {
         Self {
             shared_state,
             scanner,
-            table_state: egui_table_kit::state::TableState::new("edirstat_hierarchical_table", 0),
+            table_state: {
+                let mut state =
+                    egui_table_kit::state::TableState::new("edirstat_hierarchical_table", 0);
+                state.reveal_matches = true;
+                state.hide_indent_guides = true;
+                state
+            },
             command_rx,
             command_tx,
             operations,
@@ -533,7 +572,10 @@ impl GuiApp {
             treemap_borders: prefs.treemap_borders,
             theme: prefs.theme,
             top_panel_prefix: None,
-            treemap_style: prefs.treemap_style,
+            classic_treemap: prefs.classic_treemap,
+            classic_treemap_style: prefs.classic_treemap_style,
+            labeled_treemap_style: prefs.labeled_treemap_style,
+            color_by: prefs.treemap_color_by,
             left_panel_collapsed: false,
             right_panel_collapsed: false,
             filter_case_sensitive: false,
@@ -541,8 +583,8 @@ impl GuiApp {
             focus_search: false,
             time_format: prefs.time_format.clone(),
             last_saved_preferences: prefs.clone(),
-            query_coordinator: crate::gui::explorer::QueryCoordinator::new(),
-            initial_name_col_width: None,
+            shown_expansion: egui_table_kit::roaring::RoaringBitmap::new(),
+            root_closed: false,
             vis_mode: VisMode::Treemap,
             plot_type: PlotType::SizeDistribution,
             layout_mode: LayoutMode::WinDirStat,
@@ -589,6 +631,8 @@ impl GuiApp {
             remember_confirmation: false,
             last_rendered_snapshot_ptr: 0,
             last_extension_stats_ptr: 0,
+            last_extension_colors: 0,
+            last_ranked_stats_ptr: 0,
             pending_view_restore: None,
 
             zoom_path: None,
@@ -600,8 +644,6 @@ impl GuiApp {
             locale,
 
             locale_preference: prefs.locale,
-
-            fonts_installed: false,
 
             #[cfg(all(feature = "online", not(target_family = "wasm")))]
             update_checker: egui_async::Bind::default(),
@@ -629,7 +671,9 @@ impl GuiApp {
 
     fn reset_state(&mut self) {
         self.table_state.selected_rows.clear();
-        self.table_state.expanded_rows.clear();
+        self.table_state
+            .set_expanded(egui_table_kit::roaring::RoaringBitmap::new());
+        self.root_closed = false;
         self.table_state.active_rows.clear();
         self.table_state.sorted_children_cache.clear();
         self.focus_node_idx = None;
@@ -652,9 +696,10 @@ impl GuiApp {
         *self.deduplicator_results.write() =
             crate::stats::deduplicator::DeduplicationResults::default();
         self.cleanup_view.reset();
-        self.query_coordinator = crate::gui::explorer::QueryCoordinator::new();
         self.shared_state.scan_stats.reset();
         self.treemap_chart = stats::treemap::TreemapChart::default();
+        theme::rank_extensions(std::iter::empty(), false);
+        self.last_ranked_stats_ptr = 0;
         self.size_dist_chart = stats::size_distribution::SizeDistributionChart::default();
         self.scatter_chart = stats::scatter_plot::FileAgeSizeScatterChart::default();
         self.dir_comp_chart = stats::dir_composition::DirCompositionChart::default();
@@ -737,7 +782,7 @@ impl GuiApp {
         let loaded = crate::snapshot::load_snapshot_full(&path)?;
         self.ingest_loaded_snapshot(loaded);
         let file_name = path.file_name().map_or_default(|s| s.to_string_lossy());
-        crate::gui::toast_success(format!("Loaded snapshot: {file_name}"));
+        crate::gui::toast_success(t!("toast-snapshot-loaded", { "name" => file_name.as_ref() }));
         self.current_scan_path = Some(path);
         Ok(())
     }
@@ -774,8 +819,7 @@ impl GuiApp {
         self.scan_start_time = None;
 
         // Rebuild extension stats and accumulate total stats in a single pass
-        let mut ext_map: HashMap<CompactString, (u64, u32), ahash::RandomState> =
-            HashMap::with_hasher(ahash::RandomState::new());
+        let mut extension_totals = extensions::ExtensionTotals::default();
 
         let mut total_files = 0;
         let mut total_dirs = 0;
@@ -792,13 +836,7 @@ impl GuiApp {
             total_bytes += node.size;
 
             if let Some(name) = snapshot.string_pool.get(node.name_id) {
-                let ext_slice = super::arena::get_ext_slice(name);
-                super::arena::with_lowercase_ext(ext_slice, |ext_lowercased| {
-                    let ext = CompactString::new(ext_lowercased);
-                    let entry = ext_map.entry(ext).or_insert((0, 0));
-                    entry.0 += node.size;
-                    entry.1 += 1;
-                });
+                extension_totals.add(name, node.size);
             }
         }
 
@@ -814,14 +852,9 @@ impl GuiApp {
         self.shared_state
             .scan_stats
             .bytes_scanned
-            .store(total_bytes as usize, Ordering::SeqCst);
+            .store(total_bytes, Ordering::SeqCst);
 
-        let mut stats: Vec<(CompactString, u64, u32)> = ext_map
-            .into_iter()
-            .map(|(ext, (total_size, file_count))| (ext, total_size, file_count))
-            .collect();
-        stats.sort_by_key(|b| std::cmp::Reverse(b.1));
-        self.shared_state.extension_stats.store(Arc::new(stats));
+        extension_totals.publish(&self.shared_state);
     }
 
     /// Opens the scan options modal, seeding it with the active or current working directory.
@@ -867,7 +900,7 @@ impl GuiApp {
         snapshot: &crate::arena::FileArenaSnapshot,
     ) -> HashSet<String, ahash::RandomState> {
         self.table_state
-            .expanded_rows
+            .expanded_without_filter()
             .iter()
             .map(|idx| snapshot.get_full_path(idx))
             .collect()
@@ -945,10 +978,10 @@ impl GuiApp {
         {
             let file_opt = FileDialog::new()
                 .add_filter(
-                    "eDirStat Compressed Snapshot (*.edst.zst)",
+                    format!("{} (*.edst.zst)", t!("file-dialog-compressed")),
                     &["edst.zst", "zst"],
                 )
-                .add_filter("eDirStat Uncompressed Snapshot (*.edst)", &["edst"])
+                .add_filter(format!("{} (*.edst)", t!("file-dialog-plain")), &["edst"])
                 .set_file_name(&default_name)
                 .save_file();
             if let Some(path) = file_opt {
@@ -956,18 +989,14 @@ impl GuiApp {
                 match save_snapshot(&snapshot.nodes, &snapshot.string_pool, &path, compress) {
                     Ok(()) => {
                         let file_name = path.file_name().map_or_default(|s| s.to_string_lossy());
-                        if compress {
-                            crate::gui::toast_success(format!(
-                                "Saved compressed snapshot: {file_name} (Zstandard)"
-                            ));
-                        } else {
-                            crate::gui::toast_success(format!(
-                                "Saved uncompressed snapshot: {file_name}"
-                            ));
-                        }
+                        crate::gui::toast_success(t!("toast-snapshot-saved", {
+                            "name" => file_name.as_ref()
+                        }));
                     }
                     Err(e) => {
-                        crate::gui::toast_error(format!("Failed to save snapshot: {e}"));
+                        crate::gui::toast_error(
+                            t!("toast-snapshot-save-failed", { "error" => e.to_string() }),
+                        );
                     }
                 }
             }
@@ -980,10 +1009,10 @@ impl GuiApp {
             wasm_bindgen_futures::spawn_local(async move {
                 if let Some(handle) = rfd::AsyncFileDialog::new()
                     .add_filter(
-                        "eDirStat Compressed Snapshot (*.edst.zst)",
+                        format!("{} (*.edst.zst)", t!("file-dialog-compressed")),
                         &["edst.zst", "zst"],
                     )
-                    .add_filter("eDirStat Uncompressed Snapshot (*.edst)", &["edst"])
+                    .add_filter(format!("{} (*.edst)", t!("file-dialog-plain")), &["edst"])
                     .set_file_name(&default_name)
                     .save_file()
                     .await
@@ -998,19 +1027,19 @@ impl GuiApp {
                     match result {
                         Ok(bytes) => {
                             if let Err(e) = handle.write(&bytes).await {
-                                crate::gui::toast_error(format!("Failed to save snapshot: {e}"));
-                            } else if compress {
-                                crate::gui::toast_success(format!(
-                                    "Saved compressed snapshot: {file_name} (Zstandard)"
-                                ));
+                                crate::gui::toast_error(
+                                    t!("toast-snapshot-save-failed", { "error" => e.to_string() }),
+                                );
                             } else {
-                                crate::gui::toast_success(format!(
-                                    "Saved uncompressed snapshot: {file_name}"
-                                ));
+                                crate::gui::toast_success(t!("toast-snapshot-saved", {
+                                    "name" => file_name.as_str()
+                                }));
                             }
                         }
                         Err(e) => {
-                            crate::gui::toast_error(format!("Failed to save snapshot: {e}"));
+                            crate::gui::toast_error(
+                                t!("toast-snapshot-save-failed", { "error" => e.to_string() }),
+                            );
                         }
                     }
                 }
@@ -1021,68 +1050,40 @@ impl GuiApp {
     /// Renders the "New Scan" button (with an attention pulse while no snapshot
     /// is loaded) and handles opening the scan options modal. Only called when
     /// a native scanner backend is present.
-    fn draw_scan_button(
-        &mut self,
-        ui: &mut egui::Ui,
-        is_scanning: bool,
-        snapshot: &FileArenaSnapshot,
-    ) {
-        let should_pulse = !is_scanning && snapshot.nodes.is_empty();
-        let scan_btn_text = t!("new-scan");
-        let sc_hint = shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_NEW_SCAN);
-        let scan_btn = if should_pulse {
-            let time = ui.input(|i| i.time);
-            #[allow(clippy::cast_possible_truncation)]
-            let pulse = 0.5f64.mul_add((time * 3.0).sin(), 0.5) as f32; // gentle pulsing between 0.0 and 1.0
-
-            // Pulsing background and border with theme's scanning color
-            let fill_color = theme::get_color_scanning().linear_multiply(pulse.mul_add(0.12, 0.04));
-            let border_color =
-                theme::get_color_scanning().linear_multiply(pulse.mul_add(0.35, 0.15));
-            let text_color = if theme::get_current_theme() == theme::AppTheme::Light {
-                egui::Color32::from_rgb(28, 28, 30)
-            } else {
-                theme::COLOR_WHITE.linear_multiply(pulse.mul_add(0.15, 0.85))
-            };
-            let hover_active_text = if theme::get_current_theme() == theme::AppTheme::Light {
-                egui::Color32::from_rgb(28, 28, 30)
-            } else {
-                theme::COLOR_WHITE
-            };
-
-            ui.scope(|ui| {
-                ui.style_mut().visuals.button_frame = true;
-
-                // Inactive state (pulsing)
-                ui.style_mut().visuals.widgets.inactive.weak_bg_fill = fill_color;
-                ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                    egui::Stroke::new(1.0f32, border_color);
-                ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                    egui::Stroke::new(1.0f32, text_color);
-
-                // Hovered state (bright purple highlight)
-                ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                    theme::get_color_scanning().linear_multiply(0.25);
-                ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                    egui::Stroke::new(1.0f32, theme::get_color_scanning());
-                ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                    egui::Stroke::new(1.0f32, hover_active_text);
-
-                // Active state (clicked)
-                ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                    theme::get_color_scanning().linear_multiply(0.35);
-                ui.style_mut().visuals.widgets.active.bg_stroke =
-                    egui::Stroke::new(1.0f32, theme::get_color_scanning());
-                ui.style_mut().visuals.widgets.active.fg_stroke =
-                    egui::Stroke::new(1.0f32, hover_active_text);
-
-                ui.button(egui::RichText::new(scan_btn_text).strong())
-            })
-            .inner
+    /// The style of the treemap on show: the classic one and the labeled one each have their own.
+    const fn treemap_style_mut(&mut self) -> &mut stats::treemap::TreemapStyle {
+        if self.classic_treemap {
+            &mut self.classic_treemap_style
         } else {
-            ui.button(scan_btn_text)
+            &mut self.labeled_treemap_style
         }
-        .on_hover_text(format!("{} ({sc_hint})", t!("new-scan")));
+    }
+
+    /// Takes rows that are gone out of the selection.
+    fn deselect_rows(&mut self, gone: &HashSet<u32>) {
+        let selected = &mut self.table_state.selected_rows;
+        let stale: Vec<u32> = selected.iter().filter(|idx| gone.contains(idx)).collect();
+        for idx in stale {
+            selected.remove(idx);
+        }
+    }
+
+    /// Gives the scan's largest extensions their colors, when its extension stats changed (or, to
+    /// settle them, without `keep`ing the colors they have).
+    fn rank_extensions(&mut self, keep: bool) {
+        let stats = self.shared_state.extension_stats.load();
+        let stats_ptr = Arc::as_ptr(&stats) as usize;
+        if keep && stats_ptr == self.last_ranked_stats_ptr {
+            return;
+        }
+        self.last_ranked_stats_ptr = stats_ptr;
+        theme::rank_extensions(stats.iter().map(|(ext, ..)| ext.as_str()), keep);
+    }
+
+    fn draw_scan_button(&mut self, ui: &mut egui::Ui, min_size: egui::Vec2) {
+        let sc_hint = shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_NEW_SCAN);
+        let scan_btn = accent_button(ui, t!("new-scan"), min_size)
+            .on_hover_text(format!("{} ({sc_hint})", t!("new-scan")));
 
         if scan_btn.clicked() {
             self.open_scan_modal();
@@ -1112,33 +1113,13 @@ impl GuiApp {
             ui.close_kind(egui::UiKind::Menu);
         }
 
-        let is_scanning = self.shared_state.is_scanning.load(Ordering::SeqCst);
         let has_nodes = !snapshot.nodes.is_empty();
 
-        let can_rescan = !is_scanning && has_nodes && self.scanner.is_some();
-        let rescan_btn = ui.add_enabled_ui(can_rescan, |ui| {
-            ui.add(shortcuts::button_with_shortcut(
-                t!("op-refresh-entire-scan"),
-                &shortcuts::SHORTCUT_RESCAN,
-                ui.ctx(),
-            ))
-        });
-        if rescan_btn.inner.clicked() {
-            self.rescan_current_root();
-            ui.close_kind(egui::UiKind::Menu);
-        }
-
         let save_btn = ui.add_enabled_ui(has_nodes, |ui| {
-            let sc_save =
-                shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SAVE_SNAPSHOT);
             ui.add(shortcuts::button_with_shortcut(
                 t!("save-snapshot"),
                 &shortcuts::SHORTCUT_SAVE_SNAPSHOT,
                 ui.ctx(),
-            ))
-            .on_hover_text(format!(
-                "{} ({sc_save})\nSave active scan to a compressed snapshot (*.edst.zst with Zstandard)",
-                t!("save-snapshot")
             ))
         });
         if save_btn.inner.clicked() {
@@ -1149,51 +1130,7 @@ impl GuiApp {
         ui.separator();
 
         // 2. Table Operations Suite with mapped shortcut badges
-        let provider =
-            crate::gui::explorer::TableProviderWrapper::new(snapshot, self.time_format.clone());
-        let _ = self.operations.gui_custom(
-            ui,
-            &provider,
-            &mut self.table_state,
-            true,
-            |ui, op, enabled, reason, context_menu| {
-                let op_name = op.get_name(context_menu);
-                let shortcut_str = match op.name().as_ref() {
-                    name if name == t!("op-zoom-treemap") => Some("⏎ Enter"),
-                    name if name == t!("op-up-one-level") => Some("⌫ Backspace"),
-                    name if name == t!("op-move-trash") => Some("Del"),
-                    name if name == t!("op-permanently-delete") => Some("⇧ Del"),
-                    name if name == t!("op-copy-name") => {
-                        if ui.ctx().os().is_mac() {
-                            Some("⌘C")
-                        } else {
-                            Some("Ctrl+C")
-                        }
-                    }
-                    name if name == t!("op-copy-path") => {
-                        if ui.ctx().os().is_mac() {
-                            Some("⌥⌘C")
-                        } else {
-                            Some("Ctrl+Alt+C")
-                        }
-                    }
-                    _ => None,
-                };
-
-                ui.add_enabled_ui(enabled, |ui| {
-                    let btn = shortcut_str.map_or_else(
-                        || egui::Button::new(op_name.as_ref()),
-                        |sc| egui::Button::new(op_name.as_ref()).shortcut_text(sc),
-                    );
-                    let mut resp = ui.add(btn).on_hover_text(op.name());
-                    if !enabled {
-                        resp = resp.on_disabled_hover_text(format!("{}\n{reason}", op.name()));
-                    }
-                    resp
-                })
-                .inner
-            },
-        );
+        self.draw_operations_menu(ui, snapshot);
 
         ui.separator();
 
@@ -1223,401 +1160,53 @@ impl GuiApp {
         }
     }
 
-    fn draw_breadcrumb_item(
-        &mut self,
-        ui: &mut egui::Ui,
-        snapshot: &FileArenaSnapshot,
-        node_idx: u32,
-        is_current: bool,
-    ) {
-        let raw_name = snapshot
-            .string_pool
-            .get(snapshot.nodes[node_idx as usize].name_id)
-            .unwrap_or("");
-        let display_name = if node_idx == 0 {
-            let cleaned = crate::arena::clean_unc_path(raw_name);
-            format!("🏠 {cleaned}")
-        } else {
-            raw_name.to_string()
-        };
-
-        if is_current {
-            ui.label(
-                egui::RichText::new(display_name)
-                    .strong()
-                    .color(ui.visuals().strong_text_color()),
-            );
-        } else if ui.link(display_name).clicked() {
-            self.treemap_chart.zoom_root = node_idx;
-            self.zoom_path = if node_idx == 0 {
-                None
-            } else {
-                Some(snapshot.get_full_path(node_idx))
-            };
-            self.table_state.selected_rows.clear();
-            if node_idx != 0 {
-                self.table_state.selected_rows.insert(node_idx);
-            }
-            self.scroll_to_selected = true;
-            ui.ctx().request_repaint();
-        }
-    }
-
-    fn draw_treemap_zoom_controls(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
-        let zoom_root = self.treemap_chart.zoom_root;
-
-        if zoom_root != 0 {
-            if ui
-                .button(t!("zoom-up"))
-                .on_hover_text(format!("{} (Alt+Up / Backspace)", t!("zoom-up-level")))
-                .clicked()
-            {
-                let parent = snapshot
-                    .nodes
-                    .get(zoom_root as usize)
-                    .map_or(crate::arena::NO_INDEX, |n| n.parent);
-                self.treemap_chart.zoom_root = if parent == crate::arena::NO_INDEX {
-                    0
-                } else {
-                    parent
-                };
-                self.zoom_path = if self.treemap_chart.zoom_root == 0 {
-                    None
-                } else {
-                    Some(snapshot.get_full_path(self.treemap_chart.zoom_root))
-                };
-                self.table_state.selected_rows.clear();
-                if self.treemap_chart.zoom_root != 0 {
-                    self.table_state
-                        .selected_rows
-                        .insert(self.treemap_chart.zoom_root);
-                }
-                self.scroll_to_selected = true;
-                ui.ctx().request_repaint();
-            }
-
-            if ui
-                .button(t!("zoom-reset"))
-                .on_hover_text("Reset Zoom (Esc)")
-                .clicked()
-            {
-                self.treemap_chart.zoom_root = 0;
-                self.zoom_path = None;
-                ui.ctx().request_repaint();
-            }
-
-            ui.separator();
-        }
-
-        // Build ancestor path from root (0) to zoom_root
-        let mut ancestors = SmallVec::<[u32; 16]>::new();
-        let mut curr = Some(zoom_root);
-        while let Some(idx) = curr {
-            ancestors.push(idx);
-            if idx == 0 || (idx as usize) >= snapshot.nodes.len() {
-                break;
-            }
-            curr = snapshot.nodes[idx as usize].parent_opt();
-        }
-        ancestors.reverse();
-
-        let max_visible = 4;
-        let truncate = ancestors.len() > max_visible + 1;
-
-        if truncate {
-            // First item (Root)
-            self.draw_breadcrumb_item(ui, snapshot, ancestors[0], false);
-            ui.weak("›");
-
-            // Middle collapsed items dropdown
-            ui.menu_button("…", |ui| {
-                for &node_idx in &ancestors[1..ancestors.len() - max_visible] {
-                    let name = snapshot
-                        .string_pool
-                        .get(snapshot.nodes[node_idx as usize].name_id)
-                        .unwrap_or("");
-                    if ui.button(format!("📁 {name}")).clicked() {
-                        self.treemap_chart.zoom_root = node_idx;
-                        self.zoom_path = Some(snapshot.get_full_path(node_idx));
-                        self.table_state.selected_rows.clear();
-                        self.table_state.selected_rows.insert(node_idx);
-                        self.scroll_to_selected = true;
-                        ui.ctx().request_repaint();
-                        ui.close_kind(egui::UiKind::Menu);
-                    }
-                }
-            });
-
-            // Last `max_visible` items
-            for &node_idx in &ancestors[ancestors.len() - max_visible..] {
-                ui.weak("›");
-                self.draw_breadcrumb_item(ui, snapshot, node_idx, node_idx == zoom_root);
-            }
-        } else {
-            for (i, &node_idx) in ancestors.iter().enumerate() {
-                if i > 0 {
-                    ui.weak("›");
-                }
-                self.draw_breadcrumb_item(ui, snapshot, node_idx, node_idx == zoom_root);
-            }
-        }
-    }
-
-    /// Renders a unified top row controls bar inside visualizer panel viewports.
-    pub(crate) fn draw_central_panel_header(
+    /// A row's context menu: what can be done with the selection.
+    pub(crate) fn draw_context_menu_contents(
         &mut self,
         ui: &mut egui::Ui,
         snapshot: &FileArenaSnapshot,
     ) {
-        ui.horizontal(|ui| {
-            // Left side: Active mode title or layout controls
-            match self.vis_mode {
-                VisMode::Treemap => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-treemap"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+        ui.set_min_width(200.0);
+        self.draw_operations_menu(ui, snapshot);
+    }
 
-                    if !snapshot.nodes.is_empty() {
-                        ui.add_space(4.0);
-                        ui.separator();
-                        ui.add_space(4.0);
-                        self.draw_treemap_zoom_controls(ui, snapshot);
+    /// The toolbar's operations as menu entries, with their shortcuts.
+    fn draw_operations_menu(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        let provider =
+            crate::gui::explorer::TableProviderWrapper::new(snapshot, self.time_format.clone());
+        let _ = self.operations.gui_custom(
+            ui,
+            &provider,
+            &mut self.table_state,
+            true,
+            |ui, op, enabled, reason, _| {
+                let name = op.name();
+                let mac = ui.ctx().os().is_mac();
+                let shortcut = match name.as_ref() {
+                    name if name == t!("op-zoom-treemap") => "⏎ Enter".to_owned(),
+                    name if name == t!("op-up-one-level") => "⌫ Backspace".to_owned(),
+                    name if name == t!("op-refresh-entire-scan") => {
+                        shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_RESCAN)
                     }
-                }
-                VisMode::Plots => {
-                    ui.horizontal(|ui| {
-                        ui.heading(
-                            egui::RichText::new(t!("vis-mode-plots"))
-                                .strong()
-                                .color(ui.visuals().strong_text_color()),
-                        );
-                        ui.add_space(8.0);
-                        ui.separator();
-                        ui.add_space(8.0);
-                        ui.label(t!("select-plot-label"));
-
-                        let plot_combo_id = if self.layout_mode == LayoutMode::Classic {
-                            "plot_type_combo"
-                        } else {
-                            "plot_type_combo_windirstat"
-                        };
-
-                        egui::ComboBox::from_id_salt(plot_combo_id)
-                            .selected_text(match self.plot_type {
-                                PlotType::SizeDistribution => t!("plot-size-distribution"),
-                                PlotType::AgeSizeScatter => t!("plot-age-size"),
-                                PlotType::DirComposition => t!("plot-dir-composition"),
-                                PlotType::ExtensionBoxplot => t!("plot-extension-boxplot"),
-                                PlotType::TemporalTimeline => t!("plot-temporal-timeline"),
-                                PlotType::DeduplicatorWaste => t!("plot-deduplicator-waste"),
-                            })
-                            .show_ui(ui, |ui| {
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::SizeDistribution,
-                                    t!("plot-size-distribution"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::AgeSizeScatter,
-                                    t!("plot-age-size"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::DirComposition,
-                                    t!("plot-dir-composition"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::ExtensionBoxplot,
-                                    t!("plot-extension-boxplot"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::TemporalTimeline,
-                                    t!("plot-temporal-timeline"),
-                                );
-                                ui.selectable_value(
-                                    &mut self.plot_type,
-                                    PlotType::DeduplicatorWaste,
-                                    t!("plot-deduplicator-waste"),
-                                );
-                            });
-                    });
-                }
-                VisMode::Deduplicator => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-deduplicator"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
-
-                    // Determine if any duplicate group is fully selected (meaning the original and all copies are selected)
-                    let mut fully_selected_groups_info = Vec::new();
-                    {
-                        let guard = self.deduplicator_results.read();
-                        for group in &guard.groups {
-                            let all_selected = group
-                                .nodes
-                                .iter()
-                                .all(|&idx| self.selected_duplicates.contains(&idx));
-                            if all_selected && let Some(&first_idx) = group.nodes.first() {
-                                let filename = snapshot
-                                    .string_pool
-                                    .get(snapshot.nodes[first_idx as usize].name_id)
-                                    .unwrap_or("unknown")
-                                    .to_string();
-                                fully_selected_groups_info.push((filename, group.nodes.clone()));
-                            }
-                        }
+                    name if name == t!("op-move-trash") => "Del".to_owned(),
+                    name if name == t!("op-permanently-delete") => "⇧ Del".to_owned(),
+                    name if name == t!("op-copy-name") => {
+                        if mac { "⌘C" } else { "Ctrl+C" }.to_owned()
                     }
-
-                    if !fully_selected_groups_info.is_empty() {
-                        ui.ctx()
-                            .request_repaint_after(std::time::Duration::from_millis(16));
-
-                        let time = ui.input(|i| i.time);
-                        #[allow(clippy::cast_possible_truncation)]
-                        let pulse = 0.5f64.mul_add((time * 6.0).sin(), 0.5) as f32;
-                        let alpha = 0.6f32.mul_add(pulse, 0.4);
-                        let warning_red = theme::get_warning_red();
-                        let glow_color = warning_red.linear_multiply(alpha * 0.15);
-                        let text_color = warning_red.linear_multiply(0.4f32.mul_add(pulse, 0.6));
-
-                        let frame = egui::Frame::new()
-                            .fill(glow_color)
-                            .stroke(egui::Stroke::new(
-                                1.0f32,
-                                warning_red.linear_multiply(alpha * 0.4),
-                            ))
-                            .inner_margin(egui::Margin::symmetric(8, 4))
-                            .corner_radius(4.0);
-
-                        let response = frame
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.label(
-                                        egui::RichText::new(t!("dedup-warning-title"))
-                                            .strong()
-                                            .color(text_color),
-                                    );
-                                    ui.separator();
-                                    ui.label(
-                                        egui::RichText::new(t!(
-                                            "dedup-warning-desc",
-                                            { "count" => fully_selected_groups_info.len() }
-                                        ))
-                                        .color(ui.visuals().text_color()),
-                                    );
-                                });
-                            })
-                            .response;
-
-                        response.on_hover_ui(|ui| {
-                            ui.set_max_width(450.0);
-                            ui.heading(
-                                egui::RichText::new(t!("dedup-warning-no-original"))
-                                    .color(theme::get_warning_red())
-                                    .strong(),
-                            );
-                            ui.label(t!("dedup-warning-details"));
-                            ui.separator();
-
-                            egui::ScrollArea::vertical()
-                                .max_height(250.0)
-                                .show(ui, |ui| {
-                                    for (filename, nodes) in &fully_selected_groups_info {
-                                        ui.vertical(|ui| {
-                                            ui.horizontal(|ui| {
-                                                ui.colored_label(theme::get_warning_red(), "🔥");
-                                                ui.strong(filename);
-                                                ui.weak(t!(
-                                                    "dedup-copies-selected",
-                                                    { "count" => nodes.len() }
-                                                ));
-                                            });
-                                            for &idx in nodes {
-                                                let path = snapshot.get_full_path(idx);
-                                                let cleaned_path =
-                                                    crate::arena::clean_unc_path(&path);
-                                                ui.small(format!("  - {cleaned_path}"));
-                                            }
-                                            ui.add_space(4.0);
-                                        });
-                                    }
-                                });
-                        });
+                    name if name == t!("op-copy-path") => {
+                        if mac { "⌥⌘C" } else { "Ctrl+Alt+C" }.to_owned()
                     }
+                    _ => String::new(),
+                };
+                let mut button = menu_op_button(op.icon(), &name);
+                if !shortcut.is_empty() {
+                    button = button.shortcut_text(shortcut);
                 }
-                VisMode::Docker => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-docker"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
-                }
-                VisMode::Cleanup => {
-                    ui.heading(
-                        egui::RichText::new(t!("vis-mode-cleanup"))
-                            .strong()
-                            .color(ui.visuals().strong_text_color()),
-                    );
-                }
-            }
-
-            // Right side: Active Visualizer Modes
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Cleanup trashing needs live filesystem access (native-only)
-                if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                    let res = ui
-                        .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                            ui.selectable_value(
-                                &mut self.vis_mode,
-                                VisMode::Cleanup,
-                                t!("vis-mode-cleanup"),
-                            )
-                        })
-                        .inner;
-                    if !crate::IS_NATIVE {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-                // Docker disk usage requires live filesystem access (native-only)
-                if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                    let res = ui
-                        .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                            ui.selectable_value(
-                                &mut self.vis_mode,
-                                VisMode::Docker,
-                                t!("vis-mode-docker"),
-                            )
-                        })
-                        .inner;
-                    if !crate::IS_NATIVE {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-                // Deduplication requires live filesystem access (native-only)
-                if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                    let res = ui
-                        .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                            ui.selectable_value(
-                                &mut self.vis_mode,
-                                VisMode::Deduplicator,
-                                t!("vis-mode-deduplicator"),
-                            )
-                        })
-                        .inner;
-                    if !crate::IS_NATIVE {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-                ui.selectable_value(&mut self.vis_mode, VisMode::Plots, t!("vis-mode-plots"));
-                ui.selectable_value(&mut self.vis_mode, VisMode::Treemap, t!("vis-mode-treemap"));
-            });
-        });
+                ui.add_enabled(enabled, button)
+                    .on_disabled_hover_text(reason)
+            },
+        );
     }
 
     pub(crate) fn process_commands(
@@ -1653,7 +1242,9 @@ impl GuiApp {
                 }
                 crate::gui::operations::AppCommand::LoadSnapshotBytes { name, bytes } => {
                     if let Err(e) = self.load_snapshot_bytes(&name, &bytes) {
-                        crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
+                        crate::gui::toast_error(
+                            t!("toast-snapshot-load-failed", { "error" => e.to_string() }),
+                        );
                     }
                 }
                 crate::gui::operations::AppCommand::RefreshSubtrees(dirs) => {
@@ -1699,91 +1290,43 @@ impl GuiApp {
                         } => {
                             if to_trash {
                                 if !successfully_deleted.is_empty() {
-                                    crate::gui::toast_success(format!(
-                                        "Moved {} item(s) to trash",
-                                        successfully_deleted.len()
-                                    ));
+                                    crate::gui::toast_success(
+                                        t!("toast-trashed", { "count" => successfully_deleted.len() }),
+                                    );
                                 }
                                 if !failures.is_empty() {
-                                    let perm_count =
-                                        failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                    if perm_count == failures.len() {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to move {} item(s) to trash (Permission Denied). Try running with elevated privileges.",
-                                            failures.len()
-                                        ));
-                                    } else if perm_count > 0 {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to move {} item(s) to trash ({} due to Permission Denied).",
-                                            failures.len(),
-                                            perm_count
-                                        ));
-                                    } else {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to move {} item(s) to trash",
-                                            failures.len()
-                                        ));
-                                    }
+                                    toast_failures(
+                                        &t!("toast-trash-failed", { "count" => failures.len() }),
+                                        &failures,
+                                    );
                                 }
                             } else {
                                 if !successfully_deleted.is_empty() {
-                                    crate::gui::toast_success(format!(
-                                        "Permanently deleted {} item(s)",
-                                        successfully_deleted.len()
-                                    ));
+                                    crate::gui::toast_success(
+                                        t!("toast-deleted", { "count" => successfully_deleted.len() }),
+                                    );
                                 }
                                 if !failures.is_empty() {
-                                    let perm_count =
-                                        failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                    if perm_count == failures.len() {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to delete {} item(s) (Permission Denied). Try running with elevated privileges.",
-                                            failures.len()
-                                        ));
-                                    } else if perm_count > 0 {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to delete {} item(s) ({} due to Permission Denied).",
-                                            failures.len(),
-                                            perm_count
-                                        ));
-                                    } else {
-                                        crate::gui::toast_error(format!(
-                                            "Failed to delete {} item(s)",
-                                            failures.len()
-                                        ));
-                                    }
+                                    toast_failures(
+                                        &t!("toast-delete-failed", { "count" => failures.len() }),
+                                        &failures,
+                                    );
                                 }
                             }
 
                             if Arc::ptr_eq(snapshot, &op_snapshot)
                                 && !successfully_deleted.is_empty()
                             {
-                                {
-                                    let mut results = self.deduplicator_results.write();
-                                    for group in &mut results.groups {
-                                        let mut i = 0;
-                                        while i < group.nodes.len() {
-                                            if successfully_deleted.contains(&group.nodes[i]) {
-                                                group.nodes.remove(i);
-                                                if i < group.file_ids.len() {
-                                                    group.file_ids.remove(i);
-                                                }
-                                            } else {
-                                                i += 1;
-                                            }
-                                        }
-                                    }
-                                    results.groups.retain(|group| group.nodes.len() >= 2);
-                                    results.rebuild_flat_rows(snapshot);
-                                }
-
-                                self.selected_duplicates
-                                    .retain(|idx| !successfully_deleted.contains(idx));
-
-                                // Clean up selections inside RoaringBitmap
-                                for &idx in &successfully_deleted {
-                                    self.table_state.selected_rows.remove(idx);
-                                }
+                                // What was in a deleted folder is gone too
+                                let gone = modals::with_descendants(
+                                    &snapshot.nodes,
+                                    &successfully_deleted,
+                                );
+                                self.deduplicator_results
+                                    .write()
+                                    .remove_nodes(&gone, snapshot);
+                                self.selected_duplicates.retain(|idx| !gone.contains(idx));
+                                self.deselect_rows(&gone);
 
                                 self.remove_nodes_from_snapshot(&successfully_deleted);
 
@@ -1811,31 +1354,15 @@ impl GuiApp {
                             snapshot: op_snapshot,
                         } => {
                             if !successfully_linked.is_empty() {
-                                crate::gui::toast_success(format!(
-                                    "Successfully replaced {} duplicate(s) with hardlinks",
-                                    successfully_linked.len()
-                                ));
+                                crate::gui::toast_success(
+                                    t!("toast-hardlinked", { "count" => successfully_linked.len() }),
+                                );
                             }
                             if !failures.is_empty() {
-                                let perm_count =
-                                    failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                if perm_count == failures.len() {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to hardlink {} duplicate(s) (Permission Denied).",
-                                        failures.len()
-                                    ));
-                                } else if perm_count > 0 {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to hardlink {} duplicate(s) ({} due to Permission Denied).",
-                                        failures.len(),
-                                        perm_count
-                                    ));
-                                } else {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to hardlink {} duplicate(s)",
-                                        failures.len()
-                                    ));
-                                }
+                                toast_failures(
+                                    &t!("toast-link-failed", { "count" => failures.len() }),
+                                    &failures,
+                                );
                             }
 
                             if Arc::ptr_eq(snapshot, &op_snapshot)
@@ -1876,62 +1403,27 @@ impl GuiApp {
                             snapshot: op_snapshot,
                         } => {
                             if !successfully_linked.is_empty() {
-                                crate::gui::toast_success(format!(
-                                    "Successfully replaced {} duplicate(s) with softlinks",
-                                    successfully_linked.len()
-                                ));
+                                crate::gui::toast_success(
+                                    t!("toast-softlinked", { "count" => successfully_linked.len() }),
+                                );
                             }
                             if !failures.is_empty() {
-                                let perm_count =
-                                    failures.iter().filter(|&(_, _, is_perm)| *is_perm).count();
-                                if perm_count == failures.len() {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to softlink {} duplicate(s) (Permission Denied).",
-                                        failures.len()
-                                    ));
-                                } else if perm_count > 0 {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to softlink {} duplicate(s) ({} due to Permission Denied).",
-                                        failures.len(),
-                                        perm_count
-                                    ));
-                                } else {
-                                    crate::gui::toast_error(format!(
-                                        "Failed to softlink {} duplicate(s)",
-                                        failures.len()
-                                    ));
-                                }
+                                toast_failures(
+                                    &t!("toast-link-failed", { "count" => failures.len() }),
+                                    &failures,
+                                );
                             }
 
                             if Arc::ptr_eq(snapshot, &op_snapshot)
                                 && !successfully_linked.is_empty()
                             {
-                                {
-                                    let mut results = self.deduplicator_results.write();
-                                    for group in &mut results.groups {
-                                        let mut i = 0;
-                                        while i < group.nodes.len() {
-                                            if successfully_linked.contains(&group.nodes[i]) {
-                                                group.nodes.remove(i);
-                                                if i < group.file_ids.len() {
-                                                    group.file_ids.remove(i);
-                                                }
-                                            } else {
-                                                i += 1;
-                                            }
-                                        }
-                                    }
-                                    results.groups.retain(|group| group.nodes.len() >= 2);
-                                    results.rebuild_flat_rows(snapshot);
-                                }
-
-                                self.selected_duplicates
-                                    .retain(|idx| !successfully_linked.contains(idx));
-
-                                // Clean up selections inside RoaringBitmap
-                                for &idx in &successfully_linked {
-                                    self.table_state.selected_rows.remove(idx);
-                                }
+                                let gone: HashSet<u32> =
+                                    successfully_linked.iter().copied().collect();
+                                self.deduplicator_results
+                                    .write()
+                                    .remove_nodes(&gone, snapshot);
+                                self.selected_duplicates.retain(|idx| !gone.contains(idx));
+                                self.deselect_rows(&gone);
 
                                 self.remove_nodes_from_snapshot(&successfully_linked);
                             }
@@ -1955,13 +1447,6 @@ impl eframe::App for GuiApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
-        // Install the subsetted non-Latin fallback fonts before the first
-        // frame lays out text; no-op when the build had no font sources.
-        if !self.fonts_installed {
-            fonts::install_fonts(&ctx);
-            self.fonts_installed = true;
-        }
-
         // Process any deferred command line paths on the first draw pass
         self.process_pending_initial_path();
 
@@ -1971,6 +1456,9 @@ impl eframe::App for GuiApp {
         let is_scanning = self.shared_state.is_scanning.load(Ordering::SeqCst);
         let snapshot = self.shared_state.current_snapshot.load();
         let snapshot_ptr = std::sync::Arc::as_ptr(&snapshot.nodes) as usize;
+
+        self.rank_extensions(true);
+        theme::set_classic_treemap(self.classic_treemap);
 
         // Escape: always allowed to dismiss active modal or clear search focus/query
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -2036,7 +1524,7 @@ impl eframe::App for GuiApp {
 
             // Collapse All (Shift+Cmd+C / Shift+Ctrl+C)
             if ctx.input_mut(|i| i.consume_shortcut(&shortcuts::SHORTCUT_COLLAPSE_ALL)) {
-                self.table_state.expanded_rows.clear();
+                self.collapse_all();
             }
 
             // Help / About (F1)
@@ -2158,15 +1646,16 @@ impl eframe::App for GuiApp {
                 !std::ptr::eq(restore.from_nodes.as_ptr(), Arc::as_ptr(&snapshot.nodes))
             })
         {
-            self.table_state.expanded_rows.clear();
-            self.table_state.expanded_rows.insert(0); // keep the scan root expanded
+            let mut expanded = egui_table_kit::roaring::RoaringBitmap::new();
+            expanded.insert(0); // keep the scan root expanded
             for path in &restore.expanded {
                 if let Some(idx) = snapshot.resolve_path_index(path)
                     && idx != 0
                 {
-                    self.table_state.expanded_rows.insert(idx);
+                    expanded.insert(idx);
                 }
             }
+            self.table_state.set_expanded(expanded);
             if let Some(path) = restore.zoom_path
                 && let Some(idx) = snapshot.resolve_path_index(&path)
             {
@@ -2213,7 +1702,16 @@ impl eframe::App for GuiApp {
             if cancelled {
                 self.reset_state();
             } else {
-                self.total_scan_duration = Some(start.elapsed());
+                // This frame can be well after the scan's end, which small scans would show
+                let finished = self.shared_state.scan_finished.load();
+                self.total_scan_duration = Some(
+                    finished
+                        .as_deref()
+                        .and_then(|finished| finished.checked_duration_since(start))
+                        .unwrap_or_else(|| start.elapsed()),
+                );
+                // The ranking settles once everything is counted.
+                self.rank_extensions(false);
                 self.scan_start_time = None;
                 // Scan finished: kick the cleanup analysis over the final
                 // snapshot; a large enough reclaim total raises a one-shot
@@ -2222,448 +1720,24 @@ impl eframe::App for GuiApp {
             }
         }
 
-        // Repaint during scan to show live progress, or continuously while selected to drive the glow animation
+        // Repaint during a scan to show live progress. Otherwise nothing on screen moves by itself:
+        // a slow tick is enough to pick up what background threads leave (a finished analysis).
         if is_scanning {
             ctx.request_repaint_after(Duration::from_millis(50));
-        } else if !self.table_state.selected_rows.is_empty() {
-            ctx.request_repaint();
-        } else if snapshot.nodes.is_empty() {
-            // Animating the Scan Directory button when no scan is active and no snapshot is open
-            ctx.request_repaint_after(Duration::from_millis(50));
+        } else {
+            ctx.request_repaint_after(Duration::from_millis(500));
         }
 
         // Apply custom style
         theme::setup_custom_style(&ctx, self.theme);
 
-        // Top Control Panel
-        egui::Panel::top("top_panel").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if let Some(prefix) = &mut self.top_panel_prefix {
-                    prefix(ui);
-                    ui.separator();
-                }
-                ui.heading(
-                    egui::RichText::new("eDirStat")
-                        .strong()
-                        .color(ui.visuals().strong_text_color()),
-                );
-                ui.add(
-                    egui::Image::new(egui::include_image!(
-                        "../../assets/img/icon-transparent.png"
-                    ))
-                    .max_height(24.0),
-                );
-                ui.separator();
+        self.render_header(ui, &snapshot, is_scanning);
 
-                // Temporarily disable button frames to make top-level menus flat & clean
-                let saved_button_frame = ui.visuals().button_frame;
-                ui.style_mut().visuals.button_frame = false;
-
-                // Top menu buttons (File / View / Help)
-                ui.menu_button(t!("file"), |ui| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    self.draw_file_menu_contents(ui, &snapshot);
-                });
-                ui.menu_button(t!("view"), |ui| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-
-                    // Aligned emoji checkbox layout
-                    ui.checkbox(&mut self.monospace_paths, t!("monospace-paths"));
-
-                    ui.checkbox(&mut self.highlight_duplicates, t!("highlight-duplicates"));
-                    ui.checkbox(&mut self.treemap_borders, t!("treemap-borders"));
-                    ui.checkbox(&mut self.deletion_confirmation, t!("deletion-confirmation"));
-                    ui.checkbox(&mut self.trash_confirmation, t!("trash-confirmation"));
-
-                    ui.menu_button(t!("treemap-style"), |ui| {
-                        let styles = [
-                            (
-                                stats::treemap::TreemapStyle::VerticalGradient,
-                                t!("treemap-style-vertical"),
-                            ),
-                            (
-                                stats::treemap::TreemapStyle::OffsetVerticalGradient,
-                                t!("treemap-style-offset-vertical"),
-                            ),
-                            (
-                                stats::treemap::TreemapStyle::DiagonalGradient,
-                                t!("treemap-style-diagonal"),
-                            ),
-                            (
-                                stats::treemap::TreemapStyle::Cushion,
-                                t!("treemap-style-cushion"),
-                            ),
-                        ];
-                        for (style, label) in styles {
-                            let is_selected = self.treemap_style == style;
-                            if ui.selectable_label(is_selected, label).clicked() {
-                                self.treemap_style = style;
-                                ui.close_kind(egui::UiKind::Menu);
-                            }
-                        }
-                    });
-
-                    ui.menu_button(t!("theme"), |ui| {
-                        let themes = [
-                            (theme::ThemePreference::System, t!("theme-system")),
-                            (theme::ThemePreference::Dark, t!("theme-dark")),
-                            (
-                                theme::ThemePreference::HighContrast,
-                                t!("theme-high-contrast"),
-                            ),
-                            (theme::ThemePreference::Light, t!("theme-light")),
-                        ];
-                        for (pref, label) in themes {
-                            let is_selected = self.theme == pref;
-                            if ui.selectable_label(is_selected, label).clicked() {
-                                self.theme = pref;
-                                theme::clear_color_cache();
-                                ui.close_kind(egui::UiKind::Menu);
-                            }
-                        }
-                    });
-
-                    ui.menu_button(t!("time-format"), |ui| {
-                        for format in crate::time_utils::CommonTimeFormat::ALL {
-                            let is_selected = self.time_format.0 == format.as_str();
-                            if ui.selectable_label(is_selected, format.label()).clicked() {
-                                self.time_format =
-                                    crate::time_utils::TimeFormat(format.as_str().to_string());
-                                ui.close_kind(egui::UiKind::Menu);
-                            }
-                        }
-                    });
-
-                    ui.menu_button(t!("language"), |ui| {
-                        for locale in Locale::iter() {
-                            let is_selected = self.locale == locale;
-                            if ui.selectable_label(is_selected, locale.as_str()).clicked() {
-                                locale.apply();
-                                self.locale = locale;
-                                self.locale_preference = Some(locale);
-                                ui.close_kind(egui::UiKind::Menu);
-                            }
-                        }
-                    });
-
-                    ui.separator();
-                    ui.label(t!("layout-mode"));
-                    ui.radio_value(
-                        &mut self.layout_mode,
-                        LayoutMode::Classic,
-                        t!("classic-layout"),
-                    );
-                    ui.radio_value(
-                        &mut self.layout_mode,
-                        LayoutMode::WinDirStat,
-                        t!("windirstat-layout"),
-                    );
-
-                    ui.separator();
-
-                    let is_classic = self.layout_mode == LayoutMode::Classic;
-                    if is_classic {
-                        let left_label = t!("toggle-left-panel", {
-                            "collapsed" => self.left_panel_collapsed.to_string()
-                        });
-                        if ui
-                            .add(shortcuts::button_with_shortcut_str(left_label, "F9"))
-                            .clicked()
-                        {
-                            self.left_panel_collapsed = !self.left_panel_collapsed;
-                            ui.close_kind(egui::UiKind::Menu);
-                        }
-                    }
-
-                    let right_label = t!("toggle-right-panel", {
-                        "collapsed" => self.right_panel_collapsed.to_string(),
-                        "is_classic" => is_classic.to_string()
-                    });
-                    if ui
-                        .add(shortcuts::button_with_shortcut_str(right_label, "F11"))
-                        .clicked()
-                    {
-                        self.right_panel_collapsed = !self.right_panel_collapsed;
-                        ui.close_kind(egui::UiKind::Menu);
-                    }
-
-                    ui.separator();
-                    if ui
-                        .add(shortcuts::button_with_shortcut(
-                            t!("collapse-all"),
-                            &shortcuts::SHORTCUT_COLLAPSE_ALL,
-                            ui.ctx(),
-                        ))
-                        .clicked()
-                    {
-                        self.table_state.expanded_rows.clear();
-                        ui.close_kind(egui::UiKind::Menu);
-                    }
-                });
-                ui.menu_button(t!("help"), |ui| {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                    if ui
-                        .add(shortcuts::button_with_shortcut(
-                            t!("about"),
-                            &shortcuts::SHORTCUT_ABOUT,
-                            ui.ctx(),
-                        ))
-                        .clicked()
-                    {
-                        self.active_modal = Some(ActiveModal::About);
-                        ui.close_kind(egui::UiKind::Menu);
-                    }
-                    if ui.button(t!("modal-about-license-btn")).clicked() {
-                        self.selected_license_tab = LicenseTab::Edirstat;
-                        self.show_licenses = true;
-                        ui.close_kind(egui::UiKind::Menu);
-                    }
-                });
-
-                ui.separator();
-
-                // Scan initiation requires a native scanner backend
-                if self.scanner.is_some() || !crate::HIDE_NA_UI {
-                    let has_scanner = self.scanner.is_some();
-                    let res = ui
-                        .add_enabled_ui(has_scanner, |ui| {
-                            self.draw_scan_button(ui, is_scanning, &snapshot);
-                        })
-                        .response;
-                    if !has_scanner {
-                        res.on_disabled_hover_text(t!("web-not-available"));
-                    }
-                }
-
-                ui.add_space(10.0);
-
-                let sc_save =
-                    shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SAVE_SNAPSHOT);
-                if ui
-                    .button(t!("save-snapshot"))
-                    .on_hover_text(format!(
-                        "{} ({sc_save})\nSave active scan to a compressed snapshot (*.edst.zst with Zstandard)",
-                        t!("save-snapshot")
-                    ))
-                    .clicked()
-                    && !snapshot.nodes.is_empty()
-                {
-                    self.prompt_save_snapshot(&snapshot);
-                }
-
-                ui.add_space(10.0);
-
-                #[cfg(not(target_family = "wasm"))]
-                if ui.button(t!("load-snapshot")).clicked() {
-                    let file_opt = FileDialog::new()
-                        .add_filter("eDirStat Snapshot (*.edst.zst, *.edst)", &["edst.zst", "edst", "zst"])
-                        .add_filter("All Files (*)", &["*"])
-                        .pick_file();
-                    if let Some(path) = file_opt
-                        && let Err(e) = self.load_snapshot_file(path)
-                    {
-                        crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
-                    }
-                }
-
-                #[cfg(target_family = "wasm")]
-                if ui.button(t!("load-snapshot")).clicked() {
-                    // On wasm the async file picker delivers file bytes, which are
-                    // handed to the app through the regular command queue.
-                    let command_tx = self.command_tx.clone();
-                    let ctx = ui.ctx().clone();
-                    wasm_bindgen_futures::spawn_local(async move {
-                        if let Some(handle) = rfd::AsyncFileDialog::new()
-                            .add_filter("eDirStat Snapshot (*.edst.zst, *.edst)", &["edst.zst", "edst", "zst"])
-                            .add_filter("All Files (*)", &["*"])
-                            .pick_file()
-                            .await
-                        {
-                            let bytes = handle.read().await;
-                            let _ = command_tx.send(
-                                crate::gui::operations::AppCommand::LoadSnapshotBytes {
-                                    name: handle.file_name(),
-                                    bytes,
-                                },
-                            );
-                            ctx.request_repaint();
-                        }
-                    });
-                }
-
-                ui.separator();
-
-                // Live status display
-                if is_scanning {
-                    let spinner_size = 18.0;
-                    let (rect, mut response) = ui.allocate_exact_size(
-                        egui::vec2(spinner_size, spinner_size),
-                        egui::Sense::click(),
-                    );
-
-                    if response.hovered() {
-                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                        response = response.on_hover_text(t!("scan-cancel-hover"));
-
-                        let stroke = egui::Stroke::new(2.0f32, crate::colors::WARNING_RED);
-                        let inset = 4.0;
-                        ui.painter().line_segment(
-                            [
-                                rect.left_top() + egui::vec2(inset, inset),
-                                rect.right_bottom() - egui::vec2(inset, inset),
-                            ],
-                            stroke,
-                        );
-                        ui.painter().line_segment(
-                            [
-                                rect.right_top() + egui::vec2(-inset, inset),
-                                rect.left_bottom() - egui::vec2(-inset, inset),
-                            ],
-                            stroke,
-                        );
-
-                        if response.clicked() {
-                            self.shared_state.scan_cancel.store(true, Ordering::SeqCst);
-                        }
-                    } else {
-                        ui.put(rect, egui::Spinner::new().size(spinner_size));
-                    }
-                    ui.colored_label(theme::get_color_scanning(), t!("scanning-disk"));
-                } else if self.current_scan_path.is_some() {
-                    let cancelled = self.shared_state.scan_cancel.load(Ordering::SeqCst);
-                    if cancelled {
-                        ui.colored_label(crate::colors::WARNING_RED, t!("scan-cancelled"));
-                    } else {
-                        ui.colored_label(theme::get_color_scan_complete(), t!("scan-complete"));
-                    }
-                } else {
-                    ui.label(t!("idle"));
-                }
-
-                if let Some(ref path) = self.current_scan_path {
-                    ui.separator();
-                    let path_lossy = path.to_string_lossy();
-                    let cleaned_path = crate::arena::clean_unc_path(&path_lossy);
-                    ui.label(t!("path-label", {
-                        "path" => cleaned_path.as_ref()
-                    }));
-                }
-
-                // --- Right-Aligned Concurrency Badge ---
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(ref scanner) = self.scanner {
-                        let threads = scanner.num_threads();
-                        let badge_text = t!("worker-threads", {
-                            "count" => threads
-                        });
-                        ui.colored_label(theme::get_glow_inner_core(), badge_text)
-                            .on_hover_text(t!("worker-threads-hover"));
-                    }
-                });
-
-                ui.style_mut().visuals.button_frame = saved_button_frame; // Restore default button frames
-            });
-        });
-
-        // Bottom Stats Panel
-        egui::Panel::bottom("bottom_panel").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let file_count = self
-                    .shared_state
-                    .scan_stats
-                    .files_scanned
-                    .load(Ordering::Relaxed);
-                let dir_count = self
-                    .shared_state
-                    .scan_stats
-                    .dirs_scanned
-                    .load(Ordering::Relaxed);
-                let bytes = self
-                    .shared_state
-                    .scan_stats
-                    .bytes_scanned
-                    .load(Ordering::Relaxed);
-
-                ui.label(t!("directories-count", {
-                    "count" => dir_count
-                }));
-                ui.separator();
-                ui.label(t!("files-count", {
-                    "count" => file_count
-                }));
-                ui.separator();
-                ui.label(t!("total-size", {
-                    "size" => prettier_bytes::ByteFormatter::new().format(bytes as u64).to_string()
-                }));
-
-                if is_scanning && let Some(start) = self.scan_start_time {
-                    let elapsed = start.elapsed();
-
-                    #[allow(clippy::cast_precision_loss)]
-                    let speed = bytes as f64 / elapsed.as_secs_f64();
-
-                    ui.separator();
-                    ui.label(t!("elapsed-time", {
-                        "time" => format!("{:.3}s", elapsed.as_secs_f64())
-                    }));
-                    ui.separator();
-                    ui.label(t!("scan-speed", {
-                        "speed" => prettier_bytes::ByteFormatter::new().format(speed as u64).to_string()
-                    }));
-                } else if !is_scanning && let Some(duration) = self.total_scan_duration {
-                    ui.separator();
-                    ui.label(t!("elapsed-time", {
-                        "time" => format!("{:.3}s", duration.as_secs_f64())
-                    }));
-                    ui.separator();
-                    #[allow(clippy::cast_precision_loss)]
-                    let speed = if duration.as_secs_f64() > 0.0 {
-                        bytes as f64 / duration.as_secs_f64()
-                    } else {
-                        0.0
-                    };
-                    ui.label(t!("scan-speed", {
-                        "speed" => prettier_bytes::ByteFormatter::new().format(speed as u64).to_string()
-                    }));
-                }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if self.table_state.selected_rows.len() == 1 {
-                        if let Some(idx) = self.table_state.selected_rows.iter().next()
-                            && (idx as usize) < snapshot.nodes.len()
-                        {
-                            let size_str = prettier_bytes::ByteFormatter::new()
-                                .format(snapshot.nodes[idx as usize].size)
-                                .to_string();
-                            ui.strong(size_str);
-                            let path_str = snapshot.get_full_path(idx);
-                            let cleaned_path = crate::arena::clean_unc_path(&path_str);
-                            ui.label(t!("selection-path", {
-                                "path" => cleaned_path.as_ref()
-                            }));
-                        }
-                    } else if !self.table_state.selected_rows.is_empty() {
-                        let total_size: u64 = self
-                            .table_state
-                            .selected_rows
-                            .iter()
-                            .map(|idx| snapshot.nodes[idx as usize].size)
-                            .sum();
-                        let size_str = prettier_bytes::ByteFormatter::new()
-                            .format(total_size)
-                            .to_string();
-                        ui.strong(size_str);
-                        ui.label(t!("selection-items", {
-                            "count" => self.table_state.selected_rows.len()
-                        }));
-                    }
-                });
-            });
-        });
+        self.render_status_bar(ui, &snapshot, is_scanning);
 
         if snapshot.nodes.is_empty() && cfg!(target_family = "wasm") {
             egui::CentralPanel::default().show(ui, |ui| {
-                self.render_welcome_screen(ui);
+                self.render_start_screen(ui);
             });
         } else if self.layout_mode == LayoutMode::Classic {
             // Left Panel - Directory Tree Explorer
@@ -2710,7 +1784,10 @@ impl eframe::App for GuiApp {
             trash_confirmation: self.trash_confirmation,
             treemap_borders: self.treemap_borders,
             theme: self.theme,
-            treemap_style: self.treemap_style,
+            classic_treemap: self.classic_treemap,
+            classic_treemap_style: self.classic_treemap_style,
+            labeled_treemap_style: self.labeled_treemap_style,
+            treemap_color_by: self.color_by,
             locale: self.locale_preference,
         };
 
@@ -2722,198 +1799,356 @@ impl eframe::App for GuiApp {
 }
 
 impl GuiApp {
+    /// The menus: File, View and Help.
+    fn draw_menus(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        ui.menu_button(t!("file"), |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            self.draw_file_menu_contents(ui, snapshot);
+        });
+        ui.menu_button(t!("view"), |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+
+            // Aligned emoji checkbox layout
+            theme::outlined_in_menu(ui, |ui| {
+                ui.checkbox(&mut self.monospace_paths, t!("monospace-paths"))
+            });
+
+            theme::outlined_in_menu(ui, |ui| {
+                ui.checkbox(&mut self.highlight_duplicates, t!("highlight-duplicates"))
+            });
+            theme::outlined_in_menu(ui, |ui| {
+                ui.checkbox(&mut self.treemap_borders, t!("treemap-borders"))
+            });
+            theme::outlined_in_menu(ui, |ui| {
+                ui.checkbox(&mut self.deletion_confirmation, t!("deletion-confirmation"))
+            });
+            theme::outlined_in_menu(ui, |ui| {
+                ui.checkbox(&mut self.trash_confirmation, t!("trash-confirmation"))
+            });
+
+            ui.menu_button(t!("treemap-style"), |ui| {
+                theme::outlined_in_menu(ui, |ui| {
+                    ui.checkbox(&mut self.classic_treemap, t!("treemap-classic"))
+                });
+                ui.separator();
+                let styles = [
+                    (stats::treemap::TreemapStyle::Flat, t!("treemap-style-flat")),
+                    (
+                        stats::treemap::TreemapStyle::VerticalGradient,
+                        t!("treemap-style-vertical"),
+                    ),
+                    (
+                        stats::treemap::TreemapStyle::OffsetVerticalGradient,
+                        t!("treemap-style-offset-vertical"),
+                    ),
+                    (
+                        stats::treemap::TreemapStyle::DiagonalGradient,
+                        t!("treemap-style-diagonal"),
+                    ),
+                    (
+                        stats::treemap::TreemapStyle::Cushion,
+                        t!("treemap-style-cushion"),
+                    ),
+                ];
+                for (style, label) in styles {
+                    if self.classic_treemap
+                        && !stats::treemap::TreemapStyle::CLASSIC.contains(&style)
+                    {
+                        continue;
+                    }
+                    let current = self.treemap_style_mut();
+                    if ui.selectable_label(*current == style, label).clicked() {
+                        *current = style;
+                        ui.close_kind(egui::UiKind::Menu);
+                    }
+                }
+            });
+
+            ui.menu_button(t!("theme"), |ui| {
+                let themes = [
+                    (theme::ThemePreference::System, t!("theme-system")),
+                    (theme::ThemePreference::Dark, t!("theme-dark")),
+                    (
+                        theme::ThemePreference::HighContrast,
+                        t!("theme-high-contrast"),
+                    ),
+                    (theme::ThemePreference::Light, t!("theme-light")),
+                ];
+                for (pref, label) in themes {
+                    let is_selected = self.theme == pref;
+                    if ui.selectable_label(is_selected, label).clicked() {
+                        self.theme = pref;
+                        theme::clear_color_cache();
+                        ui.close_kind(egui::UiKind::Menu);
+                    }
+                }
+            });
+
+            ui.menu_button(t!("time-format"), |ui| {
+                for format in crate::time_utils::CommonTimeFormat::ALL {
+                    let is_selected = self.time_format.0 == format.as_str();
+                    if ui.selectable_label(is_selected, format.label()).clicked() {
+                        self.time_format =
+                            crate::time_utils::TimeFormat(format.as_str().to_string());
+                        ui.close_kind(egui::UiKind::Menu);
+                    }
+                }
+            });
+
+            ui.menu_button(t!("language"), |ui| {
+                for locale in Locale::iter() {
+                    let is_selected = self.locale == locale;
+                    if ui.selectable_label(is_selected, locale.as_str()).clicked() {
+                        locale.apply();
+                        self.locale = locale;
+                        self.locale_preference = Some(locale);
+                        ui.close_kind(egui::UiKind::Menu);
+                    }
+                }
+            });
+
+            ui.separator();
+            ui.label(t!("layout-mode"));
+            theme::outlined_in_menu(ui, |ui| {
+                ui.radio_value(
+                    &mut self.layout_mode,
+                    LayoutMode::Classic,
+                    t!("classic-layout"),
+                )
+            });
+            theme::outlined_in_menu(ui, |ui| {
+                ui.radio_value(
+                    &mut self.layout_mode,
+                    LayoutMode::WinDirStat,
+                    t!("windirstat-layout"),
+                )
+            });
+
+            ui.separator();
+
+            let is_classic = self.layout_mode == LayoutMode::Classic;
+            if is_classic {
+                let left_label = t!("toggle-left-panel", {
+                    "collapsed" => self.left_panel_collapsed.to_string()
+                });
+                if ui
+                    .add(shortcuts::button_with_shortcut_str(left_label, "F9"))
+                    .clicked()
+                {
+                    self.left_panel_collapsed = !self.left_panel_collapsed;
+                    ui.close_kind(egui::UiKind::Menu);
+                }
+            }
+
+            let right_label = t!("toggle-right-panel", {
+                "collapsed" => self.right_panel_collapsed.to_string(),
+                "is_classic" => is_classic.to_string()
+            });
+            if ui
+                .add(shortcuts::button_with_shortcut_str(right_label, "F11"))
+                .clicked()
+            {
+                self.right_panel_collapsed = !self.right_panel_collapsed;
+                ui.close_kind(egui::UiKind::Menu);
+            }
+
+            ui.separator();
+            if ui
+                .add(shortcuts::button_with_shortcut(
+                    t!("collapse-all"),
+                    &shortcuts::SHORTCUT_COLLAPSE_ALL,
+                    ui.ctx(),
+                ))
+                .clicked()
+            {
+                self.collapse_all();
+                ui.close_kind(egui::UiKind::Menu);
+            }
+        });
+        ui.menu_button(t!("help"), |ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            if ui
+                .add(shortcuts::button_with_shortcut(
+                    t!("about"),
+                    &shortcuts::SHORTCUT_ABOUT,
+                    ui.ctx(),
+                ))
+                .clicked()
+            {
+                self.active_modal = Some(ActiveModal::About);
+                ui.close_kind(egui::UiKind::Menu);
+            }
+            if ui.button(t!("modal-about-license-btn")).clicked() {
+                self.selected_license_tab = LicenseTab::Edirstat;
+                self.show_licenses = true;
+                ui.close_kind(egui::UiKind::Menu);
+            }
+        });
+    }
+
     fn render_classic_left_panel(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
         ui.vertical(|ui| {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.strong(t!("search-filter-label"));
-
-                // Lay out control elements from right-to-left to prevent layout feedback loops
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // 1. Far right: Regular Expression matching (.*)
-                    let reg = self.filter_regex;
-                    let reg_btn = ui
-                        .selectable_label(reg, egui::RichText::new(".*").strong())
-                        .on_hover_text(t!("search-use-regex"));
-                    if reg_btn.clicked() {
-                        self.filter_regex = !reg;
-                    }
-
-                    // 2. Middle-right: Match Case Sensitivity (Aa)
-                    let case_sens = self.filter_case_sensitive;
-                    let case_btn = ui
-                        .selectable_label(case_sens, egui::RichText::new("Aa").strong())
-                        .on_hover_text(t!("search-match-case"));
-                    if case_btn.clicked() {
-                        self.filter_case_sensitive = !case_sens;
-                    }
-
-                    // 3. Clear button
-                    if !self.search_query.is_empty() && ui.button("❌").clicked() {
-                        self.search_query.clear();
-                    }
-
-                    // 4. Remaining middle-left: TextEdit box (safe, non-recursive width assignment)
-                    let remaining_width = ui.available_width();
-                    let sc_search =
-                        shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SEARCH);
-                    let resp = ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.search_query)
-                                .id_salt("filter_text_edit")
-                                .hint_text(format!("Filter ({sc_search})…"))
-                                .desired_width(remaining_width.max(10.0)),
-                        )
-                        .on_hover_text(format!("{} ({sc_search})", t!("search-filter-label")));
-                    if self.focus_search {
-                        resp.request_focus();
-                        self.focus_search = false;
-                    }
-                });
-            });
+            ui.add_space(8.0);
+            self.draw_filter(ui);
             ui.add_space(4.0);
             if !snapshot.nodes.is_empty() {
-                self.draw_custom_operations_toolbar(ui, snapshot);
+                self.draw_custom_operations_toolbar(ui, snapshot, 0.85);
                 ui.add_space(4.0);
             }
             ui.separator();
 
             if snapshot.nodes.is_empty() {
-                ui.centered_and_justified(|ui| {
-                    ui.label(t!("explorer-empty-state"));
-                });
+                self.render_start_screen(ui);
             } else {
-                // Auto-expand the root node (0) if expanded_rows is empty
-                if self.table_state.expanded_rows.is_empty() {
-                    self.table_state.expanded_rows.insert(0);
-                }
-
-                let mut visible_nodes = Vec::new();
-                self.flatten_visible_tree(snapshot, 0, 0, &mut visible_nodes);
-
-                // Fetch the exact layout spacing variables
-                let row_height = ui.spacing().interact_size.y;
-                let spacing_y = ui.spacing().item_spacing.y;
-                let row_stride = row_height + spacing_y; // Actual pixel gap per item index
-                let available_height = ui.available_height(); // Height of the left panel
-
-                // --- Mathematically Correct Programmatic Scrolling ---
-                let mut scroll_area = egui::ScrollArea::vertical();
-                if self.scroll_to_selected {
-                    if let Some(selected_idx) = self.selected_node_idx() {
-                        // Find the index of the selected item in the flat visible list
-                        if let Some(row_index) = visible_nodes
-                            .iter()
-                            .position(|&(node_idx, _)| node_idx == selected_idx)
-                        {
-                            #[allow(clippy::cast_precision_loss)]
-                            let target_y = (row_index as f32) * row_stride;
-
-                            // Calculate center offset relative to the available height of the viewport
-                            let center_offset = (available_height - row_height) / 2.0;
-                            let offset = (target_y - center_offset).max(0.0);
-
-                            scroll_area = scroll_area.vertical_scroll_offset(offset);
-                        }
-                    }
-                    self.scroll_to_selected = false; // Reset the scroll trigger
-                }
-
-                scroll_area.show_rows(ui, row_height, visible_nodes.len(), |ui, row_range| {
-                    for idx in row_range {
-                        let (node_idx, indent) = visible_nodes[idx];
-                        self.render_tree_node_row(ui, snapshot, node_idx, indent);
-                    }
-                });
+                self.render_classic_tree(ui, snapshot);
             }
         });
     }
 
-    fn render_welcome_screen(&mut self, ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(80.0);
-            ui.add(
-                egui::Image::new(egui::include_image!(
-                    "../../assets/img/logo-nosubtext-transparent.png"
-                ))
-                .max_height(140.0),
-            );
-            ui.add_space(20.0);
+    /// The classic layout's explorer: names and sizes.
+    pub(crate) fn render_classic_tree(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        self.update_explorer_rows(snapshot);
+        let row_count = self.table_state.active_rows.len();
+        if row_count == 0 {
+            ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
+            return;
+        }
 
-            ui.heading(egui::RichText::new(t!("web-viewer")).strong().size(24.0));
-            ui.add_space(5.0);
+        // Fetch the exact layout spacing variables
+        let row_height = ui.spacing().interact_size.y;
+        let spacing_y = ui.spacing().item_spacing.y;
+        let row_stride = row_height + spacing_y; // Actual pixel gap per item index
+        let available_height = ui.available_height(); // Height of the left panel
 
-            ui.group(|ui| {
-                ui.set_width(320.0);
-                ui.vertical_centered_justified(|ui| {
-                    ui.add_space(5.0);
-                    ui.heading(
-                        egui::RichText::new(t!("choose-an-option"))
-                            .size(15.0)
-                            .strong(),
-                    );
-                    ui.add_space(10.0);
+        // --- Mathematically Correct Programmatic Scrolling ---
+        let mut scroll_area = egui::ScrollArea::vertical();
+        if self.scroll_to_selected {
+            if let Some(selected_idx) = self.selected_node_idx() {
+                // Find the index of the selected item in the flat visible list
+                if let Some(row_index) =
+                    self.table_state.active_rows.position(selected_idx as usize)
+                {
+                    #[allow(clippy::cast_precision_loss)]
+                    let target_y = (row_index as f32) * row_stride;
 
-                    #[cfg(not(target_family = "wasm"))]
-                    {
-                        if ui.button(t!("new-scan")).clicked() {
-                            self.active_modal = Some(ActiveModal::ScanOptions);
-                        }
-                        ui.add_space(10.0);
-                        if ui.button(t!("load-snapshot")).clicked() {
-                            let file_opt = rfd::FileDialog::new()
-                                .add_filter(
-                                    "eDirStat Snapshot (*.edst.zst, *.edst)",
-                                    &["edst.zst", "edst", "zst"],
-                                )
-                                .add_filter("All Files (*)", &["*"])
-                                .pick_file();
-                            if let Some(path) = file_opt
-                                && let Err(e) = self.load_snapshot_file(path)
-                            {
-                                crate::gui::toast_error(format!("Failed to load snapshot: {e}"));
-                            }
-                        }
-                    }
+                    // Calculate center offset relative to the available height of the viewport
+                    let center_offset = (available_height - row_height) / 2.0;
+                    let offset = (target_y - center_offset).max(0.0);
 
-                    #[cfg(target_family = "wasm")]
-                    {
-                        if ui.button(t!("load-snapshot")).clicked() {
-                            let command_tx = self.command_tx.clone();
-                            wasm_bindgen_futures::spawn_local(async move {
-                                if let Some(handle) = rfd::AsyncFileDialog::new()
-                                    .add_filter(
-                                        "eDirStat Snapshot (*.edst.zst, *.edst)",
-                                        &["edst.zst", "edst", "zst"],
-                                    )
-                                    .add_filter("All Files (*)", &["*"])
-                                    .pick_file()
-                                    .await
-                                {
-                                    let bytes = handle.read().await;
-                                    let _ = command_tx.send(
-                                        crate::gui::operations::AppCommand::LoadSnapshotBytes {
-                                            name: handle.file_name(),
-                                            bytes,
-                                        },
-                                    );
-                                }
-                            });
-                        }
-                        ui.add_space(10.0);
-                        if ui.button(t!("load-demo")).clicked() {
-                            load_demo_via_js();
-                        }
-                    }
-                });
-            });
+                    scroll_area = scroll_area.vertical_scroll_offset(offset);
+                }
+            }
+            self.scroll_to_selected = false; // Reset the scroll trigger
+        }
+
+        let root_was_open = self.table_state.expanded_rows.contains(0);
+        let nodes = Arc::clone(&snapshot.nodes);
+        scroll_area.show_rows(ui, row_height, row_count, |ui, row_range| {
+            for row in row_range {
+                let Some(node_idx) = self.table_state.active_rows.get(row) else {
+                    break;
+                };
+                let depth = std::iter::successors(nodes[node_idx].parent_opt(), |&parent| {
+                    nodes[parent as usize].parent_opt()
+                })
+                .count();
+                self.render_tree_node_row(ui, snapshot, node_idx as u32, depth);
+            }
         });
+        self.root_closed |= root_was_open && !self.table_state.expanded_rows.contains(0);
+    }
+
+    /// Asks for a snapshot file and loads it.
+    #[cfg(not(target_family = "wasm"))]
+    fn prompt_load_snapshot(&mut self, _ctx: &egui::Context) {
+        let file = FileDialog::new()
+            .add_filter(SNAPSHOT_FILTER.0, SNAPSHOT_FILTER.1)
+            .add_filter(format!("{} (*)", t!("file-dialog-all")), &["*"])
+            .pick_file();
+        if let Some(path) = file
+            && let Err(e) = self.load_snapshot_file(path)
+        {
+            crate::gui::toast_error(t!("toast-snapshot-load-failed", { "error" => e.to_string() }));
+        }
+    }
+
+    /// Asks for a snapshot file, whose bytes come back through the command queue.
+    #[cfg(target_family = "wasm")]
+    fn prompt_load_snapshot(&self, ctx: &egui::Context) {
+        let command_tx = self.command_tx.clone();
+        let ctx = ctx.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Some(handle) = rfd::AsyncFileDialog::new()
+                .add_filter(SNAPSHOT_FILTER.0, SNAPSHOT_FILTER.1)
+                .add_filter(format!("{} (*)", t!("file-dialog-all")), &["*"])
+                .pick_file()
+                .await
+            {
+                let bytes = handle.read().await;
+                let _ = command_tx.send(crate::gui::operations::AppCommand::LoadSnapshotBytes {
+                    name: handle.file_name(),
+                    bytes,
+                });
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    /// What the explorer shows before there's anything in it: the logo, and the ways to begin.
+    pub(crate) fn render_start_screen(&mut self, ui: &mut egui::Ui) {
+        const BUTTON: egui::Vec2 = egui::vec2(230.0, 30.0);
+        // A scan's first moments have nothing to show either
+        if self.shared_state.is_scanning.load(Ordering::SeqCst) {
+            ui.centered_and_justified(|ui| ui.weak(t!("scanning-disk")));
+            return;
+        }
+        let native = self.scanner.is_some();
+        let logo = (ui.available_height() - 170.0).clamp(48.0, 120.0);
+        ui.vertical_centered(|ui| {
+            ui.add_space(((ui.available_height() - logo - 130.0) / 2.0).max(8.0));
+            ui.add(
+                egui::Image::new(logo_image())
+                    .max_height(logo)
+                    .alt_text("eDirStat"),
+            );
+            ui.add_space(8.0);
+            if native {
+                ui.weak(t!("explorer-empty-state"));
+            } else {
+                ui.weak(t!("choose-an-option"));
+            }
+            ui.add_space(12.0);
+            if native {
+                self.draw_scan_button(ui, BUTTON);
+                ui.add_space(4.0);
+            }
+            if ui
+                .add(egui::Button::new(t!("load-snapshot")).min_size(BUTTON))
+                .clicked()
+            {
+                self.prompt_load_snapshot(ui.ctx());
+            }
+            #[cfg(target_family = "wasm")]
+            {
+                ui.add_space(4.0);
+                if ui
+                    .add(egui::Button::new(t!("load-demo")).min_size(BUTTON))
+                    .clicked()
+                {
+                    load_demo_via_js();
+                }
+            }
+        });
+    }
+
+    /// Says that the filter leaves nothing.
+    pub(crate) fn no_matches_text(&self) -> String {
+        t!("explorer-no-matches", { "query" => self.search_query.as_str() }).into_owned()
     }
 
     fn render_classic_central_panel(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
         ui.vertical(|ui| {
             self.draw_central_panel_header(ui, snapshot);
-            ui.separator();
 
             match self.vis_mode {
                 VisMode::Treemap => {
@@ -2925,17 +2160,14 @@ impl GuiApp {
                         // Gather temporary HashSets compatible with the treemap API
                         let mut selected_nodes_set: HashSet<u32> =
                             self.table_state.selected_rows.iter().collect();
-                        let mut expanded_nodes_set: HashSet<u32> =
-                            self.table_state.expanded_rows.iter().collect();
 
                         let mut context = stats::StatContext {
                             selected_nodes: &mut selected_nodes_set,
-                            expanded_nodes: &mut expanded_nodes_set,
+                            expanded_nodes: &mut self.table_state.expanded_rows,
                             scroll_to_selected: &mut self.scroll_to_selected,
                             deduplicator_results: Some(&self.deduplicator_results),
                         };
                         self.treemap_chart.draw_borders = self.treemap_borders;
-                        self.treemap_chart.style = self.treemap_style;
                         self.treemap_chart.render(ui, snapshot, &mut context);
 
                         if self.treemap_chart.zoom_root != 0
@@ -2960,20 +2192,6 @@ impl GuiApp {
                                 .selected_rows
                                 .extend(selected_nodes_set.iter());
                         }
-
-                        // Content-Aware Sync (Expansions)
-                        let expansion_changed = expanded_nodes_set.len()
-                            != self.table_state.expanded_rows.len() as usize
-                            || expanded_nodes_set
-                                .iter()
-                                .any(|&idx| !self.table_state.expanded_rows.contains(idx));
-
-                        if expansion_changed {
-                            self.table_state.expanded_rows.clear();
-                            self.table_state
-                                .expanded_rows
-                                .extend(expanded_nodes_set.iter());
-                        }
                     }
                 }
                 VisMode::Plots => {
@@ -2985,12 +2203,10 @@ impl GuiApp {
                     } else {
                         let mut selected_nodes_set: HashSet<u32> =
                             self.table_state.selected_rows.iter().collect();
-                        let mut expanded_nodes_set: HashSet<u32> =
-                            self.table_state.expanded_rows.iter().collect();
 
                         let mut context = stats::StatContext {
                             selected_nodes: &mut selected_nodes_set,
-                            expanded_nodes: &mut expanded_nodes_set,
+                            expanded_nodes: &mut self.table_state.expanded_rows,
                             scroll_to_selected: &mut self.scroll_to_selected,
                             deduplicator_results: Some(&self.deduplicator_results),
                         };
@@ -3029,20 +2245,6 @@ impl GuiApp {
                                 .selected_rows
                                 .extend(selected_nodes_set.iter());
                         }
-
-                        // Content-Aware Sync (Expansions)
-                        let expansion_changed = expanded_nodes_set.len()
-                            != self.table_state.expanded_rows.len() as usize
-                            || expanded_nodes_set
-                                .iter()
-                                .any(|&idx| !self.table_state.expanded_rows.contains(idx));
-
-                        if expansion_changed {
-                            self.table_state.expanded_rows.clear();
-                            self.table_state
-                                .expanded_rows
-                                .extend(expanded_nodes_set.iter());
-                        }
                     }
                 }
                 VisMode::Deduplicator => {
@@ -3059,73 +2261,33 @@ impl GuiApp {
     }
 
     fn render_windirstat_layout(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
-        let default_top_height = (ui.available_height() * 0.5).clamp(180.0, 1200.0);
+        self.render_toolbar(ui, snapshot);
+
+        let default_top_height = (ui.available_height() * 0.44).clamp(180.0, 1200.0);
+        let area = egui::Frame::new().fill(theme::get_bg_panel());
 
         // We want a top panel and a bottom panel (Central Panel space).
         let top_panel = egui::Panel::top("windirstat_top_panel")
+            .frame(area)
             .resizable(true)
             .default_size(default_top_height)
             .size_range(150.0..=1200.0);
         top_panel.show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                // Render operations directly as a flat row of toolbar buttons
-                ui.spacing_mut().item_spacing.x = 8.0;
-
-                self.draw_custom_operations_toolbar(ui, snapshot);
-
-                // Separator between operations and the search/filter box
-                ui.separator();
-
-                // Filter search input
-                ui.label(t!("search-filter-label"));
-                if !self.search_query.is_empty() && ui.button("❌").clicked() {
-                    self.search_query.clear();
-                }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let reg = self.filter_regex;
-                    let reg_btn = ui
-                        .selectable_label(reg, egui::RichText::new(".*").strong())
-                        .on_hover_text(t!("search-use-regex"));
-                    if reg_btn.clicked() {
-                        self.filter_regex = !reg;
-                    }
-
-                    let case_sens = self.filter_case_sensitive;
-                    let case_btn = ui
-                        .selectable_label(case_sens, egui::RichText::new("Aa").strong())
-                        .on_hover_text(t!("search-match-case"));
-                    if case_btn.clicked() {
-                        self.filter_case_sensitive = !case_sens;
-                    }
-
-                    let text_width = ui.available_width() - 8.0;
-                    let sc_search =
-                        shortcuts::format_shortcut(ui.ctx(), &shortcuts::SHORTCUT_SEARCH);
-                    let resp = ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.search_query)
-                                .id_salt("windirstat_filter_text_edit")
-                                .hint_text(format!("Filter ({sc_search})…"))
-                                .desired_width(text_width.max(50.0)),
-                        )
-                        .on_hover_text(format!("{} ({sc_search})", t!("search-filter-label")));
-                    if self.focus_search {
-                        resp.request_focus();
-                        self.focus_search = false;
-                    }
-                });
-            });
-            ui.separator();
-
             // If selection exists, pop out detail panel on the right of the top section
             if !self.table_state.selected_rows.is_empty() {
                 egui::Panel::right("windirstat_detail_panel")
                     .resizable(true)
-                    .default_size(260.0)
-                    .size_range(160.0..=450.0)
+                    .frame(area.inner_margin(egui::Margin {
+                        left: 16,
+                        right: 8,
+                        top: 10,
+                        bottom: 0,
+                    }))
+                    .default_size(250.0)
+                    .size_range(190.0..=450.0)
                     .show(ui, |ui| {
+                        // As wide as it was made, whatever is in it, and with nothing in it yet
+                        ui.set_min_width(ui.available_width());
                         if self.table_state.selected_rows.len() == 1 {
                             if let Some(selected_idx) = self.table_state.selected_rows.iter().next()
                             {
@@ -3138,18 +2300,16 @@ impl GuiApp {
             }
 
             // The rest is the table view
-            let mut frame = egui::Frame::central_panel(ui.style());
-            frame.inner_margin.top = 2; // Shrink top padding above the table
-            egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            egui::CentralPanel::default().frame(area).show(ui, |ui| {
                 self.render_hierarchical_table(ui, snapshot);
             });
         });
 
         // The remaining area becomes the bottom section
-        egui::CentralPanel::default().show(ui, |ui| {
+        let frame = area.inner_margin(egui::Margin::symmetric(chrome::SIDE, 0));
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             ui.vertical(|ui| {
                 self.draw_central_panel_header(ui, snapshot);
-                ui.separator();
 
                 // Right Extensions Panel inside the bottom section if not collapsed
                 if !self.right_panel_collapsed
@@ -3158,9 +2318,14 @@ impl GuiApp {
                     && self.vis_mode != VisMode::Cleanup
                 {
                     egui::Panel::right("windirstat_extensions_panel")
+                        .frame(egui::Frame::new().inner_margin(egui::Margin {
+                            left: 14,
+                            ..egui::Margin::ZERO
+                        }))
+                        .show_separator_line(false)
                         .resizable(true)
-                        .default_size(210.0)
-                        .size_range(80.0..=250.0)
+                        .default_size(224.0)
+                        .size_range(100.0..=320.0)
                         .show(ui, |ui| {
                             self.draw_extensions_contents(ui);
                         });
@@ -3177,17 +2342,14 @@ impl GuiApp {
                             // Gather temporary HashSets compatible with the treemap API
                             let mut selected_nodes_set: HashSet<u32> =
                                 self.table_state.selected_rows.iter().collect();
-                            let mut expanded_nodes_set: HashSet<u32> =
-                                self.table_state.expanded_rows.iter().collect();
 
                             let mut context = stats::StatContext {
                                 selected_nodes: &mut selected_nodes_set,
-                                expanded_nodes: &mut expanded_nodes_set,
+                                expanded_nodes: &mut self.table_state.expanded_rows,
                                 scroll_to_selected: &mut self.scroll_to_selected,
                                 deduplicator_results: Some(&self.deduplicator_results),
                             };
                             self.treemap_chart.draw_borders = self.treemap_borders;
-                            self.treemap_chart.style = self.treemap_style;
                             self.treemap_chart.render(ui, snapshot, &mut context);
 
                             if self.treemap_chart.zoom_root != 0
@@ -3212,20 +2374,6 @@ impl GuiApp {
                                     .selected_rows
                                     .extend(selected_nodes_set.iter());
                             }
-
-                            // Content-Aware Sync (Expansions)
-                            let expansion_changed = expanded_nodes_set.len()
-                                != self.table_state.expanded_rows.len() as usize
-                                || expanded_nodes_set
-                                    .iter()
-                                    .any(|&idx| !self.table_state.expanded_rows.contains(idx));
-
-                            if expansion_changed {
-                                self.table_state.expanded_rows.clear();
-                                self.table_state
-                                    .expanded_rows
-                                    .extend(expanded_nodes_set.iter());
-                            }
                         }
                     }
                     VisMode::Plots => {
@@ -3244,12 +2392,10 @@ impl GuiApp {
                                 } else {
                                     let mut selected_nodes_set: HashSet<u32> =
                                         self.table_state.selected_rows.iter().collect();
-                                    let mut expanded_nodes_set: HashSet<u32> =
-                                        self.table_state.expanded_rows.iter().collect();
 
                                     let mut context = stats::StatContext {
                                         selected_nodes: &mut selected_nodes_set,
-                                        expanded_nodes: &mut expanded_nodes_set,
+                                        expanded_nodes: &mut self.table_state.expanded_rows,
                                         scroll_to_selected: &mut self.scroll_to_selected,
                                         deduplicator_results: Some(&self.deduplicator_results),
                                     };
@@ -3291,20 +2437,6 @@ impl GuiApp {
                                             .selected_rows
                                             .extend(selected_nodes_set.iter());
                                     }
-
-                                    // Content-Aware Sync (Expansions)
-                                    let expansion_changed = expanded_nodes_set.len()
-                                        != self.table_state.expanded_rows.len() as usize
-                                        || expanded_nodes_set.iter().any(|&idx| {
-                                            !self.table_state.expanded_rows.contains(idx)
-                                        });
-
-                                    if expansion_changed {
-                                        self.table_state.expanded_rows.clear();
-                                        self.table_state
-                                            .expanded_rows
-                                            .extend(expanded_nodes_set.iter());
-                                    }
                                 }
                             });
                     }
@@ -3326,9 +2458,12 @@ impl GuiApp {
         &mut self,
         ui: &mut egui::Ui,
         snapshot: &FileArenaSnapshot,
+        scale: f32,
     ) {
+        // The row's height, to be level with what is beside it
+        ui.spacing_mut().interact_size.y = chrome::CONTROL_HEIGHT * scale;
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
+            ui.spacing_mut().item_spacing.x = 4.0 * scale;
             let provider =
                 crate::gui::explorer::TableProviderWrapper::new(snapshot, self.time_format.clone());
 
@@ -3338,24 +2473,37 @@ impl GuiApp {
                 &mut self.table_state,
                 false,
                 |ui, op, enabled, reason, _| {
-                    render_custom_op_button(ui, op.icon(), op.name().as_ref(), enabled, reason)
+                    let name = op.name();
+                    render_custom_op_button_scaled(ui, op.icon(), &name, enabled, reason, scale)
                 },
             );
         });
     }
 }
 
-fn get_op_hover_color(op_name: &str) -> egui::Color32 {
-    match op_name {
-        "Up One Level" => egui::Color32::from_rgb(59, 130, 246), // Blue
-        "Refresh Entire Scan" => egui::Color32::from_rgb(16, 185, 129), // Emerald Green
-        "Refresh Directory" => egui::Color32::from_rgb(34, 197, 94), // Green
-        "Open in File Manager" => egui::Color32::from_rgb(245, 158, 11), // Orange/Amber
-        "Open Terminal Here" => egui::Color32::from_rgb(6, 182, 212), // Cyan/Teal
-        "Copy Path" | "Copy Name" => egui::Color32::from_rgb(139, 92, 246), // Purple
-        "Move to Trash" => egui::Color32::from_rgb(234, 179, 8), // Yellow/Orange
-        "Permanently Delete" => egui::Color32::from_rgb(239, 68, 68), // Red
-        _ => egui::Color32::from_rgb(96, 165, 250),              // Default light blue
+/// An operation's color, by its icon: its name is another one in every language.
+fn get_op_hover_color(icon: &str) -> egui::Color32 {
+    match icon {
+        "⏶" => egui::Color32::from_rgb(59, 130, 246), // Up one level: blue
+        "🔁" => egui::Color32::from_rgb(16, 185, 129), // Refresh the scan: emerald
+        "🔄" => egui::Color32::from_rgb(34, 197, 94), // Refresh a folder: green
+        "🗁" => egui::Color32::from_rgb(245, 158, 11), // File manager: amber
+        "💻" => egui::Color32::from_rgb(6, 182, 212), // Terminal: cyan
+        "📎" | "🏷" | "📋" => egui::Color32::from_rgb(139, 92, 246), // Copy: violet
+        "♻" => egui::Color32::from_rgb(245, 185, 66), // Trash: amber
+        "🗑" => egui::Color32::from_rgb(248, 113, 113), // Delete: red
+        _ => egui::Color32::from_rgb(96, 165, 250),   // Light blue
+    }
+}
+
+/// Reports what an operation couldn't do, and whether elevated privileges would help.
+fn toast_failures(message: &str, failures: &[(String, String, bool)]) {
+    let denied = failures.iter().filter(|(_, _, denied)| *denied).count();
+    if denied == 0 {
+        crate::gui::toast_error(message);
+    } else {
+        let denied = t!("toast-permission-denied", { "count" => denied });
+        crate::gui::toast_error(format!("{message}\n{denied}"));
     }
 }
 
@@ -3369,12 +2517,122 @@ fn render_custom_op_button(
     render_custom_op_button_scaled(ui, icon, name, enabled, reason, 1.0)
 }
 
-/// [`render_custom_op_button`] at a fraction of its default size: both the
-/// icon glyph and the button frame/padding scale together, so the rendered
-/// height shrinks proportionally (the default toolbar-sized button is ~26px
-/// tall, which overflows compact table rows). Used by the cleanup tab's
-/// per-row action cells; `scale = 1.0` reproduces the toolbar rendering
-/// exactly.
+/// A button filled with the accent: the main action of a window or a dialog.
+pub(crate) fn accent_button(
+    ui: &mut egui::Ui,
+    label: impl Into<egui::WidgetText>,
+    min_size: egui::Vec2,
+) -> egui::Response {
+    let (fill, hover, text) = if theme::get_current_theme() == theme::AppTheme::HighContrast {
+        (
+            theme::get_accent(),
+            theme::COLOR_WHITE,
+            egui::Color32::BLACK,
+        )
+    } else {
+        (theme::ACCENT, theme::ACCENT_HOVER, theme::ON_ACCENT)
+    };
+    ui.scope(|ui| {
+        let visuals = &mut ui.style_mut().visuals;
+        visuals.button_frame = true;
+        for (widget, fill) in [
+            (&mut visuals.widgets.inactive, fill),
+            (&mut visuals.widgets.hovered, hover),
+            (&mut visuals.widgets.active, fill),
+        ] {
+            widget.weak_bg_fill = fill;
+            widget.bg_stroke = egui::Stroke::NONE;
+            widget.fg_stroke = egui::Stroke::new(1.0, text);
+        }
+        ui.add(egui::Button::new(label.into()).min_size(min_size))
+    })
+    .inner
+}
+
+/// The logo with its lettering, whose "Dir" is white on dark themes and dark on light ones.
+pub(crate) fn logo_image() -> egui::ImageSource<'static> {
+    if theme::get_current_theme() == theme::AppTheme::Light {
+        egui::include_image!("../../assets/img/logo-nosubtext-light.png")
+    } else {
+        egui::include_image!("../../assets/img/logo-nosubtext-transparent.png")
+    }
+}
+
+/// An operation as a menu entry: its icon in a column of its own, then its name.
+pub(crate) fn menu_op_button(icon: &str, name: &str) -> egui::Button<'static> {
+    use egui::AtomExt as _;
+
+    egui::Button::new((
+        egui::RichText::new(icon).atom_size(egui::vec2(18.0, 14.0)),
+        name.to_owned(),
+    ))
+}
+
+/// Whether a visualizer needs the scanned files themselves, which the web version can't reach.
+const fn needs_files(mode: VisMode) -> bool {
+    matches!(
+        mode,
+        VisMode::Deduplicator | VisMode::Docker | VisMode::Cleanup
+    )
+}
+
+/// The visualizers on offer, with their tabs' labels, from the left.
+fn visualizer_tabs() -> Vec<(VisMode, std::borrow::Cow<'static, str>)> {
+    let mut tabs = vec![
+        (VisMode::Treemap, t!("vis-mode-treemap")),
+        (VisMode::Plots, t!("vis-mode-plots")),
+        (VisMode::Deduplicator, t!("vis-mode-deduplicator")),
+        (VisMode::Docker, t!("vis-mode-docker")),
+        (VisMode::Cleanup, t!("vis-mode-cleanup")),
+    ];
+    tabs.retain(|&(mode, _)| crate::IS_NATIVE || !crate::HIDE_NA_UI || !needs_files(mode));
+    tabs
+}
+
+/// The width of `text` in the body font.
+fn text_width(ui: &egui::Ui, text: &str) -> f32 {
+    text_width_in(ui, text, egui::TextStyle::Body.resolve(ui.style()))
+}
+
+/// What a table's header needs beside its title, for the sort arrow and the menu's button.
+const HEADER_CONTROLS_WIDTH: f32 = 40.0;
+
+/// A table's id, which its column widths are kept under: each language needs its own.
+fn table_id(name: &str) -> String {
+    format!("{name}/{}", fluent_zero::get_lang().key())
+}
+
+/// Widens the columns whose titles, in the language shown, wouldn't fit.
+fn fit_headers(
+    ui: &egui::Ui,
+    provider: &dyn egui_table_kit::operations::TableProvider,
+    columns: &mut [egui_table_kit::layout::Column],
+) {
+    for (index, column) in columns.iter_mut().enumerate() {
+        if let Some(title) = provider.header(index) {
+            let width = (text_width(ui, &title) + HEADER_CONTROLS_WIDTH).ceil();
+            column.current = column.current.max(width);
+            column.range.max = column.range.max.max(width);
+        }
+    }
+}
+
+/// The width of `text` in `font`.
+fn text_width_in(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER)
+        .size()
+        .x
+}
+
+/// The path of the scan's root.
+fn root_path(snapshot: &FileArenaSnapshot) -> String {
+    let name = snapshot.string_pool.get(snapshot.nodes[0].name_id);
+    crate::arena::clean_unc_path(name.unwrap_or("")).into_owned()
+}
+
+/// An operation's square button, at a fraction of the size it has in the toolbar: whole, it is too
+/// tall for the rows of a table.
 fn render_custom_op_button_scaled(
     ui: &mut egui::Ui,
     icon: &str,
@@ -3383,7 +2641,7 @@ fn render_custom_op_button_scaled(
     reason: &str,
     scale: f32,
 ) -> egui::Response {
-    let hover_color = get_op_hover_color(name);
+    let hover_color = get_op_hover_color(icon);
 
     ui.add_enabled_ui(enabled, |ui| {
         let mut response = ui
@@ -3416,59 +2674,55 @@ fn render_custom_op_button_scaled(
                     ui.style_mut().visuals.widgets.active.fg_stroke =
                         egui::Stroke::new(1.5, egui::Color32::from_rgb(235, 235, 235));
                 } else if active_theme == theme::AppTheme::Light {
-                    // Inactive (white background, strong colored icon)
-                    ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                        egui::Color32::from_rgb(255, 255, 255);
-                    ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                        egui::Stroke::new(1.0, hover_color.linear_multiply(0.4));
-                    ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                        egui::Stroke::new(1.2, hover_color);
-
-                    // Hovered (soft gray background, strong colored icon/border)
-                    ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                        egui::Color32::from_rgb(230, 230, 235);
-                    ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                        egui::Stroke::new(1.0, hover_color);
-                    ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                        egui::Stroke::new(1.2, hover_color);
-
-                    // Active (pressed)
-                    ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                        egui::Color32::from_rgb(209, 209, 214);
-                    ui.style_mut().visuals.widgets.active.bg_stroke =
-                        egui::Stroke::new(1.0, hover_color);
-                    ui.style_mut().visuals.widgets.active.fg_stroke =
-                        egui::Stroke::new(1.2, hover_color);
+                    // The theme's own outlined buttons with dark icons; the icon's color
+                    // shows on hover, as in the dark theme, and marks deleting for good.
+                    let deletes = icon == "🗑";
+                    let hover_color = if deletes {
+                        theme::get_warning_red()
+                    } else {
+                        theme::readable(hover_color)
+                    };
+                    let widgets = &mut ui.style_mut().visuals.widgets;
+                    widgets.inactive.weak_bg_fill = theme::get_bg_panel();
+                    if deletes {
+                        widgets.inactive.fg_stroke.color = hover_color;
+                    }
+                    for widget in [&mut widgets.hovered, &mut widgets.active] {
+                        widget.bg_stroke.color = hover_color;
+                        widget.fg_stroke.color = hover_color;
+                    }
                 } else {
-                    // Dark theme (original subtle styling)
-                    ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                        hover_color.linear_multiply(0.04);
-                    ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                        egui::Stroke::new(1.0f32, hover_color.linear_multiply(0.12));
-                    ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                        egui::Stroke::new(1.0f32, ui.visuals().widgets.inactive.text_color());
-
-                    // Hovered (soft fill, subtle stroke, full hover color for icon)
-                    ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                        hover_color.linear_multiply(0.12);
-                    ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                        egui::Stroke::new(1.0f32, hover_color.linear_multiply(0.4));
-                    ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                        egui::Stroke::new(1.0f32, hover_color);
-
-                    // Active (pressed)
-                    ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                        hover_color.linear_multiply(0.24);
-                    ui.style_mut().visuals.widgets.active.bg_stroke =
-                        egui::Stroke::new(1.0f32, hover_color.linear_multiply(0.6));
-                    ui.style_mut().visuals.widgets.active.fg_stroke =
-                        egui::Stroke::new(1.0f32, hover_color);
+                    // Quiet buttons; the icon's color shows on hover, and always on the two that
+                    // take files away
+                    let ink = if matches!(icon, "♻" | "🗑") {
+                        hover_color
+                    } else {
+                        ui.visuals().widgets.inactive.text_color()
+                    };
+                    let widgets = &mut ui.style_mut().visuals.widgets;
+                    widgets.inactive.weak_bg_fill = theme::get_bg_raised();
+                    widgets.inactive.bg_stroke =
+                        egui::Stroke::new(1.0, theme::get_control_border());
+                    widgets.inactive.fg_stroke.color = ink;
+                    for (widget, fill, outline) in [
+                        (&mut widgets.hovered, 0.12, 0.4),
+                        (&mut widgets.active, 0.24, 0.6),
+                    ] {
+                        widget.weak_bg_fill = hover_color.linear_multiply(fill);
+                        widget.bg_stroke =
+                            egui::Stroke::new(1.0, hover_color.linear_multiply(outline));
+                        widget.fg_stroke.color = hover_color;
+                    }
                 }
 
-                // Set button padding to make it a nice square
-                ui.spacing_mut().button_padding = egui::vec2(6.0, 4.0) * scale;
-
-                ui.button(egui::RichText::new(icon).size(15.0 * scale))
+                ui.spacing_mut().button_padding = egui::Vec2::ZERO;
+                ui.spacing_mut().interact_size = egui::Vec2::ZERO;
+                let icon = egui::RichText::new(icon).size(14.0 * scale.max(0.9));
+                ui.add(
+                    egui::Button::new(icon)
+                        .min_size(egui::Vec2::splat(chrome::CONTROL_HEIGHT * scale))
+                        .corner_radius(7.0 * scale),
+                )
             })
             .inner;
 
@@ -3598,6 +2852,29 @@ pub fn load_snapshot_from_js(bytes: &[u8], display_name: &str) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn operations_have_their_colors_in_every_language() {
+        let default = get_op_hover_color("");
+        let ops: [&dyn egui_table_kit::operations::TableOperation; 2] = [
+            &crate::gui::operations::TrashSelectedOp::new(std::sync::mpsc::channel().0),
+            &crate::gui::operations::DeleteSelectedOp::new(std::sync::mpsc::channel().0),
+        ];
+        for op in ops {
+            assert_ne!(get_op_hover_color(op.icon()), default, "{}", op.icon());
+        }
+    }
+
+    #[test]
+    fn a_tab_for_every_visualizer_a_platform_has() {
+        let modes: Vec<VisMode> = visualizer_tabs()
+            .into_iter()
+            .map(|(mode, _)| mode)
+            .collect();
+        assert_eq!(modes[..2], [VisMode::Treemap, VisMode::Plots]);
+        assert!(!needs_files(VisMode::Treemap) && !needs_files(VisMode::Plots));
+        assert!(modes[2..].iter().all(|&mode| needs_files(mode)));
+    }
+
     /// The cleanup tab's per-row action cells render the trash/delete op
     /// buttons at 0.7x because the default toolbar size (measured ~25px tall
     /// with the app font stack) overflows the table's 28px rows. This guards
@@ -3606,7 +2883,7 @@ mod tests {
     #[test]
     fn op_button_scaled_fits_cleanup_table_row() {
         let ctx = egui::Context::default();
-        crate::gui::fonts::install_fonts(&ctx);
+        crate::gui::fonts::install(&ctx);
 
         let mut heights = [0.0_f32; 2];
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -3628,6 +2905,129 @@ mod tests {
             scaled_h <= 24.0,
             "scaled op button ({scaled_h}px) must fit the 28px cleanup row with a margin"
         );
+    }
+
+    /// Opening folders must not push the treemap down: the table scrolls instead.
+    #[test]
+    fn open_folders_leave_the_table_its_height() {
+        let mut pool = crate::arena::StringPool::new();
+        let name = pool.get_or_insert(b"folder");
+        let mut nodes = Vec::new();
+        for idx in 0..40u32 {
+            let parent = (idx > 0).then_some(0);
+            let mut node = crate::arena::FileNode::new(name, parent, true, false, 0, 0);
+            node.size = if idx == 0 { 39 } else { 1 };
+            match idx {
+                0 => node.first_child = 1,
+                39 => {}
+                _ => node.next_sibling = idx + 1,
+            }
+            nodes.push(node);
+        }
+        let snapshot = FileArenaSnapshot {
+            dir_counts: Arc::new(precompute_dir_counts(&nodes)),
+            nodes: Arc::new(crate::arena::NodeStorage::Owned(nodes)),
+            string_pool: Arc::new(pool),
+            extensions: crate::extensions::ExtensionStore::default(),
+        };
+        let mut app = GuiApp::new(Arc::new(SharedState::new()), None, None, false);
+        app.shared_state.store_snapshot(snapshot.clone());
+
+        let ctx = egui::Context::default();
+        theme::setup_custom_style(&ctx, theme::ThemePreference::Dark);
+        let height = |app: &mut GuiApp| {
+            let mut panel = None;
+            for _ in 0..5 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1000.0, 500.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    let id = ui.make_persistent_id("windirstat_top_panel");
+                    app.render_windirstat_layout(ui, &snapshot);
+                    panel = egui::PanelState::load(ui.ctx(), id);
+                });
+                output.textures_delta.clear();
+            }
+            panel.map(|panel| panel.outer_rect.height())
+        };
+
+        app.root_closed = true;
+        app.table_state.expanded_rows.clear();
+        let closed = height(&mut app);
+        assert_eq!(app.table_state.active_rows, [0]);
+        app.collapse_all(); // which leaves the root open
+        let open = height(&mut app);
+        assert_eq!(app.table_state.active_rows.len(), 40);
+        assert!(open.is_some_and(|height| height < 250.0), "{open:?}");
+        assert_eq!(open, closed);
+    }
+
+    /// Table headers in every language, sorted by and under the pointer, when they have the
+    /// least room.
+    #[test]
+    fn table_headers_fit_in_every_language() {
+        use egui_table_kit::header::{HeaderControls, HeaderMenuAnchor};
+
+        let ctx = egui::Context::default();
+        fonts::install(&ctx);
+        let is_header = |key: &&str| key.contains("-hdr-");
+        for locale in Locale::iter() {
+            let titles: Vec<&str> = crate::CACHE
+                .get(locale.as_str())
+                .iter()
+                .flat_map(|messages| messages.entries())
+                .filter(|(key, _)| is_header(key))
+                .filter_map(|(_, message)| match message {
+                    fluent_zero::CacheEntry::Static(title) => Some(*title),
+                    fluent_zero::CacheEntry::Dynamic => None,
+                })
+                .collect();
+            assert!(titles.len() > 20, "{locale}: {}", titles.len());
+            for title in titles {
+                for halign in [egui::Align::Min, egui::Align::Max] {
+                    let input = egui::RawInput {
+                        events: vec![egui::Event::PointerMoved(egui::pos2(20.0, 14.0))],
+                        ..Default::default()
+                    };
+                    let show = || {
+                        ctx.run_ui(input.clone(), |ui| {
+                            let width = text_width(ui, title) + HEADER_CONTROLS_WIDTH;
+                            let cell = egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(width.ceil(), 28.0),
+                            );
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(cell), |ui| {
+                                let _ = egui_table_kit::header::show_header_cell_with_controls(
+                                    ui,
+                                    title,
+                                    &Some(true),
+                                    &egui_table_kit::header::ColResponse::default(),
+                                    &[],
+                                    &[],
+                                    HeaderMenuAnchor::Cursor,
+                                    Some(egui::Align::Center),
+                                    HeaderControls::ALL.with_halign(halign),
+                                );
+                            });
+                        })
+                    };
+                    show().textures_delta.clear(); // where the pointer is
+                    let mut output = show();
+                    output.textures_delta.clear();
+                    let whole = output.shapes.iter().any(|shape| match &shape.shape {
+                        egui::Shape::Text(text) => {
+                            text.galley.text() == title && !text.galley.elided
+                        }
+                        _ => false,
+                    });
+                    assert!(whole, "{locale}: {title} is cut off");
+                }
+            }
+        }
     }
 
     /// Every [`Locale`] must name a bundled `assets/locales/<tag>/main.ftl`, or

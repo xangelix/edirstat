@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use egui_plot::BoxSpread;
+use fluent_zero::t;
 
 use crate::arena::FileArenaSnapshot;
 
@@ -47,7 +48,7 @@ impl super::StatsChart for ExtensionBoxplotChart {
             }
             if let Some(name) = snapshot.string_pool.get(node.name_id) {
                 let ext = std::path::Path::new(name).extension().map_or_else(
-                    || "(no extension)".to_string(),
+                    || crate::arena::NO_EXTENSION.to_owned(),
                     |s| s.to_string_lossy().to_ascii_lowercase(),
                 );
                 if node.size > 0 {
@@ -109,9 +110,7 @@ impl super::StatComponent for ExtensionBoxplotChart {
 
         if self.computed_spreads.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label(
-                    "Not enough file data in any single extension category to generate box plots.",
-                );
+                ui.label(t!("plot-box-too-few"));
             });
             return;
         }
@@ -165,21 +164,21 @@ impl super::StatComponent for ExtensionBoxplotChart {
 
         let x_axes = vec![
             egui_plot::AxisHints::new_x()
-                .label("Top Extensions (by file count)")
+                .label(t!("plot-axis-top-extensions"))
                 .formatter(x_formatter),
         ];
         let y_axes = vec![
             egui_plot::AxisHints::new_y()
-                .label("File Size Distribution")
+                .label(t!("plot-axis-size"))
                 .formatter(y_formatter),
         ];
 
         let plot = egui_plot::Plot::new("boxplot_plot")
+            .grid_color(crate::colors::get_plot_grid(ui.visuals()))
             .height(ui.available_height() - 10.0)
             .custom_x_axes(x_axes)
             .custom_y_axes(y_axes)
             .x_grid_spacer(x_grid)
-            .legend(egui_plot::Legend::default().position(egui_plot::Corner::RightTop))
             .allow_zoom(false)
             .allow_drag(false)
             .allow_scroll(false);
@@ -189,10 +188,10 @@ impl super::StatComponent for ExtensionBoxplotChart {
                 #[allow(clippy::cast_precision_loss)]
                 let index = i as f64;
 
-                let elem =
-                    egui_plot::BoxElem::new(index, spread.clone()).name(format!(".{ext} sizes"));
+                let elem = egui_plot::BoxElem::new(index, spread.clone())
+                    .name(crate::gui::extensions::dotted_extension(ext));
                 let box_plot = egui_plot::BoxPlot::new(ext.clone(), vec![elem])
-                    .color(crate::colors::get_color_for_extension(ext));
+                    .color(crate::colors::get_plot_color_for_extension(ext));
                 plot_ui.box_plot(box_plot);
             }
         });

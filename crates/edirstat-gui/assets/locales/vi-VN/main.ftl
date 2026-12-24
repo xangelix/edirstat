@@ -4,9 +4,9 @@ view = Xem
 help = Trợ giúp
 
 # Menu Bar Actions
-new-scan = 📁 Quét mới
+new-scan = 🔍 Quét mới
 save-snapshot = 💾 Lưu bản chụp nhanh
-load-snapshot = 📖 Mở bản chụp nhanh
+load-snapshot = 📂 Mở bản chụp nhanh
 
 # Menu Bar Status
 idle = Rảnh
@@ -15,7 +15,9 @@ idle = Rảnh
 monospace-paths = 🅰 Đường dẫn đơn cách
 highlight-duplicates = ✨ Tô sáng tệp trùng lặp
 treemap-borders = 🔳 Viền treemap
-treemap-style =  Kiểu treemap
+treemap-style =  Kiểu treemap
+treemap-classic = Cổ điển
+treemap-style-flat = Phẳng
 treemap-style-vertical = Chuyển màu dọc
 treemap-style-offset-vertical = Chuyển màu dọc lệch
 treemap-style-diagonal = Chuyển màu chéo
@@ -27,26 +29,25 @@ language = 💬 Ngôn ngữ
 layout-mode = Chế độ bố cục:
 classic-layout = Bố cục cổ điển
 windirstat-layout = Bố cục WinDirStat
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Biểu đồ
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Biểu đồ
 select-plot-label = Chọn biểu đồ:
 vis-mode-deduplicator = 👥 Trình tìm tệp trùng lặp
-search-filter-label = 🔍 Lọc:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Hiện bảng bên trái (F9)
-   *[false] ◀ Ẩn bảng bên trái (F9)
+    [true] ▶ Hiện bảng bên trái
+   *[false] ◀ Ẩn bảng bên trái
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Hiện bảng bên phải (F11)
-       *[false] ▶ Hiện bảng phần mở rộng (F11)
+        [true] ◀ Hiện bảng bên phải
+       *[false] ▶ Hiện bảng phần mở rộng
     }
    *[false] { $is_classic ->
-        [true] ▶ Ẩn bảng bên phải (F11)
-       *[false] ◀ Ẩn bảng phần mở rộng (F11)
+        [true] ▶ Ẩn bảng bên phải
+       *[false] ◀ Ẩn bảng phần mở rộng
     }
 }
 
@@ -56,22 +57,19 @@ web-not-available = Tính năng không khả dụng trong phiên bản web
 
 # Status Indicators
 scanning-disk = Đang quét đĩa...
-scan-complete = Quét hoàn tất
+scan-complete = ✓ Quét hoàn tất
 scan-cancelled = Đã hủy quét
-path-label = Đường dẫn: { $path }
 worker-threads = ⚡ { $count } luồng làm việc
 worker-threads-hover = Số nhân CPU song song, theo cơ chế work-stealing, được cấp phát cho việc duyệt thư mục.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Thư mục: { $count }
-files-count = 📄 Tệp: { $count }
-total-size = 💾 Tổng dung lượng: { $size }
-elapsed-time = ⏱ Thời gian: { $time }
-scan-speed = ⚡ Tốc độ: { $speed }/s
+directories-count = Thư mục: { $count }
+files-count = Tệp: { $count }
+total-size = { $size }
+elapsed-time = Thời gian: { $time }
+scan-speed = Tốc độ: { $speed }/s
 
 # Selection Info
-selection-path = Lựa chọn: { $path }
-selection-items = Lựa chọn: { $count } mục
 
 # Plot Types
 plot-size-distribution = 📊 Phân bố kích thước tệp
@@ -130,7 +128,6 @@ dedup-phase-finished = Hoàn tất trong { $duration }! Tìm thấy { $count } n
 dedup-scan-cancelled-with-error = Quá trình quét đã bị hủy: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Tên tệp
 dedup-hdr-directory = Thư mục cha
 dedup-hdr-size = Kích thước
@@ -140,19 +137,13 @@ dedup-hdr-modified = Ngày sửa đổi
 dedup-copies-selected = (đã chọn { $count } bản sao)
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Chi tiết
 explorer-deselect-hover = Bỏ chọn các mục
-explorer-deselect-single-hover = Bỏ chọn mục
 explorer-selected-items-count = { $count } mục đã chọn
-explorer-total-size = Tổng dung lượng: { $size }
-explorer-files = Tệp: { $count }
-explorer-directories = Thư mục: { $count }
 explorer-actions-title = Hành động
 explorer-actions-operations = Thao tác:
 explorer-action-refresh-hover = Làm mới tất cả các cây thư mục con đã chọn
 explorer-grid-type = Loại:
 explorer-grid-size = Kích thước:
-explorer-grid-bytes = Byte:
 explorer-grid-items = Mục:
 explorer-grid-files = Tệp:
 explorer-grid-subdirs = Thư mục con:
@@ -177,8 +168,8 @@ explorer-action-refresh-directory = 🔄 Làm mới thư mục
 
 # Explorer Empty State
 explorer-empty-state = Nhấp 'Quét mới' để khám phá dung lượng đĩa.
+explorer-no-matches = Không có tên nào khớp với “{ $query }”.
 choose-an-option = Chọn một tùy chọn
-web-viewer = Trình xem web
 load-demo = 👁 Tải bản chụp nhanh minh họa mẫu
 placeholder-treemap = Hệ thống tệp đã quét sẽ được trực quan hóa dưới dạng treemap tại đây.
 placeholder-plots = Hệ thống tệp đã quét sẽ được vẽ biểu đồ tại đây.
@@ -191,7 +182,7 @@ zoom-up-level = ⏶ Đi lên một cấp
 zoom-empty-dir = Thư mục trống
 
 # --- Extensions Panel ---
-extensions-header = 📂 Phần mở rộng
+extensions-header = Phần mở rộng
 extensions-empty = Chưa thu thập được thống kê nào.
 extensions-hover-files = Tệp: { $count }
 
@@ -207,6 +198,8 @@ op-copy-path = Sao chép đường dẫn
 op-copy-name = Sao chép tên
 op-move-trash = Chuyển vào Thùng Rác
 op-permanently-delete = Xóa vĩnh viễn
+operation-one = Trước tiên hãy chọn đúng một mục
+operation-at-least-one = Trước tiên hãy chọn ít nhất một mục
 
 # Toast Notifications
 toast-already-root = Đã ở cấp gốc
@@ -225,7 +218,7 @@ toast-copied-names = Đã sao chép { $count } tên vào clipboard
 
 # --- Modals ---
 modal-remember-confirmation = Ghi nhớ xác nhận cho tất cả các tệp và thư mục trong tương lai
-modal-process-multiple = Bạn sắp xử lý { $count } tệp/mục trùng lặp:
+modal-process-multiple = Bạn sắp xử lý { $count } tệp/mục:
 modal-process-single = Bạn sắp xử lý đường dẫn sau:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ CẢNH BÁO XÓA VĨNH VIỄN
@@ -499,23 +492,93 @@ badge-docker-vm = Đĩa ảo Docker
 badge-docker-area = Lưu trữ Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 Dọn dẹp
+cleanup-desc = Các thư mục quen thuộc trong lần quét này có thể thu hồi dung lượng: tệp biên dịch và bộ nhớ đệm bạn có thể chuyển vào Thùng Rác, cùng bộ nhớ đệm hệ thống nên dọn bằng công cụ riêng của chúng.
+cleanup-summary = { $count } vị trí có thể giải phóng { $size }
+cleanup-regenerable-total = { $size } thu hồi được ngay
+cleanup-tool-total = { $size } nên dọn bằng công cụ hệ thống
+cleanup-tier-regenerable = Tạo lại được
+cleanup-tier-tool = Công cụ hệ thống
+cleanup-empty = Không có mục quen thuộc nào cần dọn trong lần quét này.
+cleanup-analyzing = Đang tìm mục cần dọn trong lần quét...
+cleanup-run-command = Chạy trong Terminal:
+cleanup-copy = Sao chép
+cleanup-copied = Đã sao chép lệnh vào bộ nhớ tạm.
+cleanup-age-days = { $days } ngày
+cleanup-age-fresh = Gần đây
+cleanup-toast = 🗑 Tìm thấy { $size } có thể thu hồi — mở thẻ Dọn dẹp để xem.
+cleanup-hdr-tier = Loại
+cleanup-hdr-title = Mục
+cleanup-hdr-path = Vị trí
+cleanup-hdr-age = Tuổi
+cleanup-hdr-action = Thao tác
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Đã mở bản chụp nhanh: { $name }
+toast-snapshot-saved = Đã lưu bản chụp nhanh: { $name }
+toast-snapshot-load-failed = Không thể mở bản chụp nhanh: { $error }
+toast-snapshot-save-failed = Không thể lưu bản chụp nhanh: { $error }
+toast-trashed = Đã chuyển vào Thùng Rác: { $count }
+toast-trash-failed = Không thể chuyển vào Thùng Rác: { $count }
+toast-deleted = Đã xóa vĩnh viễn: { $count }
+toast-delete-failed = Không thể xóa: { $count }
+toast-hardlinked = Đã thay bằng liên kết cứng: { $count }
+toast-softlinked = Đã thay bằng liên kết mềm: { $count }
+toast-link-failed = Không thể thay bằng liên kết: { $count }
+toast-permission-denied = Bị từ chối quyền: { $count }. Hãy thử chạy với quyền cao hơn.
+file-dialog-all = Tất cả tệp
+file-dialog-compressed = Bản chụp nhanh đã nén
+file-dialog-plain = Bản chụp nhanh không nén
+modal-about-privacy = Chính sách quyền riêng tư
+extensions-none = (không có phần mở rộng)
+plot-no-files = Không có dữ liệu tệp để vẽ.
+plot-folder-empty = Thư mục đã chọn không có gì để vẽ.
+plot-folder = Thư mục: { $name }
+plot-other = Khác
+plot-axis-children = Nội dung thư mục
+plot-axis-cumulative = Kích thước tích lũy
+plot-waste-no-scan = Chưa có dữ liệu về tệp trùng lặp. Hãy quét bằng Trình tìm tệp trùng lặp trước.
+plot-waste-none = Không có tệp trùng lặp nào gây lãng phí dung lượng ở đây.
+plot-waste-total = Tổng dung lượng lãng phí:
+plot-axis-extension = Phần mở rộng tệp
+plot-axis-wasted = Dung lượng lãng phí
+plot-box-too-few = Không có phần mở rộng nào đủ tệp để vẽ biểu đồ hộp.
+plot-axis-top-extensions = Phần mở rộng phổ biến nhất
+plot-axis-size = Kích thước tệp
+plot-axis-size-range = Khoảng kích thước tệp
+plot-axis-count = Số tệp
+plot-axis-age = Số ngày từ lần thay đổi cuối
+plot-axis-space = Dung lượng đĩa
+plot-axis-modified = Tệp đã sửa đổi
+plot-time-empty = Không có thời gian sửa đổi để vẽ.
+plot-time-hint = Hai dòng thời gian thu phóng và cuộn cùng nhau.
+plot-top-files = 5.000 tệp lớn nhất
+cleanup-what-cache = Bộ nhớ đệm { $name }
+cleanup-what-rust = Tệp biên dịch Rust
+cleanup-what-node = Gói Node.js
+cleanup-what-venv = Môi trường ảo Python
+cleanup-what-thumbnails = Hình thu nhỏ
+cleanup-what-journal = Nhật ký systemd
+cleanup-hint-command = Khôi phục bằng `{ $command }`.
+cleanup-hint-download = Tải lại khi cần.
+cleanup-hint-rebuild = Tạo lại khi cần.
+cleanup-hint-venv = Tạo lại từ các yêu cầu của dự án.
+cleanup-hint-packages = Gỡ các gói không còn được cài đặt.
+cleanup-hint-journal = Giữ lại 100 MB mới nhất.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Lọc tệp và thư mục
+color-by = Tô màu theo
+color-by-type = Loại
+color-by-age = Tuổi
+color-by-folder = Thư mục
+extensions-other = Mọi thứ khác
+details-bytes = { $count } byte
+details-share = { $share } của lần quét này
+status-selected = Đã chọn { $size }
+age-month = Dưới 1 tháng
+age-half-year = 1–6 tháng
+age-year = 6–12 tháng
+age-two-years = 1–2 năm
+age-older = Trên 2 năm
+age-unknown = Không có ngày

@@ -4,9 +4,9 @@ view = ভিউ
 help = সহায়তা
 
 # Menu Bar Actions
-new-scan = 📁 নতুন স্ক্যান
+new-scan = 🔍 নতুন স্ক্যান
 save-snapshot = 💾 স্ন্যাপশট সংরক্ষণ করুন
-load-snapshot = 📖 স্ন্যাপশট লোড করুন
+load-snapshot = 📂 স্ন্যাপশট লোড করুন
 
 # Menu Bar Status
 idle = নিষ্ক্রিয়
@@ -15,7 +15,9 @@ idle = নিষ্ক্রিয়
 monospace-paths = 🅰 মোনোস্পেস পাথ
 highlight-duplicates = ✨ ডুপ্লিকেট হাইলাইট করুন
 treemap-borders = 🔳 ট্রিম্যাপ বর্ডার
-treemap-style =  ট্রিম্যাপ স্টাইল
+treemap-style =  ট্রিম্যাপ স্টাইল
+treemap-classic = ক্লাসিক
+treemap-style-flat = সমতল
 treemap-style-vertical = উল্লম্ব গ্রেডিয়েন্ট
 treemap-style-offset-vertical = অফসেট উল্লম্ব গ্রেডিয়েন্ট
 treemap-style-diagonal = তির্যক গ্রেডিয়েন্ট
@@ -27,26 +29,25 @@ language = 💬 ভাষা
 layout-mode = লেআউট মোড:
 classic-layout = ক্লাসিক লেআউট
 windirstat-layout = WinDirStat লেআউট
-vis-mode-treemap = 📊 ট্রিম্যাপ
-vis-mode-plots = 📈 প্লট
+vis-mode-treemap = 🔲 ট্রিম্যাপ
+vis-mode-plots = 📊 প্লট
 select-plot-label = প্লট নির্বাচন করুন:
 vis-mode-deduplicator = 👥 ডুপ্লিকেট ফাইল অনুসন্ধানকারী
-search-filter-label = 🔍 ফিল্টার:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ বাম প্যানেল দেখান (F9)
-   *[false] ◀ বাম প্যানেল লুকান (F9)
+    [true] ▶ বাম প্যানেল দেখান
+   *[false] ◀ বাম প্যানেল লুকান
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ ডান প্যানেল দেখান (F11)
-       *[false] ▶ এক্সটেনশন প্যানেল দেখান (F11)
+        [true] ◀ ডান প্যানেল দেখান
+       *[false] ▶ এক্সটেনশন প্যানেল দেখান
     }
    *[false] { $is_classic ->
-        [true] ▶ ডান প্যানেল লুকান (F11)
-       *[false] ◀ এক্সটেনশন প্যানেল লুকান (F11)
+        [true] ▶ ডান প্যানেল লুকান
+       *[false] ◀ এক্সটেনশন প্যানেল লুকান
     }
 }
 
@@ -56,25 +57,19 @@ web-not-available = ওয়েব সংস্করণে এই ফিচা
 
 # Status Indicators
 scanning-disk = ডিস্ক স্ক্যান করা হচ্ছে...
-scan-complete = স্ক্যান সম্পন্ন
+scan-complete = ✓ স্ক্যান সম্পন্ন
 scan-cancelled = স্ক্যান বাতিল করা হয়েছে
-path-label = পাথ: { $path }
 worker-threads = ⚡ { $count } ওয়ার্কার থ্রেড
 worker-threads-hover = ডিরেক্টরি ট্রাভার্সালের জন্য বরাদ্দ করা সমান্তরাল, ওয়ার্ক-স্টিলিং CPU কোরের সংখ্যা।
 
 # Stats Panel (Bottom)
-directories-count = 📁 ডিরেক্টরি: { $count }
-files-count = 📄 ফাইল: { $count }
-total-size = 💾 মোট আকার: { $size }
-elapsed-time = ⏱ সময়: { $time }
-scan-speed = ⚡ গতি: { $speed }/s
+directories-count = ডিরেক্টরি: { $count }
+files-count = ফাইল: { $count }
+total-size = { $size }
+elapsed-time = সময়: { $time }
+scan-speed = গতি: { $speed }/s
 
 # Selection Info
-selection-path = নির্বাচন: { $path }
-selection-items = নির্বাচন: { $count ->
-    [one] 1টি আইটেম
-   *[other] { $count }টি আইটেম
-}
 
 # Plot Types
 plot-size-distribution = 📊 ফাইলের আকারের বণ্টন
@@ -136,7 +131,6 @@ dedup-phase-finished = { $duration } সময়ে সম্পন্ন! { $c
 dedup-scan-cancelled-with-error = স্ক্যান বাতিল করা হয়েছে: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = ফাইলের নাম
 dedup-hdr-directory = প্যারেন্ট ডিরেক্টরি
 dedup-hdr-size = আকার
@@ -149,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ বিবরণ
 explorer-deselect-hover = আইটেমগুলোর নির্বাচন বাতিল করুন
-explorer-deselect-single-hover = আইটেমের নির্বাচন বাতিল করুন
 explorer-selected-items-count = { $count ->
     [one] 1টি আইটেম নির্বাচিত
    *[other] { $count }টি আইটেম নির্বাচিত
 }
-explorer-total-size = মোট আকার: { $size }
-explorer-files = ফাইল: { $count }
-explorer-directories = ডিরেক্টরি: { $count }
 explorer-actions-title = অ্যাকশন
 explorer-actions-operations = অপারেশন:
 explorer-action-refresh-hover = নির্বাচিত সব ডিরেক্টরি সাবট্রি রিফ্রেশ করুন
 explorer-grid-type = ধরন:
 explorer-grid-size = আকার:
-explorer-grid-bytes = বাইট:
 explorer-grid-items = আইটেম:
 explorer-grid-files = ফাইল:
 explorer-grid-subdirs = সাবডিরেক্টরি:
@@ -189,8 +177,8 @@ explorer-action-refresh-directory = 🔄 ডিরেক্টরি রিফ�
 
 # Explorer Empty State
 explorer-empty-state = ডিস্কের ব্যবহার দেখতে 'নতুন স্ক্যান'-এ ক্লিক করুন।
+explorer-no-matches = “{ $query }” এর সাথে কোনো নাম মেলে না।
 choose-an-option = একটি অপশন বেছে নিন
-web-viewer = ওয়েব ভিউয়ার
 load-demo = 👁 নমুনা ডেমো স্ন্যাপশট লোড করুন
 placeholder-treemap = স্ক্যান করা ফাইলসিস্টেম এখানে ট্রিম্যাপ হিসেবে দেখানো হবে।
 placeholder-plots = স্ক্যান করা ফাইলসিস্টেম এখানে প্লট করা হবে।
@@ -203,7 +191,7 @@ zoom-up-level = ⏶ এক স্তর উপরে যান
 zoom-empty-dir = ডিরেক্টরি খালি
 
 # --- Extensions Panel ---
-extensions-header = 📂 এক্সটেনশন
+extensions-header = এক্সটেনশন
 extensions-empty = এখনও কোনো পরিসংখ্যান সংগৃহীত হয়নি।
 extensions-hover-files = ফাইল: { $count }
 
@@ -219,6 +207,8 @@ op-copy-path = পাথ কপি করুন
 op-copy-name = নাম কপি করুন
 op-move-trash = ট্র্যাশে সরান
 op-permanently-delete = স্থায়ীভাবে মুছে ফেলুন
+operation-one = প্রথমে শুধু একটি আইটেম নির্বাচন করুন
+operation-at-least-one = প্রথমে অন্তত একটি আইটেম নির্বাচন করুন
 
 # Toast Notifications
 toast-already-root = ইতিমধ্যে রুট স্তরে আছেন
@@ -243,7 +233,7 @@ toast-copied-names = ক্লিপবোর্ডে { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = ভবিষ্যতের সব ফাইল ও ডিরেক্টরির জন্য নিশ্চিতকরণ মনে রাখুন
-modal-process-multiple = আপনি { $count }টি ডুপ্লিকেট ফাইল/আইটেম প্রসেস করতে চলেছেন:
+modal-process-multiple = আপনি { $count }টি ফাইল/আইটেম প্রসেস করতে চলেছেন:
 modal-process-single = আপনি নিচের পাথটি প্রসেস করতে চলেছেন:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ স্থায়ী মুছে ফেলার সতর্কতা
@@ -421,9 +411,9 @@ docker-desc = লোকাল Docker ইনস্টলেশনের ডিস
 docker-no-install = এই মেশিনে Docker ইনস্টলেশন পাওয়া যায়নি।
 docker-env-roots-title = ডেটা ডিরেক্টরি
 docker-env-vmdisks-title = ভার্চুয়াল মেশিন ডিস্ক
-docker-env-socket = Daemon socket:
-docker-env-roots-header = Data Roots ({ $count })
-docker-env-vmdisks-header = Virtual Machine Disks ({ $count })
+docker-env-socket = ডেমন সকেট:
+docker-env-roots-header = ডেটা রুট ({ $count })
+docker-env-vmdisks-header = ভার্চুয়াল মেশিন ডিস্ক ({ $count })
 docker-kind-overlay2 = overlay2
 docker-kind-containerd = containerd (ইমেজ স্টোর)
 docker-kind-unknown = অজানা লেআউট
@@ -441,7 +431,7 @@ docker-not-readable = ❌ অপঠনযোগ্য
 docker-vm-size = { $apparent } আপাত, ডিস্কে { $allocated } বরাদ্দ
 docker-vm-note = 💽 Docker Desktop এর সব ডেটা উপরের VM ডিস্কের ভিতরে রাখে; হোস্ট থেকে বিষয়বস্তু শনাক্ত করা যায় না।
 docker-needs-elevated = ⚠ একটি Docker ডেটা ডিরেক্টরি পাওয়া গেছে কিন্তু তা পঠনযোগ্য নয়। এটি বিশ্লেষণ করতে উন্নত অনুমতি (sudo বা অ্যাডমিন) সহ eDirStat চালান।
-docker-unsupported-layout = This Docker data root uses a storage layout eDirStat cannot analyze yet (overlay2 only for now).
+docker-unsupported-layout = এই Docker ডেটা রুট এমন স্টোরেজ বিন্যাস ব্যবহার করে যা eDirStat এখনও বিশ্লেষণ করতে পারে না (আপাতত শুধু overlay2)।
 docker-analyze = ⚡ বিশ্লেষণ
 docker-analyzing = Docker ডেটা ডিরেক্টরি বিশ্লেষণ হচ্ছে...
 docker-error = Docker ইনভেন্টরি ব্যর্থ: { $error }
@@ -450,7 +440,7 @@ docker-lbl-shared = ভাগ করা লেয়ার
 docker-lbl-unique = অনন্য ইমেজ ডেটা
 docker-lbl-containers = কন্টেইনার RW
 docker-lbl-volumes = ভলিউম
-docker-lbl-build-cache = Build Cache
+docker-lbl-build-cache = বিল্ড ক্যাশ
 docker-lbl-logs = কন্টেইনার লগ
 docker-lbl-reclaimable = পুনরুদ্ধারযোগ্য
 docker-section-images = ইমেজ
@@ -468,72 +458,142 @@ docker-warn-large-log = '{ $container }' কন্টেইনারের ব�
 docker-warn-unref-layer = { $cache_id } লেয়ারটি কোনো ইমেজ দ্বারা রেফারেন্স করা হয় না ({ $size } পুনরুদ্ধারযোগ্য)।
 docker-warn-root-unreadable = ডেটা ডিরেক্টরি { $path } পঠনযোগ্য নয় (উন্নত অনুমতি প্রয়োজন)।
 docker-warn-metadata = মেটাডেটা সমস্যা: { $detail }
-docker-warn-containerd-partial = The containerd image store is in use: images and layers cannot be attributed from disk (Docker API support is planned), so this inventory covers containers, logs, volumes, and build cache only.
-docker-source-disk = disk scan
-docker-source-partial = disk scan (partial)
+docker-warn-containerd-partial = containerd ইমেজ স্টোর ব্যবহৃত হচ্ছে: ডিস্ক থেকে ইমেজ ও লেয়ার নির্ণয় করা যায় না (Docker API সমর্থন পরিকল্পিত), তাই এই তালিকায় শুধু কন্টেইনার, লগ, ভলিউম ও বিল্ড ক্যাশ আছে।
+docker-source-disk = ডিস্ক স্ক্যান
+docker-source-partial = ডিস্ক স্ক্যান (আংশিক)
 docker-source-api = Docker API
-docker-collected-at = Collected at { $time }
-docker-refresh = 🔄 Refresh
-docker-no-snapshot-data = This snapshot contains no Docker data.
-docker-sandbox-unavailable = Live Docker integration isn't available in the App Store version of eDirStat, but snapshots collected on other machines can still be reviewed here.
-docker-delete = Delete
-docker-delete-title = Delete Docker Image
-docker-delete-confirm = Delete the Docker image { $name } ({ $size }) through the Docker daemon?
-docker-delete-warning = This untags and deletes the image through the Docker daemon. The operation cannot be undone; layers still referenced by other images are kept.
-docker-delete-force = Force removal
-docker-delete-force-hover = Remove the image even if containers reference it (the daemon's force flag).
-docker-deleting = Deleting image...
-docker-delete-done = Image { $name } deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-failed = Could not delete the image: { $error }
-docker-delete-container = Delete Container
-docker-delete-volume = Delete Volume
-docker-delete-container-confirm = Delete the container { $name } (writable layer { $size }, log { $extra }) through the Docker daemon?
-docker-delete-volume-confirm = Delete the volume { $name } ({ $size }) through the Docker daemon?
-docker-delete-container-warning = This permanently removes the container through the Docker daemon. The operation cannot be undone.
-docker-delete-volume-warning = This permanently removes the volume and its data through the Docker daemon. The operation cannot be undone.
-docker-delete-container-force-hover = Remove the container even if it is still running (the daemon's force flag).
-docker-delete-volume-force-hover = Remove the volume even if containers are using it (the daemon's force flag).
-docker-deleting-container = Deleting container...
-docker-deleting-volume = Deleting volume...
-docker-delete-container-done = Container { $name } deleted.
-docker-delete-volume-done = Volume { $name } deleted.
-docker-delete-container-failed = Could not delete the container: { $error }
-docker-delete-volume-failed = Could not delete the volume: { $error }
-docker-hdr-created = Created
-docker-hdr-refs = Refs
-docker-delete-title-multi = Delete Docker Images
-docker-delete-container-multi = Delete Containers
-docker-delete-volume-multi = Delete Volumes
-docker-delete-confirm-multi = Delete { $count } images ({ $size } total) through the Docker daemon?
-docker-delete-container-confirm-multi = Delete { $count } containers (writable layer { $size }, log { $extra } total) through the Docker daemon?
-docker-delete-volume-confirm-multi = Delete { $count } volumes ({ $size } total) through the Docker daemon?
-docker-delete-more = ... and { $count } more
-docker-delete-done-multi = { $count } images deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-container-done-multi = { $count } containers deleted.
-docker-delete-volume-done-multi = { $count } volumes deleted.
-docker-delete-partial-multi = { $succeeded } of { $count } deleted, { $failed } failed. First error: { $error }
+docker-collected-at = সংগ্রহের সময়: { $time }
+docker-refresh = 🔄 রিফ্রেশ
+docker-no-snapshot-data = এই স্ন্যাপশটে কোনো Docker ডেটা নেই।
+docker-sandbox-unavailable = eDirStat-এর App Store সংস্করণে সরাসরি Docker সংযোগ নেই, তবে অন্য মেশিনে সংগৃহীত স্ন্যাপশট এখানে দেখা যায়।
+docker-delete = মুছুন
+docker-delete-title = Docker ইমেজ মুছুন
+docker-delete-confirm = Docker ডেমনের মাধ্যমে { $name } ইমেজটি ({ $size }) মুছবেন?
+docker-delete-warning = এটি Docker ডেমনের মাধ্যমে ইমেজের ট্যাগ সরিয়ে ইমেজটি মুছে ফেলে। এটি ফেরানো যায় না; অন্য ইমেজে ব্যবহৃত লেয়ার থেকে যায়।
+docker-delete-force = জোর করে সরান
+docker-delete-force-hover = কন্টেইনার ব্যবহার করলেও ইমেজটি সরান (ডেমনের force ফ্ল্যাগ)।
+docker-deleting = ইমেজ মোছা হচ্ছে...
+docker-delete-done = { $name } ইমেজ মোছা হয়েছে: ট্যাগ সরানো { $untagged }, লেয়ার মোছা { $deleted }।
+docker-delete-failed = ইমেজটি মোছা যায়নি: { $error }
+docker-delete-container = কন্টেইনার মুছুন
+docker-delete-volume = ভলিউম মুছুন
+docker-delete-container-confirm = Docker ডেমনের মাধ্যমে { $name } কন্টেইনারটি (লেখার লেয়ার { $size }, লগ { $extra }) মুছবেন?
+docker-delete-volume-confirm = Docker ডেমনের মাধ্যমে { $name } ভলিউমটি ({ $size }) মুছবেন?
+docker-delete-container-warning = এটি Docker ডেমনের মাধ্যমে কন্টেইনারটি স্থায়ীভাবে সরায়। এটি ফেরানো যায় না।
+docker-delete-volume-warning = এটি Docker ডেমনের মাধ্যমে ভলিউম ও তার ডেটা স্থায়ীভাবে সরায়। এটি ফেরানো যায় না।
+docker-delete-container-force-hover = চলমান থাকলেও কন্টেইনারটি সরান (ডেমনের force ফ্ল্যাগ)।
+docker-delete-volume-force-hover = কন্টেইনার ব্যবহার করলেও ভলিউমটি সরান (ডেমনের force ফ্ল্যাগ)।
+docker-deleting-container = কন্টেইনার মোছা হচ্ছে...
+docker-deleting-volume = ভলিউম মোছা হচ্ছে...
+docker-delete-container-done = { $name } কন্টেইনার মোছা হয়েছে।
+docker-delete-volume-done = { $name } ভলিউম মোছা হয়েছে।
+docker-delete-container-failed = কন্টেইনারটি মোছা যায়নি: { $error }
+docker-delete-volume-failed = ভলিউমটি মোছা যায়নি: { $error }
+docker-hdr-created = তৈরির সময়
+docker-hdr-refs = রেফারেন্স
+docker-delete-title-multi = Docker ইমেজ মুছুন
+docker-delete-container-multi = কন্টেইনার মুছুন
+docker-delete-volume-multi = ভলিউম মুছুন
+docker-delete-confirm-multi = Docker ডেমনের মাধ্যমে { $count }টি ইমেজ (মোট { $size }) মুছবেন?
+docker-delete-container-confirm-multi = Docker ডেমনের মাধ্যমে { $count }টি কন্টেইনার (মোট লেখার লেয়ার { $size }, লগ { $extra }) মুছবেন?
+docker-delete-volume-confirm-multi = Docker ডেমনের মাধ্যমে { $count }টি ভলিউম (মোট { $size }) মুছবেন?
+docker-delete-more = ... এবং আরও { $count }টি
+docker-delete-done-multi = { $count }টি ইমেজ মোছা হয়েছে: ট্যাগ সরানো { $untagged }, লেয়ার মোছা { $deleted }।
+docker-delete-container-done-multi = { $count }টি কন্টেইনার মোছা হয়েছে।
+docker-delete-volume-done-multi = { $count }টি ভলিউম মোছা হয়েছে।
+docker-delete-partial-multi = { $count }টির মধ্যে { $succeeded }টি মোছা হয়েছে, { $failed }টি ব্যর্থ। প্রথম ত্রুটি: { $error }
 badge-docker = Docker ডেটা ডিরেক্টরি
 badge-docker-vm = Docker ভার্চুয়াল ডিস্ক
 badge-docker-area = Docker { $area } স্টোরেজ
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 পরিষ্কার
+cleanup-desc = এই স্ক্যানে পাওয়া পরিচিত ডিরেক্টরি যেগুলোর জায়গা ফেরত পাওয়া যায়: বিল্ড ফাইল ও ক্যাশ যা ট্র্যাশে সরানো যায়, এবং সিস্টেম ক্যাশ যা নিজস্ব টুল দিয়ে পরিষ্কার করাই ভালো।
+cleanup-summary = { $count }টি অবস্থান থেকে { $size } খালি করা যায়
+cleanup-regenerable-total = { $size } সরাসরি পুনরুদ্ধারযোগ্য
+cleanup-tool-total = { $size } সিস্টেম টুল দিয়ে পরিষ্কার করা ভালো
+cleanup-tier-regenerable = পুনরায় তৈরিযোগ্য
+cleanup-tier-tool = সিস্টেম টুল
+cleanup-empty = এই স্ক্যানে পরিষ্কার করার মতো পরিচিত কিছু নেই।
+cleanup-analyzing = স্ক্যানে পরিষ্কার করার মতো ডিরেক্টরি খোঁজা হচ্ছে...
+cleanup-run-command = টার্মিনালে চালান:
+cleanup-copy = কপি করুন
+cleanup-copied = কমান্ড ক্লিপবোর্ডে কপি করা হয়েছে।
+cleanup-age-days = { $days } দিন
+cleanup-age-fresh = সাম্প্রতিক
+cleanup-toast = 🗑 { $size } পুনরুদ্ধারযোগ্য জায়গা পাওয়া গেছে — দেখতে পরিষ্কার ট্যাব খুলুন।
+cleanup-hdr-tier = স্তর
+cleanup-hdr-title = কী
+cleanup-hdr-path = অবস্থান
+cleanup-hdr-age = বয়স
+cleanup-hdr-action = কাজ
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = স্ন্যাপশট লোড হয়েছে: { $name }
+toast-snapshot-saved = স্ন্যাপশট সংরক্ষিত হয়েছে: { $name }
+toast-snapshot-load-failed = স্ন্যাপশট লোড করা যায়নি: { $error }
+toast-snapshot-save-failed = স্ন্যাপশট সংরক্ষণ করা যায়নি: { $error }
+toast-trashed = ট্র্যাশে সরানো হয়েছে: { $count }
+toast-trash-failed = ট্র্যাশে সরানো যায়নি: { $count }
+toast-deleted = স্থায়ীভাবে মোছা হয়েছে: { $count }
+toast-delete-failed = মোছা যায়নি: { $count }
+toast-hardlinked = হার্ডলিংক দিয়ে প্রতিস্থাপিত: { $count }
+toast-softlinked = সফটলিংক দিয়ে প্রতিস্থাপিত: { $count }
+toast-link-failed = লিংক দিয়ে প্রতিস্থাপন করা যায়নি: { $count }
+toast-permission-denied = অনুমতি নেই: { $count }। উচ্চতর অধিকার নিয়ে চালিয়ে দেখুন।
+file-dialog-all = সব ফাইল
+file-dialog-compressed = সংকুচিত স্ন্যাপশট
+file-dialog-plain = অসংকুচিত স্ন্যাপশট
+modal-about-privacy = গোপনীয়তা নীতি
+extensions-none = (এক্সটেনশন নেই)
+plot-no-files = আঁকার মতো ফাইলের ডেটা নেই।
+plot-folder-empty = নির্বাচিত ফোল্ডারে আঁকার মতো কিছু নেই।
+plot-folder = ফোল্ডার: { $name }
+plot-other = অন্যান্য
+plot-axis-children = ফোল্ডারের বিষয়বস্তু
+plot-axis-cumulative = ক্রমযোজিত আকার
+plot-waste-no-scan = এখনও ডুপ্লিকেটের ডেটা নেই। আগে ডুপ্লিকেট ফাইল অনুসন্ধানকারীতে স্ক্যান চালান।
+plot-waste-none = এখানে কোনো ডুপ্লিকেট জায়গা নষ্ট করছে না।
+plot-waste-total = মোট নষ্ট জায়গা:
+plot-axis-extension = ফাইল এক্সটেনশন
+plot-axis-wasted = নষ্ট জায়গা
+plot-box-too-few = বক্স প্লটের জন্য কোনো এক্সটেনশনে যথেষ্ট ফাইল নেই।
+plot-axis-top-extensions = সবচেয়ে বেশি থাকা এক্সটেনশন
+plot-axis-size = ফাইলের আকার
+plot-axis-size-range = ফাইলের আকারের পরিসর
+plot-axis-count = ফাইলের সংখ্যা
+plot-axis-age = শেষ পরিবর্তনের পর দিন
+plot-axis-space = ডিস্কের জায়গা
+plot-axis-modified = পরিবর্তিত ফাইল
+plot-time-empty = আঁকার মতো পরিবর্তনের সময় নেই।
+plot-time-hint = দুটি টাইমলাইন একসঙ্গে জুম ও স্ক্রল হয়।
+plot-top-files = বৃহত্তম ৫,০০০ ফাইল
+cleanup-what-cache = { $name } ক্যাশ
+cleanup-what-rust = Rust বিল্ড ফাইল
+cleanup-what-node = Node.js প্যাকেজ
+cleanup-what-venv = Python ভার্চুয়াল এনভায়রনমেন্ট
+cleanup-what-thumbnails = থাম্বনেইল
+cleanup-what-journal = systemd জার্নাল
+cleanup-hint-command = `{ $command }` দিয়ে ফিরিয়ে আনা যায়।
+cleanup-hint-download = প্রয়োজনে আবার ডাউনলোড হয়।
+cleanup-hint-rebuild = প্রয়োজনে আবার তৈরি হয়।
+cleanup-hint-venv = প্রকল্পের প্রয়োজনীয়তা থেকে আবার তৈরি হয়।
+cleanup-hint-packages = আর ইনস্টল নেই এমন প্যাকেজ সরায়।
+cleanup-hint-journal = সর্বশেষ 100 MB রাখে।
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = ফাইল ও ফোল্ডার ফিল্টার করুন
+color-by = রঙের ভিত্তি
+color-by-type = ধরন
+color-by-age = বয়স
+color-by-folder = ফোল্ডার
+extensions-other = বাকি সব
+details-bytes = { $count } বাইট
+details-share = এই স্ক্যানের { $share }
+status-selected = { $size } নির্বাচিত
+age-month = ১ মাসের কম
+age-half-year = ১–৬ মাস
+age-year = ৬–১২ মাস
+age-two-years = ১–২ বছর
+age-older = ২ বছরের বেশি
+age-unknown = তারিখ নেই

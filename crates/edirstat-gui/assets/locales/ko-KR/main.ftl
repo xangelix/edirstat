@@ -4,9 +4,9 @@ view = 보기
 help = 도움말
 
 # Menu Bar Actions
-new-scan = 📁 새 검사
+new-scan = 🔍 새 검사
 save-snapshot = 💾 스냅샷 저장
-load-snapshot = 📖 스냅샷 불러오기
+load-snapshot = 📂 스냅샷 불러오기
 
 # Menu Bar Status
 idle = 대기 중
@@ -15,7 +15,9 @@ idle = 대기 중
 monospace-paths = 🅰 고정폭 경로
 highlight-duplicates = ✨ 중복 강조 표시
 treemap-borders = 🔳 트리맵 테두리
-treemap-style =  트리맵 스타일
+treemap-style =  트리맵 스타일
+treemap-classic = 클래식
+treemap-style-flat = 단색
 treemap-style-vertical = 세로 그라데이션
 treemap-style-offset-vertical = 오프셋 세로 그라데이션
 treemap-style-diagonal = 대각선 그라데이션
@@ -27,26 +29,25 @@ language = 💬 언어
 layout-mode = 레이아웃 모드:
 classic-layout = 클래식 레이아웃
 windirstat-layout = WinDirStat 레이아웃
-vis-mode-treemap = 📊 트리맵
-vis-mode-plots = 📈 차트
+vis-mode-treemap = 🔲 트리맵
+vis-mode-plots = 📊 차트
 select-plot-label = 차트 선택:
 vis-mode-deduplicator = 👥 중복 파일 찾기
-search-filter-label = 🔍 필터:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 왼쪽 패널 표시 (F9)
-   *[false] ◀ 왼쪽 패널 숨기기 (F9)
+    [true] ▶ 왼쪽 패널 표시
+   *[false] ◀ 왼쪽 패널 숨기기
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 오른쪽 패널 표시 (F11)
-       *[false] ▶ 확장자 패널 표시 (F11)
+        [true] ◀ 오른쪽 패널 표시
+       *[false] ▶ 확장자 패널 표시
     }
    *[false] { $is_classic ->
-        [true] ▶ 오른쪽 패널 숨기기 (F11)
-       *[false] ◀ 확장자 패널 숨기기 (F11)
+        [true] ▶ 오른쪽 패널 숨기기
+       *[false] ◀ 확장자 패널 숨기기
     }
 }
 
@@ -56,24 +57,19 @@ web-not-available = 웹 버전에서는 사용할 수 없는 기능입니다
 
 # Status Indicators
 scanning-disk = 디스크를 검사하는 중입니다...
-scan-complete = 검사가 완료되었습니다
+scan-complete = ✓ 검사가 완료되었습니다
 scan-cancelled = 검사가 취소되었습니다
-path-label = 경로: { $path }
 worker-threads = ⚡ { $count }개의 작업 스레드
 worker-threads-hover = 디렉터리 탐색에 할당된 병렬 작업 가로채기 CPU 코어 수입니다.
 
 # Stats Panel (Bottom)
-directories-count = 📁 디렉터리: { $count }
-files-count = 📄 파일: { $count }
-total-size = 💾 총 크기: { $size }
-elapsed-time = ⏱ 시간: { $time }
-scan-speed = ⚡ 속도: { $speed }/s
+directories-count = 디렉터리: { $count }
+files-count = 파일: { $count }
+total-size = { $size }
+elapsed-time = 시간: { $time }
+scan-speed = 속도: { $speed }/s
 
 # Selection Info
-selection-path = 선택: { $path }
-selection-items = 선택: { $count ->
-   *[other] { $count }개 항목
-}
 
 # Plot Types
 plot-size-distribution = 📊 파일 크기 분포
@@ -134,7 +130,6 @@ dedup-phase-finished = { $duration } 만에 완료되었습니다! 중복 그룹
 dedup-scan-cancelled-with-error = 검사가 취소되었습니다: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = 파일 이름
 dedup-hdr-directory = 상위 디렉터리
 dedup-hdr-size = 크기
@@ -146,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 세부 정보
 explorer-deselect-hover = 선택한 항목 모두 해제
-explorer-deselect-single-hover = 선택한 항목 해제
 explorer-selected-items-count = { $count ->
    *[other] { $count }개 항목 선택됨
 }
-explorer-total-size = 총 크기: { $size }
-explorer-files = 파일: { $count }
-explorer-directories = 디렉터리: { $count }
 explorer-actions-title = 작업
 explorer-actions-operations = 작업:
 explorer-action-refresh-hover = 선택한 모든 디렉터리 하위 트리를 새로 고칩니다
 explorer-grid-type = 유형:
 explorer-grid-size = 크기:
-explorer-grid-bytes = 바이트:
 explorer-grid-items = 항목:
 explorer-grid-files = 파일:
 explorer-grid-subdirs = 하위 디렉터리:
@@ -185,8 +174,8 @@ explorer-action-refresh-directory = 🔄 디렉터리 새로 고침
 
 # Explorer Empty State
 explorer-empty-state = 디스크 사용량을 살보려면 '새 검사'를 클릭하세요.
+explorer-no-matches = “{ $query }”와(과) 일치하는 이름이 없습니다.
 choose-an-option = 옵션 선택
-web-viewer = 웹 뷰어
 load-demo = 👁 샘플 데모 스냅샷 불러오기
 placeholder-treemap = 검사된 파일 시스템이 여기에 트리맵으로 시각화됩니다.
 placeholder-plots = 검사된 파일 시스템이 여기에 차트로 표시됩니다.
@@ -199,7 +188,7 @@ zoom-up-level = ⏶ 한 수준 위로
 zoom-empty-dir = 디렉터리가 비어 있습니다
 
 # --- Extensions Panel ---
-extensions-header = 📂 확장자
+extensions-header = 확장자
 extensions-empty = 아직 수집된 통계가 없습니다.
 extensions-hover-files = 파일: { $count }
 
@@ -215,6 +204,8 @@ op-copy-path = 경로 복사
 op-copy-name = 이름 복사
 op-move-trash = 휴지통으로 이동
 op-permanently-delete = 영구적으로 삭제
+operation-one = 먼저 항목을 하나만 선택하세요
+operation-at-least-one = 먼저 항목을 하나 이상 선택하세요
 
 # Toast Notifications
 toast-already-root = 이미 루트 수준입니다
@@ -237,7 +228,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = 앞으로 모든 파일 및 디렉터리에 대해 이 확인을 기억합니다
-modal-process-multiple = { $count }개의 중복 파일/항목을 처리하려고 합니다:
+modal-process-multiple = { $count }개의 파일/항목을 처리하려고 합니다:
 modal-process-single = 다음 경로를 처리하려고 합니다:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ 영구적 삭제 경고
@@ -415,9 +406,9 @@ docker-desc = 이 시스템의 Docker 설치의 디스크 사용량을 디스크
 docker-no-install = 이 시스템에서 Docker 설치를 찾지 못했습니다.
 docker-env-roots-title = 데이터 루트
 docker-env-vmdisks-title = 가상 머신 디스크
-docker-env-socket = Daemon socket:
-docker-env-roots-header = Data Roots ({ $count })
-docker-env-vmdisks-header = Virtual Machine Disks ({ $count })
+docker-env-socket = 데몬 소켓:
+docker-env-roots-header = 데이터 루트 ({ $count })
+docker-env-vmdisks-header = 가상 머신 디스크 ({ $count })
 docker-kind-overlay2 = overlay2
 docker-kind-containerd = containerd (이미지 스토어)
 docker-kind-unknown = 정의되지 않은 레이아웃
@@ -435,20 +426,20 @@ docker-not-readable = ❌ 읽기 불가
 docker-vm-size = 표시 크기 { $apparent }, 디스크 할당 { $allocated }
 docker-vm-note = 💽 Docker Desktop은 모든 데이터를 위의 VM 디스크 안에 보관하며, 호스트에서 내용을 확인할 수 없습니다.
 docker-needs-elevated = ⚠ Docker 데이터 루트를 찾았지만 읽을 수 없습니다. 분석하려면 eDirStat을 높은 권한 (sudo 또는 관리자)으로 실행하세요.
-docker-unsupported-layout = This Docker data root uses a storage layout eDirStat cannot analyze yet (overlay2 only for now).
+docker-unsupported-layout = 이 Docker 데이터 루트의 저장소 구조는 eDirStat에서 아직 분석할 수 없습니다(현재 overlay2만 지원).
 docker-analyze = ⚡ 분석
 docker-analyzing = Docker 데이터 루트 분석 중...
 docker-error = Docker 목록 실패: { $error }
 docker-lbl-images = 이미지 데이터
 docker-lbl-shared = 공유 레이어
 docker-lbl-unique = 고유 이미지 데이터
-docker-lbl-containers = 콘테이너 RW
+docker-lbl-containers = 컨테이너 RW
 docker-lbl-volumes = 볼륨
-docker-lbl-build-cache = 임시 저장
-docker-lbl-logs = 콘테이너 로그
+docker-lbl-build-cache = 빌드 캐시
+docker-lbl-logs = 컨테이너 로그
 docker-lbl-reclaimable = 재사용 가능
 docker-section-images = 이미지
-docker-section-containers = 콘테이너
+docker-section-containers = 컨테이너
 docker-section-volumes = 볼륨
 docker-hdr-id = ID
 docker-hdr-shared = 공유
@@ -458,76 +449,146 @@ docker-hdr-rw = RW 크기
 docker-hdr-log = 로그 크기
 docker-no-entries = 항목이 없습니다.
 docker-warnings-title = ⚠ 경고
-docker-warn-large-log = 콘테이너 '{ $container }'의 로그 파일이 커서 문제가 될 수 있습니다 ({ $size }).
+docker-warn-large-log = 컨테이너 '{ $container }'의 로그 파일이 커서 문제가 될 수 있습니다 ({ $size }).
 docker-warn-unref-layer = 레이어 { $cache_id }는 어느 이미지에서도 사용되지 않습니다 ({ $size } 재사용 가능).
 docker-warn-root-unreadable = 데이터 루트 { $path }를 읽을 수 없습니다 (높은 권한이 필요합니다).
 docker-warn-metadata = 메타데이터 문제: { $detail }
-docker-warn-containerd-partial = The containerd image store is in use: images and layers cannot be attributed from disk (Docker API support is planned), so this inventory covers containers, logs, volumes, and build cache only.
-docker-source-disk = disk scan
-docker-source-partial = disk scan (partial)
+docker-warn-containerd-partial = containerd 이미지 저장소가 사용 중입니다. 디스크만으로는 이미지와 레이어를 구분할 수 없어(Docker API 지원 예정) 이 목록에는 컨테이너, 로그, 볼륨, 빌드 캐시만 포함됩니다.
+docker-source-disk = 디스크 검사
+docker-source-partial = 디스크 검사(일부)
 docker-source-api = Docker API
-docker-collected-at = Collected at { $time }
-docker-refresh = 🔄 Refresh
-docker-no-snapshot-data = This snapshot contains no Docker data.
-docker-sandbox-unavailable = Live Docker integration isn't available in the App Store version of eDirStat, but snapshots collected on other machines can still be reviewed here.
-docker-delete = Delete
-docker-delete-title = Delete Docker Image
-docker-delete-confirm = Delete the Docker image { $name } ({ $size }) through the Docker daemon?
-docker-delete-warning = This untags and deletes the image through the Docker daemon. The operation cannot be undone; layers still referenced by other images are kept.
-docker-delete-force = Force removal
-docker-delete-force-hover = Remove the image even if containers reference it (the daemon's force flag).
-docker-deleting = Deleting image...
-docker-delete-done = Image { $name } deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-failed = Could not delete the image: { $error }
-docker-delete-container = Delete Container
-docker-delete-volume = Delete Volume
-docker-delete-container-confirm = Delete the container { $name } (writable layer { $size }, log { $extra }) through the Docker daemon?
-docker-delete-volume-confirm = Delete the volume { $name } ({ $size }) through the Docker daemon?
-docker-delete-container-warning = This permanently removes the container through the Docker daemon. The operation cannot be undone.
-docker-delete-volume-warning = This permanently removes the volume and its data through the Docker daemon. The operation cannot be undone.
-docker-delete-container-force-hover = Remove the container even if it is still running (the daemon's force flag).
-docker-delete-volume-force-hover = Remove the volume even if containers are using it (the daemon's force flag).
-docker-deleting-container = Deleting container...
-docker-deleting-volume = Deleting volume...
-docker-delete-container-done = Container { $name } deleted.
-docker-delete-volume-done = Volume { $name } deleted.
-docker-delete-container-failed = Could not delete the container: { $error }
-docker-delete-volume-failed = Could not delete the volume: { $error }
-docker-hdr-created = Created
-docker-hdr-refs = Refs
-docker-delete-title-multi = Delete Docker Images
-docker-delete-container-multi = Delete Containers
-docker-delete-volume-multi = Delete Volumes
-docker-delete-confirm-multi = Delete { $count } images ({ $size } total) through the Docker daemon?
-docker-delete-container-confirm-multi = Delete { $count } containers (writable layer { $size }, log { $extra } total) through the Docker daemon?
-docker-delete-volume-confirm-multi = Delete { $count } volumes ({ $size } total) through the Docker daemon?
-docker-delete-more = ... and { $count } more
-docker-delete-done-multi = { $count } images deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-container-done-multi = { $count } containers deleted.
-docker-delete-volume-done-multi = { $count } volumes deleted.
-docker-delete-partial-multi = { $succeeded } of { $count } deleted, { $failed } failed. First error: { $error }
+docker-collected-at = 수집 시각: { $time }
+docker-refresh = 🔄 새로 고침
+docker-no-snapshot-data = 이 스냅샷에는 Docker 데이터가 없습니다.
+docker-sandbox-unavailable = App Store 버전의 eDirStat에서는 Docker에 직접 연결할 수 없지만, 다른 컴퓨터에서 수집한 스냅샷은 여기에서 볼 수 있습니다.
+docker-delete = 삭제
+docker-delete-title = Docker 이미지 삭제
+docker-delete-confirm = Docker 데몬을 통해 Docker 이미지 { $name }({ $size })을(를) 삭제할까요?
+docker-delete-warning = Docker 데몬을 통해 이미지의 태그를 제거하고 삭제합니다. 이 작업은 되돌릴 수 없으며, 다른 이미지가 참조하는 레이어는 유지됩니다.
+docker-delete-force = 강제 제거
+docker-delete-force-hover = 컨테이너가 참조하고 있어도 이미지를 제거합니다(데몬의 force 플래그).
+docker-deleting = 이미지 삭제 중...
+docker-delete-done = 이미지 { $name } 삭제됨: 제거한 태그 { $untagged }, 삭제한 레이어 { $deleted }.
+docker-delete-failed = 이미지를 삭제하지 못했습니다: { $error }
+docker-delete-container = 컨테이너 삭제
+docker-delete-volume = 볼륨 삭제
+docker-delete-container-confirm = Docker 데몬을 통해 컨테이너 { $name }(쓰기 레이어 { $size }, 로그 { $extra })을(를) 삭제할까요?
+docker-delete-volume-confirm = Docker 데몬을 통해 볼륨 { $name }({ $size })을(를) 삭제할까요?
+docker-delete-container-warning = Docker 데몬을 통해 컨테이너를 영구적으로 제거합니다. 이 작업은 되돌릴 수 없습니다.
+docker-delete-volume-warning = Docker 데몬을 통해 볼륨과 그 데이터를 영구적으로 제거합니다. 이 작업은 되돌릴 수 없습니다.
+docker-delete-container-force-hover = 실행 중이어도 컨테이너를 제거합니다(데몬의 force 플래그).
+docker-delete-volume-force-hover = 컨테이너가 사용 중이어도 볼륨을 제거합니다(데몬의 force 플래그).
+docker-deleting-container = 컨테이너 삭제 중...
+docker-deleting-volume = 볼륨 삭제 중...
+docker-delete-container-done = 컨테이너 { $name } 삭제됨.
+docker-delete-volume-done = 볼륨 { $name } 삭제됨.
+docker-delete-container-failed = 컨테이너를 삭제하지 못했습니다: { $error }
+docker-delete-volume-failed = 볼륨을 삭제하지 못했습니다: { $error }
+docker-hdr-created = 만든 날짜
+docker-hdr-refs = 참조
+docker-delete-title-multi = Docker 이미지 삭제
+docker-delete-container-multi = 컨테이너 삭제
+docker-delete-volume-multi = 볼륨 삭제
+docker-delete-confirm-multi = Docker 데몬을 통해 이미지 { $count }개(총 { $size })를 삭제할까요?
+docker-delete-container-confirm-multi = Docker 데몬을 통해 컨테이너 { $count }개(총 쓰기 레이어 { $size }, 로그 { $extra })를 삭제할까요?
+docker-delete-volume-confirm-multi = Docker 데몬을 통해 볼륨 { $count }개(총 { $size })를 삭제할까요?
+docker-delete-more = ... 외 { $count }개
+docker-delete-done-multi = 이미지 { $count }개 삭제됨: 제거한 태그 { $untagged }, 삭제한 레이어 { $deleted }.
+docker-delete-container-done-multi = 컨테이너 { $count }개 삭제됨.
+docker-delete-volume-done-multi = 볼륨 { $count }개 삭제됨.
+docker-delete-partial-multi = { $count }개 중 { $succeeded }개 삭제, { $failed }개 실패. 첫 번째 오류: { $error }
 badge-docker = Docker 데이터 루트
 badge-docker-vm = Docker 가상 디스크
 badge-docker-area = Docker { $area } 스토리지
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 정리
+cleanup-desc = 이 검사에서 찾은, 공간을 되찾을 수 있는 알려진 디렉터리입니다. 휴지통으로 옮길 수 있는 빌드 결과물과 캐시, 그리고 전용 도구로 정리하는 편이 좋은 시스템 캐시가 있습니다.
+cleanup-summary = { $count }곳에서 { $size } 확보 가능
+cleanup-regenerable-total = { $size } 바로 확보 가능
+cleanup-tool-total = { $size } 시스템 도구로 정리 권장
+cleanup-tier-regenerable = 다시 생성 가능
+cleanup-tier-tool = 시스템 도구
+cleanup-empty = 이 검사에는 알려진 정리 대상이 없습니다.
+cleanup-analyzing = 검사에서 정리 대상을 찾는 중...
+cleanup-run-command = 터미널에서 실행:
+cleanup-copy = 복사
+cleanup-copied = 명령을 클립보드에 복사했습니다.
+cleanup-age-days = { $days }일
+cleanup-age-fresh = 최근
+cleanup-toast = 🗑 확보할 수 있는 공간 { $size }를 찾았습니다. 정리 탭에서 확인하세요.
+cleanup-hdr-tier = 분류
+cleanup-hdr-title = 항목
+cleanup-hdr-path = 위치
+cleanup-hdr-age = 경과
+cleanup-hdr-action = 작업
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = 스냅샷을 불러왔습니다: { $name }
+toast-snapshot-saved = 스냅샷을 저장했습니다: { $name }
+toast-snapshot-load-failed = 스냅샷을 불러오지 못했습니다: { $error }
+toast-snapshot-save-failed = 스냅샷을 저장하지 못했습니다: { $error }
+toast-trashed = 휴지통으로 이동: { $count }개
+toast-trash-failed = 휴지통으로 이동하지 못함: { $count }개
+toast-deleted = 영구 삭제: { $count }개
+toast-delete-failed = 삭제하지 못함: { $count }개
+toast-hardlinked = 하드 링크로 교체: { $count }개
+toast-softlinked = 소프트 링크로 교체: { $count }개
+toast-link-failed = 링크로 교체하지 못함: { $count }개
+toast-permission-denied = 권한 거부: { $count }개. 관리자 권한으로 실행해 보세요.
+file-dialog-all = 모든 파일
+file-dialog-compressed = 압축된 스냅샷
+file-dialog-plain = 압축하지 않은 스냅샷
+modal-about-privacy = 개인정보 처리방침
+extensions-none = (확장자 없음)
+plot-no-files = 그래프로 표시할 파일 데이터가 없습니다.
+plot-folder-empty = 선택한 폴더에 그래프로 표시할 내용이 없습니다.
+plot-folder = 폴더: { $name }
+plot-other = 기타
+plot-axis-children = 폴더 내용
+plot-axis-cumulative = 누적 크기
+plot-waste-no-scan = 아직 중복 데이터가 없습니다. 먼저 중복 파일 찾기에서 검사를 실행하세요.
+plot-waste-none = 공간을 낭비하는 중복 파일이 없습니다.
+plot-waste-total = 낭비된 총 공간:
+plot-axis-extension = 파일 확장자
+plot-axis-wasted = 낭비된 공간
+plot-box-too-few = 상자 그림을 그릴 만큼 파일이 많은 확장자가 없습니다.
+plot-axis-top-extensions = 가장 많은 확장자
+plot-axis-size = 파일 크기
+plot-axis-size-range = 파일 크기 범위
+plot-axis-count = 파일 수
+plot-axis-age = 마지막 변경 후 일수
+plot-axis-space = 디스크 공간
+plot-axis-modified = 수정된 파일
+plot-time-empty = 그래프로 표시할 수정 시간이 없습니다.
+plot-time-hint = 두 타임라인은 함께 확대되고 스크롤됩니다.
+plot-top-files = 가장 큰 파일 5,000개
+cleanup-what-cache = { $name } 캐시
+cleanup-what-rust = Rust 빌드 파일
+cleanup-what-node = Node.js 패키지
+cleanup-what-venv = Python 가상 환경
+cleanup-what-thumbnails = 미리보기 이미지
+cleanup-what-journal = systemd 저널
+cleanup-hint-command = `{ $command }`(으)로 복원합니다.
+cleanup-hint-download = 필요할 때 다시 다운로드됩니다.
+cleanup-hint-rebuild = 필요할 때 다시 만들어집니다.
+cleanup-hint-venv = 프로젝트 요구 사항으로 다시 만들 수 있습니다.
+cleanup-hint-packages = 더 이상 설치되어 있지 않은 패키지를 제거합니다.
+cleanup-hint-journal = 최근 100 MB를 유지합니다.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = 파일 및 폴더 필터
+color-by = 색상 기준
+color-by-type = 유형
+color-by-age = 기간
+color-by-folder = 폴더
+extensions-other = 나머지 전체
+details-bytes = { $count } 바이트
+details-share = 이 스캔의 { $share }
+status-selected = { $size } 선택됨
+age-month = 1개월 미만
+age-half-year = 1~6개월
+age-year = 6~12개월
+age-two-years = 1~2년
+age-older = 2년 이상
+age-unknown = 날짜 없음

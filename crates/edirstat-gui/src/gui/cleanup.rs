@@ -122,11 +122,10 @@ struct CleanupRow {
     /// snapshot — enforced by the render path before any row is built).
     node_index: u32,
     tier: CleanupTier,
-    /// Rule title; rules carry English `&'static str` display data by design
-    /// (same precedent as the hardcoded-English deletion toasts).
-    title: &'static str,
+    /// What the directory holds.
+    title: Cow<'static, str>,
     /// What it costs to get the data back (button/tooltip text).
-    hint: &'static str,
+    hint: Cow<'static, str>,
     /// Full path of the flagged directory.
     path: String,
     size_str: String,
@@ -194,6 +193,13 @@ impl TableProvider for CleanupTableProvider<'_> {
         Some(t!(key))
     }
 
+    fn column_halign(&self, index: usize) -> egui::Align {
+        match index {
+            3 | 4 => egui::Align::Max, // Size and age
+            _ => egui::Align::Min,
+        }
+    }
+
     fn headers(&self) -> HeaderIter<'_> {
         HeaderIter::new(self)
     }
@@ -212,8 +218,11 @@ impl TableProvider for CleanupTableProvider<'_> {
         };
         let cell: TableCell<'_> = match col_index {
             0 => (Cow::Owned(tier_label(row.tier).into_owned()), None),
-            // Hover carries the restore hint; the title itself is static English.
-            1 => (Cow::Borrowed(row.title), Some(Cow::Borrowed(row.hint))),
+            // Hover carries the restore hint.
+            1 => (
+                Cow::Borrowed(row.title.as_ref()),
+                Some(Cow::Borrowed(row.hint.as_ref())),
+            ),
             2 => (
                 Cow::Borrowed(row.path.as_str()),
                 Some(Cow::Borrowed(row.path.as_str())),
@@ -284,7 +293,7 @@ impl TableProvider for CleanupTableProvider<'_> {
             0 => self.sort_rows(active_rows, ascending, |a, b| {
                 Self::tier_rank(a).cmp(&Self::tier_rank(b))
             }),
-            1 => self.sort_rows(active_rows, ascending, |a, b| a.title.cmp(b.title)),
+            1 => self.sort_rows(active_rows, ascending, |a, b| a.title.cmp(&b.title)),
             2 => self.sort_rows(active_rows, ascending, |a, b| a.path.cmp(&b.path)),
             3 => self.sort_rows(active_rows, ascending, |a, b| a.sort_size.cmp(&b.sort_size)),
             4 => self.sort_rows(active_rows, ascending, |a, b| {
@@ -302,6 +311,56 @@ fn tier_label(tier: CleanupTier) -> Cow<'static, str> {
         CleanupTier::Regenerable => t!("cleanup-tier-regenerable"),
         CleanupTier::ToolMediated => t!("cleanup-tier-tool"),
     }
+}
+
+/// What a rule's directories hold, in the interface's language. The rules themselves are in
+/// English, for programs.
+fn rule_title(rule: &crate::cleanup::CleanupRule) -> Option<Cow<'static, str>> {
+    let cache = |name: &'static str| t!("cleanup-what-cache", { "name" => name });
+    Some(match rule.id {
+        "rust-target" => t!("cleanup-what-rust"),
+        "node-modules" => t!("cleanup-what-node"),
+        "python-venv" => t!("cleanup-what-venv"),
+        "thumbnail-cache" => t!("cleanup-what-thumbnails"),
+        "systemd-journal" => t!("cleanup-what-journal"),
+        "cargo-registry" => cache("Cargo"),
+        "pip-cache" => cache("pip"),
+        "uv-cache" => cache("uv"),
+        "go-build-cache" => cache("Go build"),
+        "go-module-cache" => cache("Go module"),
+        "npm-cache" => cache("npm"),
+        "yarn-cache" => cache("Yarn"),
+        "pnpm-store" => cache("pnpm"),
+        "gradle-cache" => cache("Gradle"),
+        "maven-cache" => cache("Maven"),
+        "ccache" => cache("ccache"),
+        "pacman-cache" => cache("pacman"),
+        "paru-cache" => cache("paru"),
+        "yay-cache" => cache("yay"),
+        "apt-cache" => cache("APT"),
+        "dnf-cache" => cache("DNF"),
+        _ => return None,
+    })
+}
+
+/// What it takes to get a rule's directories back, in the interface's language.
+fn rule_hint(rule: &crate::cleanup::CleanupRule) -> Option<Cow<'static, str>> {
+    let command = |command: &'static str| t!("cleanup-hint-command", { "command" => command });
+    Some(match rule.id {
+        "rust-target" => command("cargo build"),
+        "node-modules" => command("npm install"),
+        "go-build-cache" => command("go build"),
+        "go-module-cache" => command("go mod download"),
+        "python-venv" => t!("cleanup-hint-venv"),
+        "ccache" | "thumbnail-cache" | "xcode-derived-data" => t!("cleanup-hint-rebuild"),
+        "pacman-cache" | "paru-cache" | "yay-cache" => t!("cleanup-hint-packages"),
+        "systemd-journal" => t!("cleanup-hint-journal"),
+        "cargo-registry" | "pip-cache" | "uv-cache" | "npm-cache" | "yarn-cache" | "pnpm-store"
+        | "gradle-cache" | "maven-cache" | "apt-cache" | "dnf-cache" => {
+            t!("cleanup-hint-download")
+        }
+        _ => return None,
+    })
 }
 
 #[must_use]
@@ -337,9 +396,12 @@ fn cleanup_table_columns() -> Vec<egui_table_kit::layout::Column> {
             .resizable(true)
     };
     vec![
-        mk(90.0, 70.0, 150.0),   // Tier
+        mk(104.0, 70.0, 150.0),  // Tier
         mk(200.0, 100.0, 400.0), // What
-        mk(320.0, 120.0, 800.0), // Location
+        // The location takes the width the other columns leave
+        mk(320.0, 120.0, f32::INFINITY)
+            .remainder(true)
+            .shrinks(true),
         mk(90.0, 50.0, 200.0),   // Size
         mk(90.0, 60.0, 160.0),   // Age
         mk(280.0, 120.0, 600.0), // Action
@@ -368,11 +430,12 @@ fn cleanup_custom_cell(
     match cell_info.col_nr {
         0 => {
             let (label, color) = match row.tier {
-                CleanupTier::Regenerable => {
-                    (tier_label(row.tier), crate::colors::COLOR_SCAN_COMPLETE)
-                }
+                CleanupTier::Regenerable => (
+                    tier_label(row.tier),
+                    crate::colors::get_color_scan_complete(),
+                ),
                 CleanupTier::ToolMediated => {
-                    (tier_label(row.tier), crate::colors::COLOR_DUPLICATE_ORANGE)
+                    (tier_label(row.tier), crate::colors::get_duplicate_orange())
                 }
             };
             Some(ui.colored_label(color, egui::RichText::new(label).strong()))
@@ -639,8 +702,9 @@ impl super::GuiApp {
                 CleanupRow {
                     node_index: finding.node_index,
                     tier: finding.rule.tier,
-                    title: finding.rule.title,
-                    hint: finding.rule.restore_hint,
+                    title: rule_title(finding.rule).unwrap_or(Cow::Borrowed(finding.rule.title)),
+                    hint: rule_hint(finding.rule)
+                        .unwrap_or(Cow::Borrowed(finding.rule.restore_hint)),
                     path: snapshot.get_full_path(finding.node_index),
                     size_str: format_size(finding.size),
                     age_str,
@@ -686,14 +750,21 @@ impl super::GuiApp {
         let state = &mut self.cleanup_view.table_state;
         let command_tx = self.command_tx.clone();
         let is_native = crate::IS_NATIVE;
-        let output = TableKit::new(CLEANUP_TABLE_ID, &provider, state)
-            .with_columns(cleanup_table_columns())
+        crate::colors::hide_column_lines(ui);
+        let mut columns = cleanup_table_columns();
+        super::fit_headers(ui, &provider, &mut columns);
+        let table_id = super::table_id(CLEANUP_TABLE_ID);
+        let output = TableKit::new(table_id, &provider, state)
+            .with_columns(columns)
             // 28px rows: the trash/delete action cells render scaled-down
             // icon-operation buttons (OP_BUTTON_SCALE) with a comfortable
             // margin, matching the explorer's row height.
             .with_row_height(28.0)
             .with_max_height(Some(ui.available_height()))
             .with_striped(true)
+            .with_hover_color(crate::colors::get_row_hover())
+            .with_header_color(crate::colors::get_table_header())
+            .with_header_text_color(crate::colors::get_ink_weak())
             .show_with_output(ui, |ui, cell_info, row_data, text_color| {
                 cleanup_custom_cell(
                     ui,
@@ -719,8 +790,8 @@ mod tests {
             CleanupRow {
                 node_index: 0,
                 tier: CleanupTier::ToolMediated,
-                title: "systemd journal logs",
-                hint: "Vacuums journal files down to 100 MB.",
+                title: "systemd journal logs".into(),
+                hint: "Vacuums journal files down to 100 MB.".into(),
                 path: "/var/log/journal".to_string(),
                 size_str: "4 MB".to_string(),
                 age_str: "Recent".to_string(),
@@ -731,8 +802,8 @@ mod tests {
             CleanupRow {
                 node_index: 1,
                 tier: CleanupTier::Regenerable,
-                title: "Rust build artifacts",
-                hint: "Rebuilt with `cargo build`.",
+                title: "Rust build artifacts".into(),
+                hint: "Rebuilt with `cargo build`.".into(),
                 path: "/home/user/project/target".to_string(),
                 size_str: "50 MB".to_string(),
                 age_str: "400 days".to_string(),
@@ -808,5 +879,14 @@ mod tests {
         );
         assert!(rows[0].command.is_some());
         assert!(rows[1].command.is_none());
+    }
+
+    #[test]
+    fn every_rule_has_words_of_its_own() {
+        for rule in crate::cleanup::rules() {
+            // Xcode's folder has only the one name
+            let named = rule_title(rule).is_some() || rule.id == "xcode-derived-data";
+            assert!(named && rule_hint(rule).is_some(), "{}", rule.id);
+        }
     }
 }

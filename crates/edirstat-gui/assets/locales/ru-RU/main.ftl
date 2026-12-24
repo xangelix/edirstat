@@ -4,9 +4,9 @@ view = Вид
 help = Справка
 
 # Menu Bar Actions
-new-scan = 📁 Новое сканирование
+new-scan = 🔍 Новое сканирование
 save-snapshot = 💾 Сохранить снимок
-load-snapshot = 📖 Загрузить снимок
+load-snapshot = 📂 Загрузить снимок
 
 # Menu Bar Status
 idle = Ожидание
@@ -15,7 +15,9 @@ idle = Ожидание
 monospace-paths = 🅰 Моноширинные пути
 highlight-duplicates = ✨ Подсветка дубликатов
 treemap-borders = 🔳 Границы древовидной карты
-treemap-style =  Стиль древовидной карты
+treemap-style =  Стиль древовидной карты
+treemap-classic = Классический
+treemap-style-flat = Плоский
 treemap-style-vertical = Вертикальный градиент
 treemap-style-offset-vertical = Смещенный вертикальный градиент
 treemap-style-diagonal = Диагональный градиент
@@ -27,26 +29,25 @@ language = 💬 Язык
 layout-mode = Режим компоновки:
 classic-layout = Классическая компоновка
 windirstat-layout = Компоновка WinDirStat
-vis-mode-treemap = 📊 Древовидная карта
-vis-mode-plots = 📈 Графики
+vis-mode-treemap = 🔲 Древовидная карта
+vis-mode-plots = 📊 Графики
 select-plot-label = Выберите график:
 vis-mode-deduplicator = 👥 Поиск дубликатов файлов
-search-filter-label = 🔍 Фильтр:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Показать левую панель (F9)
-   *[false] ◀ Скрыть левую панель (F9)
+    [true] ▶ Показать левую панель
+   *[false] ◀ Скрыть левую панель
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Показать правую панель (F11)
-       *[false] ▶ Показать панель расширений (F11)
+        [true] ◀ Показать правую панель
+       *[false] ▶ Показать панель расширений
     }
    *[false] { $is_classic ->
-        [true] ▶ Скрыть правую панель (F11)
-       *[false] ◀ Скрыть панель расширений (F11)
+        [true] ▶ Скрыть правую панель
+       *[false] ◀ Скрыть панель расширений
     }
 }
 
@@ -56,27 +57,19 @@ web-not-available = Функция недоступна в веб-версии
 
 # Status Indicators
 scanning-disk = Сканирование диска...
-scan-complete = Сканирование завершено
+scan-complete = ✓ Сканирование завершено
 scan-cancelled = Сканирование отменено
-path-label = Путь: { $path }
 worker-threads = ⚡ Рабочие потоки: { $count }
 worker-threads-hover = Количество параллельных ядер ЦП с перехватом задач, выделенных для обхода каталогов.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Папок: { $count }
-files-count = 📄 Файлов: { $count }
-total-size = 💾 Общий размер: { $size }
-elapsed-time = ⏱ Время: { $time }
-scan-speed = ⚡ Скорость: { $speed }/с
+directories-count = Папок: { $count }
+files-count = Файлов: { $count }
+total-size = { $size }
+elapsed-time = Время: { $time }
+scan-speed = Скорость: { $speed }/с
 
 # Selection Info
-selection-path = Выбрано: { $path }
-selection-items = Выбрано: { $count ->
-    [one] { $count } элемент
-    [few] { $count } элемента
-    [many] { $count } элементов
-   *[other] { $count } элемента
-}
 
 # Plot Types
 plot-size-distribution = 📊 Распределение размеров файлов
@@ -140,7 +133,6 @@ dedup-phase-finished = Завершено за { $duration }! Найдено г�
 dedup-scan-cancelled-with-error = Сканирование было отменено: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Имя файла
 dedup-hdr-directory = Родительская папка
 dedup-hdr-size = Размер
@@ -155,24 +147,18 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Сведения
 explorer-deselect-hover = Снять выделение с элементов
-explorer-deselect-single-hover = Снять выделение с элемента
 explorer-selected-items-count = { $count ->
     [one] Выбран { $count } элемент
     [few] Выбрано { $count } элемента
     [many] Выбрано { $count } элементов
    *[other] Выбрано { $count } элемента
 }
-explorer-total-size = Общий размер: { $size }
-explorer-files = Файлов: { $count }
-explorer-directories = Папок: { $count }
 explorer-actions-title = Действия
 explorer-actions-operations = Операции:
 explorer-action-refresh-hover = Обновить все поддеревья выбранных папок
 explorer-grid-type = Тип:
 explorer-grid-size = Размер:
-explorer-grid-bytes = Байт:
 explorer-grid-items = Элементов:
 explorer-grid-files = Файлов:
 explorer-grid-subdirs = Подпапок:
@@ -197,8 +183,8 @@ explorer-action-refresh-directory = 🔄 Обновить папку
 
 # Explorer Empty State
 explorer-empty-state = Нажмите «Новое сканирование», чтобы изучить использование диска.
+explorer-no-matches = Нет имён, соответствующих «{ $query }».
 choose-an-option = Выберите вариант
-web-viewer = Веб-просмотрщик
 load-demo = 👁 Загрузить демонстрационный снимок
 placeholder-treemap = Здесь просканированная файловая система будет визуализирована в виде древовидной карты.
 placeholder-plots = Здесь будут построены графики по просканированной файловой системе.
@@ -211,7 +197,7 @@ zoom-up-level = ⏶ На один уровень вверх
 zoom-empty-dir = Каталог пуст
 
 # --- Extensions Panel ---
-extensions-header = 📂 Расширения
+extensions-header = Расширения
 extensions-empty = Статистика еще не собрана.
 extensions-hover-files = Файлов: { $count }
 
@@ -227,6 +213,8 @@ op-copy-path = Копировать путь
 op-copy-name = Копировать имя
 op-move-trash = Переместить в корзину
 op-permanently-delete = Удалить безвозвратно
+operation-one = Сначала выделите ровно один элемент
+operation-at-least-one = Сначала выделите хотя бы один элемент
 
 # Toast Notifications
 toast-already-root = Вы уже на корневом уровне
@@ -255,7 +243,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Запомнить подтверждение для всех последующих файлов и папок
-modal-process-multiple = Вы собираетесь обработать дубликаты файлов/элементов ({ $count }):
+modal-process-multiple = Вы собираетесь обработать файлы/элементы ({ $count }):
 modal-process-single = Вы собираетесь обработать следующий путь:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ ПРЕДУПРЕЖДЕНИЕ О БЕЗВОЗВРАТНОМ УДАЛЕНИИ
@@ -529,23 +517,93 @@ badge-docker-vm = Виртуальный диск Docker
 badge-docker-area = Хранилище Docker ({ $area })
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 Очистка
+cleanup-desc = Известные папки этого сканирования, место в которых можно освободить: файлы сборки и кэши, которые можно переместить в корзину, а также системные кэши, которые лучше очищать их собственными инструментами.
+cleanup-summary = Мест: { $count }, можно освободить { $size }
+cleanup-regenerable-total = { $size } можно освободить сразу
+cleanup-tool-total = { $size } лучше очистить системными инструментами
+cleanup-tier-regenerable = Воссоздаваемое
+cleanup-tier-tool = Системный инструмент
+cleanup-empty = В этом сканировании нет известных объектов для очистки.
+cleanup-analyzing = Поиск объектов для очистки в сканировании...
+cleanup-run-command = Выполните в терминале:
+cleanup-copy = Копировать
+cleanup-copied = Команда скопирована в буфер обмена.
+cleanup-age-days = Дней: { $days }
+cleanup-age-fresh = Недавнее
+cleanup-toast = 🗑 Найдено { $size } места, которое можно освободить, — откройте вкладку «Очистка», чтобы просмотреть.
+cleanup-hdr-tier = Тип
+cleanup-hdr-title = Что
+cleanup-hdr-path = Расположение
+cleanup-hdr-age = Возраст
+cleanup-hdr-action = Действие
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Снимок загружен: { $name }
+toast-snapshot-saved = Снимок сохранён: { $name }
+toast-snapshot-load-failed = Не удалось загрузить снимок: { $error }
+toast-snapshot-save-failed = Не удалось сохранить снимок: { $error }
+toast-trashed = Перемещено в корзину: { $count }
+toast-trash-failed = Не удалось переместить в корзину: { $count }
+toast-deleted = Удалено безвозвратно: { $count }
+toast-delete-failed = Не удалось удалить: { $count }
+toast-hardlinked = Заменено жёсткими ссылками: { $count }
+toast-softlinked = Заменено символическими ссылками: { $count }
+toast-link-failed = Не удалось заменить ссылками: { $count }
+toast-permission-denied = Доступ запрещён: { $count }. Попробуйте запустить с повышенными правами.
+file-dialog-all = Все файлы
+file-dialog-compressed = Сжатый снимок
+file-dialog-plain = Несжатый снимок
+modal-about-privacy = Политика конфиденциальности
+extensions-none = (без расширения)
+plot-no-files = Нет данных о файлах для графика.
+plot-folder-empty = В выбранной папке нечего показать на графике.
+plot-folder = Папка: { $name }
+plot-other = Прочее
+plot-axis-children = Содержимое папки
+plot-axis-cumulative = Накопленный размер
+plot-waste-no-scan = Данных о дубликатах пока нет. Сначала запустите сканирование в поиске дубликатов файлов.
+plot-waste-none = Дубликаты не занимают здесь лишнего места.
+plot-waste-total = Всего потрачено впустую:
+plot-axis-extension = Расширение файла
+plot-axis-wasted = Потрачено впустую
+plot-box-too-few = Ни у одного расширения не хватает файлов для диаграммы размаха.
+plot-axis-top-extensions = Самые частые расширения
+plot-axis-size = Размер файла
+plot-axis-size-range = Диапазон размеров файлов
+plot-axis-count = Количество файлов
+plot-axis-age = Дней с последнего изменения
+plot-axis-space = Место на диске
+plot-axis-modified = Изменённые файлы
+plot-time-empty = Нет времени изменения для графика.
+plot-time-hint = Обе шкалы времени масштабируются и прокручиваются вместе.
+plot-top-files = 5000 самых больших файлов
+cleanup-what-cache = Кэш { $name }
+cleanup-what-rust = Файлы сборки Rust
+cleanup-what-node = Пакеты Node.js
+cleanup-what-venv = Виртуальное окружение Python
+cleanup-what-thumbnails = Миниатюры
+cleanup-what-journal = Журнал systemd
+cleanup-hint-command = Восстанавливается командой `{ $command }`.
+cleanup-hint-download = При необходимости загружается снова.
+cleanup-hint-rebuild = При необходимости создаётся снова.
+cleanup-hint-venv = Воссоздаётся по зависимостям проекта.
+cleanup-hint-packages = Удаляет пакеты, которые больше не установлены.
+cleanup-hint-journal = Оставляет последние 100 МБ.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Фильтр файлов и папок
+color-by = Цвет по
+color-by-type = Тип
+color-by-age = Возраст
+color-by-folder = Папка
+extensions-other = Всё остальное
+details-bytes = { $count } Б
+details-share = { $share } от этого сканирования
+status-selected = Выбрано { $size }
+age-month = Меньше месяца
+age-half-year = 1–6 месяцев
+age-year = 6–12 месяцев
+age-two-years = 1–2 года
+age-older = Больше 2 лет
+age-unknown = Без даты

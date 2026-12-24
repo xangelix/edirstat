@@ -46,7 +46,8 @@ fn main() {
             .start(
                 canvas,
                 eframe::WebOptions::default(),
-                Box::new(|_cc| {
+                Box::new(|cc| {
+                    edirstat_gui::gui::fonts::install(&cc.egui_ctx);
                     Ok(Box::new(edirstat_gui::GuiApp::new(
                         std::sync::Arc::new(edirstat_core::state::SharedState::new()),
                         None,

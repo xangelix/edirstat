@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the pinned Noto source fonts for the subsetted-font build pipeline
+# Download the pinned Inter, Phosphor and Noto source fonts for the subsetted-font build pipeline
 # (see crates/edirstat-gui/build.rs and scripts/subset_fonts.py).
 #
 # The fonts land in crates/edirstat-gui/assets/fonts/raw/ and are git-ignored:
@@ -13,6 +13,8 @@
 #   - NotoSans{Bengali,Devanagari,Arabic}-Regular.ttf: google/fonts variable
 #     fonts [wdth,wght], whose default instance (wght=400, wdth=100) is exactly
 #     Regular — saved under the uniform -Regular name the pipeline expects.
+#   - Inter-Variable.ttf: google/fonts variable font [opsz,wght].
+#   - Phosphor-Regular.ttf: the icons, from phosphor-icons/web v2.1.2.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -21,11 +23,15 @@ mkdir -p "$FONTS_DIR"
 
 CJK_COMMIT="f8d157532fbfaeda587e826d4cd5b21a49186f7c" # notofonts/noto-cjk main
 GFONTS_COMMIT="5e35378e6bda803962ee6fd257e444a7d459660d" # google/fonts main
+PHOSPHOR_COMMIT="70854726d7bd82ae21f0dc81b5b5c35240a77066" # phosphor-icons/web v2.1.2
 CJK_BASE="https://raw.githubusercontent.com/notofonts/noto-cjk/$CJK_COMMIT/Sans/SubsetOTF"
 GFONTS_BASE="https://raw.githubusercontent.com/google/fonts/$GFONTS_COMMIT/ofl"
+PHOSPHOR_BASE="https://raw.githubusercontent.com/phosphor-icons/web/$PHOSPHOR_COMMIT/src/regular"
 
 # <target filename>|<url>|<sha256>
 FONTS=(
+    "Inter-Variable.ttf|$GFONTS_BASE/inter/Inter%5Bopsz,wght%5D.ttf|29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+    "Phosphor-Regular.ttf|$PHOSPHOR_BASE/Phosphor.ttf|06b91e022b7ee899a63efced879392a74f0bacbda54e4467e9f663220d173a10"
     "NotoSansSC-Regular.otf|$CJK_BASE/SC/NotoSansSC-Regular.otf|faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9"
     "NotoSansTC-Regular.otf|$CJK_BASE/TC/NotoSansTC-Regular.otf|5bab0cb3c1cf89dde07c4a95a4054b195afbcfe784d69d75c340780712237537"
     "NotoSansJP-Regular.otf|$CJK_BASE/JP/NotoSansJP-Regular.otf|dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073"

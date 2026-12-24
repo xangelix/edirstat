@@ -143,6 +143,16 @@ impl FileNode {
         }
     }
 
+    /// Empties a node that has left the tree. It keeps its slot, as an empty folder: statistics
+    /// go through all nodes, and count files.
+    pub const fn retire(&mut self) {
+        self.size = 0;
+        self.file_count = 0;
+        self.first_child = NO_INDEX;
+        self.next_sibling = NO_INDEX;
+        self.flags = Self::FLAG_DIRECTORY;
+    }
+
     #[must_use]
     #[inline]
     pub fn from_metadata(name_id: StringId, parent: Option<u32>, meta: &EntryMetadata) -> Self {
@@ -519,6 +529,168 @@ pub fn clean_unc_path(path: &str) -> Cow<'_, str> {
             }
         },
     )
+}
+
+#[derive(Debug, Clone)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct EntryMetadata {
+    pub name: CompactString,
+    pub is_dir: bool,
+    pub is_symlink: bool,
+    pub is_dataless: bool,
+    pub is_special: bool,
+    pub len: u64,
+    pub modified_timestamp: u32,
+    pub created_timestamp: u32,
+    pub file_id: (u64, u64),
+    pub no_permission: bool,
+}
+
+impl EntryMetadata {
+    pub fn from_dir_entry(entry: &std::fs::DirEntry) -> Option<Self> {
+        let metadata_res = entry.metadata();
+        let name = entry.file_name().to_string_lossy().into();
+
+        match metadata_res {
+            Ok(metadata) => {
+                let is_dir = metadata.is_dir();
+                let is_symlink = metadata.is_symlink();
+                let is_dataless = crate::fs_utils::is_dataless_file(&metadata);
+
+                #[cfg(unix)]
+                let is_special = {
+                    use std::os::unix::fs::FileTypeExt as _;
+                    let ft = metadata.file_type();
+                    ft.is_fifo() || ft.is_socket() || ft.is_block_device() || ft.is_char_device()
+                };
+                #[cfg(not(unix))]
+                let is_special = false;
+
+                let len = metadata.len();
+
+                let modified_timestamp = metadata
+                    .modified()
+                    .map_or(0, crate::time_utils::system_time_to_unix_timestamp);
+                let created_timestamp = metadata
+                    .created()
+                    .map_or(0, crate::time_utils::system_time_to_unix_timestamp);
+
+                let file_id = crate::file_id::get_entry_file_id(entry, &metadata);
+
+                Some(Self {
+                    name,
+                    is_dir,
+                    is_symlink,
+                    is_dataless,
+                    is_special,
+                    len,
+                    modified_timestamp,
+                    created_timestamp,
+                    file_id,
+                    no_permission: false,
+                })
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                let file_type = entry.file_type().ok();
+                let is_dir = file_type.as_ref().is_some_and(std::fs::FileType::is_dir);
+                let is_symlink = file_type
+                    .as_ref()
+                    .is_some_and(std::fs::FileType::is_symlink);
+                Some(Self {
+                    name,
+                    is_dir,
+                    is_symlink,
+                    is_dataless: false,
+                    is_special: false,
+                    len: 0,
+                    modified_timestamp: 0,
+                    created_timestamp: 0,
+                    file_id: (0, 0),
+                    no_permission: true,
+                })
+            }
+            Err(_) => None,
+        }
+    }
+}
+
+/// Performs a zero-allocation operation on a lowercase slice representation of the extension.
+/// Uses a stack array for extensions up to 32 bytes, falling back to dynamic allocation only
+///
+/// for rare, exceptionally long extensions.
+#[inline]
+pub fn with_lowercase_ext<R, F: FnOnce(&str) -> R>(ext: &str, f: F) -> R {
+    let mut buf = [0u8; 32];
+    if ext.len() <= 32 {
+        let mut len = 0;
+        for (b, dest) in ext.bytes().zip(buf.iter_mut()) {
+            *dest = b.to_ascii_lowercase();
+            len += 1;
+        }
+        if let Ok(s) = std::str::from_utf8(&buf[..len]) {
+            return f(s);
+        }
+    }
+    f(&ext.to_ascii_lowercase())
+}
+
+/// Zero-allocation raw extension slicer
+#[inline]
+#[must_use]
+pub fn get_ext_slice(name: &str) -> &str {
+    name.rfind('.').map_or(NO_EXTENSION, |dot_idx| {
+        if dot_idx > 0 && dot_idx < name.len() - 1 {
+            &name[dot_idx + 1..]
+        } else {
+            NO_EXTENSION
+        }
+    })
+}
+
+/// A branchless case-insensitive ASCII byte comparison.
+/// Structuring this cleanly allows the LLVM compiler to generate SIMD vector registers.
+#[inline]
+#[must_use]
+pub const fn ascii_case_insensitive_eq(h: u8, n: u8) -> bool {
+    if h == n {
+        return true;
+    }
+    // Check if they differ only by the 5th bit (uppercase vs lowercase shift)
+    // and that the character resides within the alphabetic ASCII range.
+    let diff = h ^ n;
+    if diff == 0x20 {
+        let h_lower = h | 0x20;
+        h_lower >= b'a' && h_lower <= b'z'
+    } else {
+        false
+    }
+}
+
+#[must_use]
+pub fn contains_case_insensitive(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let h_bytes = haystack.as_bytes();
+        let n_bytes = needle_lower.as_bytes();
+
+        if h_bytes.len() < n_bytes.len() {
+            return false;
+        }
+
+        // Search for needle using a contiguous window match
+        h_bytes.windows(n_bytes.len()).any(|window| {
+            window
+                .iter()
+                .zip(n_bytes)
+                .all(|(&h, &n)| ascii_case_insensitive_eq(h, n))
+        })
+    } else {
+        // Fallback for non-ASCII paths
+        haystack.to_lowercase().contains(needle_lower)
+    }
 }
 
 #[cfg(test)]
@@ -1073,167 +1245,5 @@ mod tests {
         assert!(contains_case_insensitive("HeLLo", "hello"));
         // The non-ASCII fallback lowercases the haystack before searching.
         assert!(contains_case_insensitive("HÉLLÖ WÖRLD", "héllö"));
-    }
-}
-
-#[derive(Debug, Clone)]
-#[allow(clippy::struct_excessive_bools)]
-pub struct EntryMetadata {
-    pub name: CompactString,
-    pub is_dir: bool,
-    pub is_symlink: bool,
-    pub is_dataless: bool,
-    pub is_special: bool,
-    pub len: u64,
-    pub modified_timestamp: u32,
-    pub created_timestamp: u32,
-    pub file_id: (u64, u64),
-    pub no_permission: bool,
-}
-
-impl EntryMetadata {
-    pub fn from_dir_entry(entry: &std::fs::DirEntry) -> Option<Self> {
-        let metadata_res = entry.metadata();
-        let name = entry.file_name().to_string_lossy().into();
-
-        match metadata_res {
-            Ok(metadata) => {
-                let is_dir = metadata.is_dir();
-                let is_symlink = metadata.is_symlink();
-                let is_dataless = crate::fs_utils::is_dataless_file(&metadata);
-
-                #[cfg(unix)]
-                let is_special = {
-                    use std::os::unix::fs::FileTypeExt as _;
-                    let ft = metadata.file_type();
-                    ft.is_fifo() || ft.is_socket() || ft.is_block_device() || ft.is_char_device()
-                };
-                #[cfg(not(unix))]
-                let is_special = false;
-
-                let len = metadata.len();
-
-                let modified_timestamp = metadata
-                    .modified()
-                    .map_or(0, crate::time_utils::system_time_to_unix_timestamp);
-                let created_timestamp = metadata
-                    .created()
-                    .map_or(0, crate::time_utils::system_time_to_unix_timestamp);
-
-                let file_id = crate::file_id::get_entry_file_id(entry, &metadata);
-
-                Some(Self {
-                    name,
-                    is_dir,
-                    is_symlink,
-                    is_dataless,
-                    is_special,
-                    len,
-                    modified_timestamp,
-                    created_timestamp,
-                    file_id,
-                    no_permission: false,
-                })
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                let file_type = entry.file_type().ok();
-                let is_dir = file_type.as_ref().is_some_and(std::fs::FileType::is_dir);
-                let is_symlink = file_type
-                    .as_ref()
-                    .is_some_and(std::fs::FileType::is_symlink);
-                Some(Self {
-                    name,
-                    is_dir,
-                    is_symlink,
-                    is_dataless: false,
-                    is_special: false,
-                    len: 0,
-                    modified_timestamp: 0,
-                    created_timestamp: 0,
-                    file_id: (0, 0),
-                    no_permission: true,
-                })
-            }
-            Err(_) => None,
-        }
-    }
-}
-
-/// Performs a zero-allocation operation on a lowercase slice representation of the extension.
-/// Uses a stack array for extensions up to 32 bytes, falling back to dynamic allocation only
-///
-/// for rare, exceptionally long extensions.
-#[inline]
-pub fn with_lowercase_ext<R, F: FnOnce(&str) -> R>(ext: &str, f: F) -> R {
-    let mut buf = [0u8; 32];
-    if ext.len() <= 32 {
-        let mut len = 0;
-        for (b, dest) in ext.bytes().zip(buf.iter_mut()) {
-            *dest = b.to_ascii_lowercase();
-            len += 1;
-        }
-        if let Ok(s) = std::str::from_utf8(&buf[..len]) {
-            return f(s);
-        }
-    }
-    f(&ext.to_ascii_lowercase())
-}
-
-/// Zero-allocation raw extension slicer
-#[inline]
-#[must_use]
-pub fn get_ext_slice(name: &str) -> &str {
-    name.rfind('.').map_or(NO_EXTENSION, |dot_idx| {
-        if dot_idx > 0 && dot_idx < name.len() - 1 {
-            &name[dot_idx + 1..]
-        } else {
-            NO_EXTENSION
-        }
-    })
-}
-
-/// A branchless case-insensitive ASCII byte comparison.
-/// Structuring this cleanly allows the LLVM compiler to generate SIMD vector registers.
-#[inline]
-#[must_use]
-pub const fn ascii_case_insensitive_eq(h: u8, n: u8) -> bool {
-    if h == n {
-        return true;
-    }
-    // Check if they differ only by the 5th bit (uppercase vs lowercase shift)
-    // and that the character resides within the alphabetic ASCII range.
-    let diff = h ^ n;
-    if diff == 0x20 {
-        let h_lower = h | 0x20;
-        h_lower >= b'a' && h_lower <= b'z'
-    } else {
-        false
-    }
-}
-
-#[must_use]
-pub fn contains_case_insensitive(haystack: &str, needle_lower: &str) -> bool {
-    if needle_lower.is_empty() {
-        return true;
-    }
-
-    if haystack.is_ascii() && needle_lower.is_ascii() {
-        let h_bytes = haystack.as_bytes();
-        let n_bytes = needle_lower.as_bytes();
-
-        if h_bytes.len() < n_bytes.len() {
-            return false;
-        }
-
-        // Search for needle using a contiguous window match
-        h_bytes.windows(n_bytes.len()).any(|window| {
-            window
-                .iter()
-                .zip(n_bytes)
-                .all(|(&h, &n)| ascii_case_insensitive_eq(h, n))
-        })
-    } else {
-        // Fallback for non-ASCII paths
-        haystack.to_lowercase().contains(needle_lower)
     }
 }

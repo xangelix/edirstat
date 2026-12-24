@@ -82,7 +82,7 @@ impl Coordinator {
                 .store(Arc::new(extension_stats));
         }
 
-        self.shared_state.is_scanning.store(false, Ordering::SeqCst);
+        self.shared_state.finish_scan();
     }
 }
 

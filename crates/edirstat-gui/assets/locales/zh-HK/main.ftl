@@ -4,9 +4,9 @@ view = 檢視
 help = 說明
 
 # Menu Bar Actions
-new-scan = 📁 新掃瞄
+new-scan = 🔍 新掃瞄
 save-snapshot = 💾 儲存快照
-load-snapshot = 📖 載入快照
+load-snapshot = 📂 載入快照
 
 # Menu Bar Status
 idle = 閒置
@@ -15,7 +15,9 @@ idle = 閒置
 monospace-paths = 🅰 等寬路徑
 highlight-duplicates = ✨ 醒目顯示重複檔案
 treemap-borders = 🔳 矩形樹圖框線
-treemap-style =  矩形樹圖樣式
+treemap-style =  矩形樹圖樣式
+treemap-classic = 傳統
+treemap-style-flat = 純色
 treemap-style-vertical = 垂直漸層
 treemap-style-offset-vertical = 偏移垂直漸層
 treemap-style-diagonal = 對角漸層
@@ -27,26 +29,25 @@ language = 💬 語言
 layout-mode = 版面配置模式：
 classic-layout = 傳統版面配置
 windirstat-layout = WinDirStat 版面配置
-vis-mode-treemap = 📊 矩形樹圖
-vis-mode-plots = 📈 圖表
+vis-mode-treemap = 🔲 矩形樹圖
+vis-mode-plots = 📊 圖表
 select-plot-label = 選取圖表：
 vis-mode-deduplicator = 👥 重複檔案搜尋器
-search-filter-label = 🔍 篩選：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 顯示左面板 (F9)
-   *[false] ◀ 隱藏左面板 (F9)
+    [true] ▶ 顯示左面板
+   *[false] ◀ 隱藏左面板
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 顯示右面板 (F11)
-       *[false] ▶ 顯示副檔名面板 (F11)
+        [true] ◀ 顯示右面板
+       *[false] ▶ 顯示副檔名面板
     }
    *[false] { $is_classic ->
-        [true] ▶ 隱藏右面板 (F11)
-       *[false] ◀ 隱藏副檔名面板 (F11)
+        [true] ▶ 隱藏右面板
+       *[false] ◀ 隱藏副檔名面板
     }
 }
 
@@ -56,24 +57,19 @@ web-not-available = 此功能在網頁版本中無法使用
 
 # Status Indicators
 scanning-disk = 正在掃瞄磁碟…
-scan-complete = 掃瞄完成
+scan-complete = ✓ 掃瞄完成
 scan-cancelled = 掃瞄已取消
-path-label = 路徑：{ $path }
 worker-threads = ⚡ { $count } 個工作線程
 worker-threads-hover = 分配用於目錄遍歷的平行、工作竊取 CPU 核心數目。
 
 # Stats Panel (Bottom)
-directories-count = 📁 目錄：{ $count }
-files-count = 📄 檔案：{ $count }
-total-size = 💾 總大小：{ $size }
-elapsed-time = ⏱ 時間：{ $time }
-scan-speed = ⚡ 速度：{ $speed }/s
+directories-count = 目錄：{ $count }
+files-count = 檔案：{ $count }
+total-size = { $size }
+elapsed-time = 時間：{ $time }
+scan-speed = 速度：{ $speed }/s
 
 # Selection Info
-selection-path = 選取項目：{ $path }
-selection-items = 選取項目：{ $count ->
-   *[other] { $count } 個項目
-}
 
 # Plot Types
 plot-size-distribution = 📊 檔案大小分佈
@@ -134,7 +130,6 @@ dedup-phase-finished = 已在 { $duration } 內完成！找到 { $count } 個重
 dedup-scan-cancelled-with-error = 掃瞄已取消：{ $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = 檔案名稱
 dedup-hdr-directory = 上層目錄
 dedup-hdr-size = 大小
@@ -146,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 詳細資料
 explorer-deselect-hover = 取消選取項目
-explorer-deselect-single-hover = 取消選取此項目
 explorer-selected-items-count = { $count ->
    *[other] 已選取 { $count } 個項目
 }
-explorer-total-size = 總大小：{ $size }
-explorer-files = 檔案：{ $count }
-explorer-directories = 目錄：{ $count }
 explorer-actions-title = 動作
 explorer-actions-operations = 操作：
 explorer-action-refresh-hover = 重新整理所有選取的目錄子樹
 explorer-grid-type = 類型：
 explorer-grid-size = 大小：
-explorer-grid-bytes = 位元組：
 explorer-grid-items = 項目：
 explorer-grid-files = 檔案：
 explorer-grid-subdirs = 子目錄：
@@ -185,8 +174,8 @@ explorer-action-refresh-directory = 🔄 重新整理目錄
 
 # Explorer Empty State
 explorer-empty-state = 按一下「新掃瞄」以瀏覽磁碟使用情況。
+explorer-no-matches = 沒有與「{ $query }」相符的名稱。
 choose-an-option = 請選擇一個選項
-web-viewer = 網頁檢視器
 load-demo = 👁 載入範例示範快照
 placeholder-treemap = 掃瞄後的檔案系統將在此以矩形樹圖顯示。
 placeholder-plots = 掃瞄後的檔案系統將在此繪製成圖表。
@@ -199,7 +188,7 @@ zoom-up-level = ⏶ 向上級目錄
 zoom-empty-dir = 目錄為空
 
 # --- Extensions Panel ---
-extensions-header = 📂 副檔名
+extensions-header = 副檔名
 extensions-empty = 尚未收集統計資料。
 extensions-hover-files = 檔案：{ $count }
 
@@ -215,6 +204,8 @@ op-copy-path = 複製路徑
 op-copy-name = 複製名稱
 op-move-trash = 移至回收站
 op-permanently-delete = 永久刪除
+operation-one = 請先只選取一個項目
+operation-at-least-one = 請先選取至少一個項目
 
 # Toast Notifications
 toast-already-root = 已在根層級
@@ -237,7 +228,7 @@ toast-copied-names = 已複製 { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = 記住此確認，並套用至日後的所有檔案及目錄
-modal-process-multiple = 您即將處理 { $count } 個重複檔案/項目：
+modal-process-multiple = 您即將處理 { $count } 個檔案/項目：
 modal-process-single = 您即將處理下列路徑：
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ 永久刪除警告
@@ -415,9 +406,9 @@ docker-desc = 本機 Docker 的磁碟用量，直接讀取磁碟上的資料目�
 docker-no-install = 此系統上未找到 Docker。
 docker-env-roots-title = 資料根目錄
 docker-env-vmdisks-title = 虛擬磁碟
-docker-env-socket = Daemon socket:
-docker-env-roots-header = Data Roots ({ $count })
-docker-env-vmdisks-header = Virtual Machine Disks ({ $count })
+docker-env-socket = 常駐程式通訊端：
+docker-env-roots-header = 資料根目錄（{ $count }）
+docker-env-vmdisks-header = 虛擬機器磁碟（{ $count }）
 docker-kind-overlay2 = overlay2
 docker-kind-containerd = containerd (Image 儲存)
 docker-kind-unknown = 不明配置
@@ -435,7 +426,7 @@ docker-not-readable = ❌ 無法讀取
 docker-vm-size = 顯示大小 { $apparent }，磁碟已配置 { $allocated }
 docker-vm-note = 💽 Docker Desktop 將所有資料儲存在上面的 VM 磁碟內。內容無法從主系統分析。
 docker-needs-elevated = ⚠ 找到 Docker 資料根目錄，但無法讀取。請以提高的權限 (sudo 或管理員) 執行 eDirStat 以進行分析。
-docker-unsupported-layout = This Docker data root uses a storage layout eDirStat cannot analyze yet (overlay2 only for now).
+docker-unsupported-layout = 此 Docker 資料根目錄使用的儲存配置 eDirStat 尚未能分析（目前只支援 overlay2）。
 docker-analyze = ⚡ 分析
 docker-analyzing = 正在分析 Docker 資料根目錄...
 docker-error = Docker 讀取失敗: { $error }
@@ -444,7 +435,7 @@ docker-lbl-shared = 共用層
 docker-lbl-unique = 唯一 Image 資料
 docker-lbl-containers = 容器 RW
 docker-lbl-volumes = 磁碟區
-docker-lbl-build-cache = 組建快取
+docker-lbl-build-cache = 建置快取
 docker-lbl-logs = 容器記錄
 docker-lbl-reclaimable = 可回收
 docker-section-images = Image
@@ -462,72 +453,142 @@ docker-warn-large-log = 容器 '{ $container }' 的記錄檔案很大 ({ $size }
 docker-warn-unref-layer = 層 { $cache_id } 未被任何 Image 使用 (可回收 { $size })。
 docker-warn-root-unreadable = 資料根目錄 { $path } 無法讀取 (需要提高的權限)。
 docker-warn-metadata = 中繼資料異常: { $detail }
-docker-warn-containerd-partial = The containerd image store is in use: images and layers cannot be attributed from disk (Docker API support is planned), so this inventory covers containers, logs, volumes, and build cache only.
-docker-source-disk = disk scan
-docker-source-partial = disk scan (partial)
+docker-warn-containerd-partial = 正在使用 containerd Image 儲存庫：無法從磁碟判斷 Image 和層的歸屬（計劃支援 Docker API），因此本清單只包括容器、記錄、磁碟區和建置快取。
+docker-source-disk = 磁碟掃瞄
+docker-source-partial = 磁碟掃瞄（部分）
 docker-source-api = Docker API
-docker-collected-at = Collected at { $time }
-docker-refresh = 🔄 Refresh
-docker-no-snapshot-data = This snapshot contains no Docker data.
-docker-sandbox-unavailable = Live Docker integration isn't available in the App Store version of eDirStat, but snapshots collected on other machines can still be reviewed here.
-docker-delete = Delete
-docker-delete-title = Delete Docker Image
-docker-delete-confirm = Delete the Docker image { $name } ({ $size }) through the Docker daemon?
-docker-delete-warning = This untags and deletes the image through the Docker daemon. The operation cannot be undone; layers still referenced by other images are kept.
-docker-delete-force = Force removal
-docker-delete-force-hover = Remove the image even if containers reference it (the daemon's force flag).
-docker-deleting = Deleting image...
-docker-delete-done = Image { $name } deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-failed = Could not delete the image: { $error }
-docker-delete-container = Delete Container
-docker-delete-volume = Delete Volume
-docker-delete-container-confirm = Delete the container { $name } (writable layer { $size }, log { $extra }) through the Docker daemon?
-docker-delete-volume-confirm = Delete the volume { $name } ({ $size }) through the Docker daemon?
-docker-delete-container-warning = This permanently removes the container through the Docker daemon. The operation cannot be undone.
-docker-delete-volume-warning = This permanently removes the volume and its data through the Docker daemon. The operation cannot be undone.
-docker-delete-container-force-hover = Remove the container even if it is still running (the daemon's force flag).
-docker-delete-volume-force-hover = Remove the volume even if containers are using it (the daemon's force flag).
-docker-deleting-container = Deleting container...
-docker-deleting-volume = Deleting volume...
-docker-delete-container-done = Container { $name } deleted.
-docker-delete-volume-done = Volume { $name } deleted.
-docker-delete-container-failed = Could not delete the container: { $error }
-docker-delete-volume-failed = Could not delete the volume: { $error }
-docker-hdr-created = Created
-docker-hdr-refs = Refs
-docker-delete-title-multi = Delete Docker Images
-docker-delete-container-multi = Delete Containers
-docker-delete-volume-multi = Delete Volumes
-docker-delete-confirm-multi = Delete { $count } images ({ $size } total) through the Docker daemon?
-docker-delete-container-confirm-multi = Delete { $count } containers (writable layer { $size }, log { $extra } total) through the Docker daemon?
-docker-delete-volume-confirm-multi = Delete { $count } volumes ({ $size } total) through the Docker daemon?
-docker-delete-more = ... and { $count } more
-docker-delete-done-multi = { $count } images deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-container-done-multi = { $count } containers deleted.
-docker-delete-volume-done-multi = { $count } volumes deleted.
-docker-delete-partial-multi = { $succeeded } of { $count } deleted, { $failed } failed. First error: { $error }
+docker-collected-at = 收集時間：{ $time }
+docker-refresh = 🔄 重新整理
+docker-no-snapshot-data = 此快照不包含 Docker 資料。
+docker-sandbox-unavailable = App Store 版 eDirStat 不支援直接連接 Docker，但仍可在此檢視在其他電腦上收集的快照。
+docker-delete = 刪除
+docker-delete-title = 刪除 Docker Image
+docker-delete-confirm = 透過 Docker 常駐程式刪除 Docker Image { $name }（{ $size }）？
+docker-delete-warning = 將透過 Docker 常駐程式移除該 Image 的標籤並刪除 Image。此操作無法復原；仍被其他 Image 引用的層會保留。
+docker-delete-force = 強制移除
+docker-delete-force-hover = 即使有容器引用也移除 Image（常駐程式的 force 旗標）。
+docker-deleting = 正在刪除 Image...
+docker-delete-done = 已刪除 Image { $name }：移除標籤 { $untagged } 個，刪除層 { $deleted } 個。
+docker-delete-failed = 無法刪除 Image：{ $error }
+docker-delete-container = 刪除容器
+docker-delete-volume = 刪除磁碟區
+docker-delete-container-confirm = 透過 Docker 常駐程式刪除容器 { $name }（可寫層 { $size }，記錄 { $extra }）？
+docker-delete-volume-confirm = 透過 Docker 常駐程式刪除磁碟區 { $name }（{ $size }）？
+docker-delete-container-warning = 將透過 Docker 常駐程式永久移除該容器。此操作無法復原。
+docker-delete-volume-warning = 將透過 Docker 常駐程式永久移除該磁碟區及其資料。此操作無法復原。
+docker-delete-container-force-hover = 即使容器仍在執行也將其移除（常駐程式的 force 旗標）。
+docker-delete-volume-force-hover = 即使有容器正在使用也移除該磁碟區（常駐程式的 force 旗標）。
+docker-deleting-container = 正在刪除容器...
+docker-deleting-volume = 正在刪除磁碟區...
+docker-delete-container-done = 已刪除容器 { $name }。
+docker-delete-volume-done = 已刪除磁碟區 { $name }。
+docker-delete-container-failed = 無法刪除容器：{ $error }
+docker-delete-volume-failed = 無法刪除磁碟區：{ $error }
+docker-hdr-created = 建立時間
+docker-hdr-refs = 引用數
+docker-delete-title-multi = 刪除 Docker Image
+docker-delete-container-multi = 刪除容器
+docker-delete-volume-multi = 刪除磁碟區
+docker-delete-confirm-multi = 透過 Docker 常駐程式刪除 { $count } 個 Image（共 { $size }）？
+docker-delete-container-confirm-multi = 透過 Docker 常駐程式刪除 { $count } 個容器（共：可寫層 { $size }，記錄 { $extra }）？
+docker-delete-volume-confirm-multi = 透過 Docker 常駐程式刪除 { $count } 個磁碟區（共 { $size }）？
+docker-delete-more = ... 以及另外 { $count } 個
+docker-delete-done-multi = 已刪除 { $count } 個 Image：移除標籤 { $untagged } 個，刪除層 { $deleted } 個。
+docker-delete-container-done-multi = 已刪除 { $count } 個容器。
+docker-delete-volume-done-multi = 已刪除 { $count } 個磁碟區。
+docker-delete-partial-multi = { $count } 個中已刪除 { $succeeded } 個，{ $failed } 個失敗。首個錯誤：{ $error }
 badge-docker = Docker 資料根目錄
 badge-docker-vm = Docker 虛擬磁碟
 badge-docker-area = Docker { $area } 儲存
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 清理
+cleanup-desc = 今次掃瞄中可回收空間的常見目錄：可移至回收站的建置檔案和快取，以及最好用其自帶工具清理的系統快取。
+cleanup-summary = { $count } 個位置可釋放 { $size }
+cleanup-regenerable-total = { $size } 可直接回收
+cleanup-tool-total = { $size } 建議用系統工具清理
+cleanup-tier-regenerable = 可重新產生
+cleanup-tier-tool = 系統工具
+cleanup-empty = 今次掃瞄中沒有已知的清理目標。
+cleanup-analyzing = 正在掃瞄結果中尋找清理目標...
+cleanup-run-command = 在終端機中執行：
+cleanup-copy = 複製
+cleanup-copied = 指令已複製到剪貼簿。
+cleanup-age-days = { $days } 天
+cleanup-age-fresh = 最近
+cleanup-toast = 🗑 找到 { $size } 可回收空間，開啟「清理」分頁查看。
+cleanup-hdr-tier = 類別
+cleanup-hdr-title = 內容
+cleanup-hdr-path = 位置
+cleanup-hdr-age = 時間
+cleanup-hdr-action = 操作
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = 已載入快照：{ $name }
+toast-snapshot-saved = 已儲存快照：{ $name }
+toast-snapshot-load-failed = 無法載入快照：{ $error }
+toast-snapshot-save-failed = 無法儲存快照：{ $error }
+toast-trashed = 已移至回收站：{ $count }
+toast-trash-failed = 無法移至回收站：{ $count }
+toast-deleted = 已永久刪除：{ $count }
+toast-delete-failed = 無法刪除：{ $count }
+toast-hardlinked = 已以硬連結取代：{ $count }
+toast-softlinked = 已以軟連結取代：{ $count }
+toast-link-failed = 無法以連結取代：{ $count }
+toast-permission-denied = 權限不足：{ $count }。請嘗試以更高權限執行。
+file-dialog-all = 所有檔案
+file-dialog-compressed = 壓縮快照
+file-dialog-plain = 未壓縮快照
+modal-about-privacy = 私隱政策
+extensions-none = （無副檔名）
+plot-no-files = 沒有可繪製的檔案資料。
+plot-folder-empty = 所選資料夾中沒有可繪製的內容。
+plot-folder = 資料夾：{ $name }
+plot-other = 其他
+plot-axis-children = 資料夾內容
+plot-axis-cumulative = 累計大小
+plot-waste-no-scan = 尚無重複檔案資料。請先在重複檔案搜尋器中執行掃瞄。
+plot-waste-none = 這裡沒有浪費空間的重複檔案。
+plot-waste-total = 浪費空間總計：
+plot-axis-extension = 副檔名
+plot-axis-wasted = 浪費的空間
+plot-box-too-few = 沒有副檔名擁有足夠的檔案來繪製箱形圖。
+plot-axis-top-extensions = 最常見的副檔名
+plot-axis-size = 檔案大小
+plot-axis-size-range = 檔案大小範圍
+plot-axis-count = 檔案數量
+plot-axis-age = 距上次更改的日數
+plot-axis-space = 磁碟空間
+plot-axis-modified = 已修改的檔案
+plot-time-empty = 沒有可繪製的修改時間。
+plot-time-hint = 兩條時間線會一起縮放和捲動。
+plot-top-files = 最大的 5,000 個檔案
+cleanup-what-cache = { $name } 快取
+cleanup-what-rust = Rust 建置檔案
+cleanup-what-node = Node.js 套件
+cleanup-what-venv = Python 虛擬環境
+cleanup-what-thumbnails = 縮圖
+cleanup-what-journal = systemd 日誌
+cleanup-hint-command = 可用 `{ $command }` 還原。
+cleanup-hint-download = 需要時會重新下載。
+cleanup-hint-rebuild = 需要時會重新建立。
+cleanup-hint-venv = 可根據專案的相依套件重新建立。
+cleanup-hint-packages = 移除不再安裝的套件。
+cleanup-hint-journal = 保留最近的 100 MB。
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = 篩選檔案和資料夾
+color-by = 着色依據
+color-by-type = 類型
+color-by-age = 時間
+color-by-folder = 資料夾
+extensions-other = 其他全部
+details-bytes = { $count } 位元組
+details-share = 佔本次掃描的 { $share }
+status-selected = 已選取 { $size }
+age-month = 不到 1 個月
+age-half-year = 1–6 個月
+age-year = 6–12 個月
+age-two-years = 1–2 年
+age-older = 2 年以上
+age-unknown = 無日期

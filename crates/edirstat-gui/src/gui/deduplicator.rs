@@ -6,12 +6,125 @@ use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use fluent_zero::t;
 
+use super::theme;
 use crate::arena::FileArenaSnapshot;
 
 #[cfg(not(target_family = "wasm"))]
 use crate::stats::deduplicator::run_deduplication;
 
+/// Sizes line up at the right.
+fn number_cell(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> egui::Response) {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add);
+}
+
 impl super::GuiApp {
+    /// The duplicate groups selected whole, the original included: a file's name and its copies.
+    pub(crate) fn fully_selected_groups(
+        &self,
+        snapshot: &FileArenaSnapshot,
+    ) -> Vec<(String, Vec<u32>)> {
+        if self.selected_duplicates.is_empty() {
+            return Vec::new();
+        }
+        let results = self.deduplicator_results.read();
+        let whole = |nodes: &[u32]| {
+            nodes
+                .iter()
+                .all(|idx| self.selected_duplicates.contains(idx))
+        };
+        results
+            .groups
+            .iter()
+            .filter(|group| whole(&group.nodes))
+            .filter_map(|group| {
+                let node = snapshot.nodes.get(*group.nodes.first()? as usize)?;
+                let name = snapshot.string_pool.get(node.name_id).unwrap_or("unknown");
+                Some((name.to_owned(), group.nodes.clone()))
+            })
+            .collect()
+    }
+
+    /// Warns that groups are selected with no copy left out.
+    pub(crate) fn draw_dedup_warning(&self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        let fully_selected_groups_info = self.fully_selected_groups(snapshot);
+        if fully_selected_groups_info.is_empty() {
+            return;
+        }
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(16));
+
+        let time = ui.input(|i| i.time);
+        #[allow(clippy::cast_possible_truncation)]
+        let pulse = 0.5f64.mul_add((time * 6.0).sin(), 0.5) as f32;
+        let alpha = 0.6f32.mul_add(pulse, 0.4);
+        let warning_red = theme::get_warning_red();
+        let glow_color = warning_red.linear_multiply(alpha * 0.15);
+        let text_color = warning_red.linear_multiply(0.4f32.mul_add(pulse, 0.6));
+
+        let frame = egui::Frame::new()
+            .fill(glow_color)
+            .stroke(egui::Stroke::new(
+                1.0f32,
+                warning_red.linear_multiply(alpha * 0.4),
+            ))
+            .inner_margin(egui::Margin::symmetric(8, 4))
+            .corner_radius(4.0);
+
+        let response = frame
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(t!("dedup-warning-title"))
+                            .strong()
+                            .color(text_color),
+                    );
+                    ui.separator();
+                    ui.label(
+                        egui::RichText::new(t!(
+                            "dedup-warning-desc",
+                            { "count" => fully_selected_groups_info.len() }
+                        ))
+                        .color(ui.visuals().text_color()),
+                    );
+                });
+            })
+            .response;
+
+        response.on_hover_ui(|ui| {
+            ui.set_max_width(450.0);
+            ui.heading(
+                egui::RichText::new(t!("dedup-warning-no-original"))
+                    .color(theme::get_warning_red())
+                    .strong(),
+            );
+            ui.label(t!("dedup-warning-details"));
+            ui.separator();
+
+            egui::ScrollArea::vertical()
+                .max_height(250.0)
+                .show(ui, |ui| {
+                    for (filename, nodes) in &fully_selected_groups_info {
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                ui.colored_label(theme::get_warning_red(), "🔥");
+                                ui.strong(filename);
+                                ui.weak(t!(
+                                    "dedup-copies-selected",
+                                    { "count" => nodes.len() }
+                                ));
+                            });
+                            for &idx in nodes {
+                                let path = snapshot.get_full_path(idx);
+                                let cleaned_path = crate::arena::clean_unc_path(&path);
+                                ui.small(format!("  - {cleaned_path}"));
+                            }
+                            ui.add_space(4.0);
+                        });
+                    }
+                });
+        });
+    }
+
     pub(crate) fn render_deduplicator_tab(
         &mut self,
         ui: &mut egui::Ui,
@@ -26,12 +139,14 @@ impl super::GuiApp {
         }
 
         ui.horizontal(|ui| {
-            ui.label(t!("dedup-desc"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(5.0);
                 if ui.button(t!("dedup-how-it-works")).clicked() {
                     self.active_modal = Some(crate::gui::ActiveModal::HowItWorks);
                 }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.add(egui::Label::new(t!("dedup-desc")).truncate());
+                });
             });
         });
         ui.separator();
@@ -59,7 +174,7 @@ impl super::GuiApp {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     response = response.on_hover_text(t!("dedup-cancel-hover"));
 
-                    let stroke = egui::Stroke::new(2.0f32, crate::colors::WARNING_RED);
+                    let stroke = egui::Stroke::new(2.0f32, crate::colors::get_warning_red());
                     let inset = 4.0;
                     ui.painter().line_segment(
                         [
@@ -182,16 +297,14 @@ impl super::GuiApp {
             });
 
             if progress_snap.finished {
+                let summary = self.deduplicator_results.read().summary();
                 if let Some(err) = &progress_snap.error {
                     ui.colored_label(
-                        crate::colors::COLOR_WARNING_YELLOW,
+                        crate::colors::get_warning_yellow(),
                         t!("dedup-scan-cancelled-with-error", { "error" => err.as_str() }),
                     );
-                } else if !progress_snap.name.is_empty() && progress_snap.name != "Deduplicator" {
-                    ui.colored_label(
-                        crate::colors::COLOR_SCAN_COMPLETE,
-                        progress_snap.name.as_str(),
-                    );
+                } else if let Some(summary) = summary {
+                    ui.colored_label(crate::colors::get_color_scan_complete(), summary);
                 }
             }
         }
@@ -218,7 +331,7 @@ impl super::GuiApp {
                 ui.centered_and_justified(|ui| {
                     if is_running {
                         ui.label(t!("dedup-analyzing"));
-                    } else {
+                    } else if progress_snap.finished {
                         ui.label(t!("dedup-no-duplicates"));
                     }
                 });
@@ -230,16 +343,17 @@ impl super::GuiApp {
             ui.horizontal_wrapped(|ui| {
                 ui.scope(|ui| {
                     ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                        crate::colors::BUTTON_BLUE;
+                        crate::colors::get_button_blue();
                     ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                        crate::colors::BUTTON_BLUE_HOVER;
-                    ui.style_mut().visuals.widgets.active.weak_bg_fill = crate::colors::BUTTON_BLUE;
+                        crate::colors::get_button_blue_hover();
+                    ui.style_mut().visuals.widgets.active.weak_bg_fill =
+                        crate::colors::get_button_blue();
                     ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
                     ui.style_mut().visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
                     ui.style_mut().visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
 
                     let select_label = egui::RichText::new(t!("dedup-select-items"))
-                        .color(crate::colors::COLOR_WHITE)
+                        .color(crate::colors::on_button(crate::colors::get_button_blue()))
                         .strong();
 
                     let menu_config = egui::containers::menu::MenuConfig::default()
@@ -452,11 +566,11 @@ impl super::GuiApp {
                     .add_enabled_ui(has_selection && crate::IS_NATIVE, |ui| {
                         ui.scope(|ui| {
                             ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                                crate::colors::BUTTON_ORANGE;
+                                crate::colors::get_button_orange();
                             ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                                crate::colors::BUTTON_ORANGE_HOVER;
+                                crate::colors::get_button_orange_hover();
                             ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                                crate::colors::BUTTON_ORANGE;
+                                crate::colors::get_button_orange();
                             ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
@@ -471,7 +585,7 @@ impl super::GuiApp {
                             };
 
                             let link_label = egui::RichText::new(link_button_text)
-                                .color(crate::colors::COLOR_WHITE)
+                                .color(crate::colors::on_button(crate::colors::get_button_orange()))
                                 .strong();
                             ui.menu_button(link_label, |ui| {
                                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -507,11 +621,11 @@ impl super::GuiApp {
                         ui.scope(|ui| {
                             // Custom styles to make the dropdown host button look prominently Red (Deletion)
                             ui.style_mut().visuals.widgets.inactive.weak_bg_fill =
-                                crate::colors::DELETION_BORDER;
+                                crate::colors::get_deletion_border();
                             ui.style_mut().visuals.widgets.hovered.weak_bg_fill =
-                                crate::colors::DELETION_WARNING;
+                                crate::colors::get_deletion_warning();
                             ui.style_mut().visuals.widgets.active.weak_bg_fill =
-                                crate::colors::DELETION_BORDER;
+                                crate::colors::get_deletion_border();
                             ui.style_mut().visuals.widgets.inactive.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.hovered.bg_stroke = egui::Stroke::NONE;
                             ui.style_mut().visuals.widgets.active.bg_stroke = egui::Stroke::NONE;
@@ -527,7 +641,9 @@ impl super::GuiApp {
                             };
 
                             let remove_label = egui::RichText::new(button_text)
-                                .color(crate::colors::COLOR_WHITE)
+                                .color(crate::colors::on_button(
+                                    crate::colors::get_deletion_border(),
+                                ))
                                 .strong();
                             ui.menu_button(remove_label, |ui| {
                                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -568,6 +684,8 @@ impl super::GuiApp {
         let time_fmt = &self.time_format;
 
         let max_width = ui.available_width();
+        // What the other columns, and the gaps between them, leave
+        let folder_width = (max_width - 892.0).max(360.0);
         let row_len = results_lock.read().flat_rows.len();
         egui::ScrollArea::horizontal()
             .auto_shrink([false, false])
@@ -581,28 +699,30 @@ impl super::GuiApp {
                     .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                     .column(Column::auto().at_least(30.0)) // Checkbox
                     .column(Column::initial(320.0).range(100.0..=500.0).clip(true)) // Filename
-                    .column(Column::initial(360.0).range(100.0..=1000.0).clip(true)) // Folder Path
+                    .column(
+                        Column::initial(folder_width)
+                            .range(100.0..=f32::INFINITY)
+                            .clip(true),
+                    ) // Folder Path
                     .column(Column::initial(80.0)) // Size
                     .column(Column::initial(90.0)) // Reclaimable Space
-                    .column(Column::initial(130.0)) // Created Time
-                    .column(Column::initial(130.0)) // Modified Time
+                    .column(Column::initial(152.0)) // Created Time
+                    .column(Column::initial(152.0)) // Modified Time
                     .min_scrolled_height(0.0)
                     .max_scroll_height(available_height)
                     .header(24.0, |mut header| {
+                        header.col(|_| {});
                         header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-checkbox"));
-                        });
-                        header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-filename"));
+                            ui.weak(t!("dedup-hdr-filename"));
                         });
                         header.col(|ui| {
                             ui.strong(t!("dedup-hdr-directory"));
                         });
                         header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-size"));
+                            number_cell(ui, |ui| ui.strong(t!("dedup-hdr-size")));
                         });
                         header.col(|ui| {
-                            ui.strong(t!("dedup-hdr-reclaimable"));
+                            number_cell(ui, |ui| ui.strong(t!("dedup-hdr-reclaimable")));
                         });
                         header.col(|ui| {
                             ui.strong(t!("dedup-hdr-created"));
@@ -663,13 +783,16 @@ impl super::GuiApp {
                                         ui.style_mut().wrap_mode =
                                             Some(egui::TextWrapMode::Truncate);
                                         ui.set_max_width(column_width);
+                                        if !is_original {
+                                            ui.add_space(20.0); // Under the name after the star
+                                        }
                                         let name_rich = if is_original {
                                             egui::RichText::new(format!("⭐ {filename}"))
                                                 .color(ui.visuals().text_color())
                                         } else {
-                                            egui::RichText::new(format!("      >> {filename}"))
+                                            egui::RichText::new(&filename)
                                                 .strong()
-                                                .color(crate::colors::COLOR_DUPLICATE_ORANGE) // Orange for duplicate
+                                                .color(crate::colors::get_duplicate_orange()) // Orange for duplicate
                                         };
                                         let name_response = if is_scan_running {
                                             ui.label(name_rich).on_hover_text(&filename)
@@ -769,21 +892,17 @@ impl super::GuiApp {
                             });
 
                             row.col(|ui| {
-                                ui.label(&size_str);
+                                number_cell(ui, |ui| ui.label(&size_str));
                             });
 
                             row.col(|ui| {
-                                if is_original {
-                                    // Display the original group-sum reclaimable value in standard green
-                                    ui.colored_label(
-                                        crate::colors::COLOR_SCAN_COMPLETE,
-                                        &reclaimable_str,
-                                    );
+                                // The whole group's in green, a single duplicate's in a lighter one
+                                let color = if is_original {
+                                    crate::colors::get_color_scan_complete()
                                 } else {
-                                    // Display the duplicate rows in a lighter pastel mint-green
-                                    let light_green = crate::colors::COLOR_LIGHT_GREEN;
-                                    ui.colored_label(light_green, &reclaimable_str);
-                                }
+                                    crate::colors::get_light_green()
+                                };
+                                number_cell(ui, |ui| ui.colored_label(color, &reclaimable_str));
                             });
 
                             row.col(|ui| {

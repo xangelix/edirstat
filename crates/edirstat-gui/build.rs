@@ -52,8 +52,9 @@ fn embed_fallback_fonts(out_dir: &Path) -> std::io::Result<()> {
     write_subset_fonts_rs(out_dir, &fonts)
 }
 
-/// All `.ttf`/`.otf` files in `dir` (excluding subdirectories like `raw/`),
-/// sorted for a deterministic table.
+/// The Noto `.ttf`/`.otf` files in `dir` (excluding subdirectories like `raw/`),
+/// sorted for a deterministic table. `gui::fonts` embeds Inter, the text font, and
+/// Noto's symbols itself: every platform needs those.
 fn collect_font_files(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     if let Ok(entries) = std::fs::read_dir(dir) {
@@ -62,7 +63,11 @@ fn collect_font_files(dir: &Path) -> Vec<PathBuf> {
             let is_font = path.extension().is_some_and(|ext| {
                 ext.eq_ignore_ascii_case("ttf") || ext.eq_ignore_ascii_case("otf")
             });
-            if path.is_file() && is_font {
+            let is_script = path.file_name().is_some_and(|name| {
+                let name = name.to_string_lossy();
+                name.starts_with("Noto") && !name.contains("Symbols")
+            });
+            if path.is_file() && is_font && is_script {
                 files.push(path);
             }
         }

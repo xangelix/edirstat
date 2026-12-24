@@ -4,9 +4,9 @@ view = 表示
 help = ヘルプ
 
 # Menu Bar Actions
-new-scan = 📁 新規スキャン
+new-scan = 🔍 新規スキャン
 save-snapshot = 💾 スナップショットを保存
-load-snapshot = 📖 スナップショットを読み込み
+load-snapshot = 📂 スナップショットを読み込み
 
 # Menu Bar Status
 idle = 待機中
@@ -15,7 +15,9 @@ idle = 待機中
 monospace-paths = 🅰 等幅パス
 highlight-duplicates = ✨ 重複を強調表示
 treemap-borders = 🔳 ツリーマップの境界線
-treemap-style =  ツリーマップのスタイル
+treemap-style =  ツリーマップのスタイル
+treemap-classic = クラシック
+treemap-style-flat = フラット
 treemap-style-vertical = 垂直グラデーション
 treemap-style-offset-vertical = オフセット垂直グラデーション
 treemap-style-diagonal = 斜めグラデーション
@@ -27,26 +29,25 @@ language = 💬 言語
 layout-mode = レイアウトモード：
 classic-layout = クラシックレイアウト
 windirstat-layout = WinDirStat レイアウト
-vis-mode-treemap = 📊 ツリーマップ
-vis-mode-plots = 📈 グラフ
+vis-mode-treemap = 🔲 ツリーマップ
+vis-mode-plots = 📊 グラフ
 select-plot-label = グラフを選択：
 vis-mode-deduplicator = 👥 重複ファイル検索
-search-filter-label = 🔍 フィルター：
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ 左パネルを表示 (F9)
-   *[false] ◀ 左パネルを隠す (F9)
+    [true] ▶ 左パネルを表示
+   *[false] ◀ 左パネルを隠す
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ 右パネルを表示 (F11)
-       *[false] ▶ 拡張子パネルを表示 (F11)
+        [true] ◀ 右パネルを表示
+       *[false] ▶ 拡張子パネルを表示
     }
    *[false] { $is_classic ->
-        [true] ▶ 右パネルを隠す (F11)
-       *[false] ◀ 拡張子パネルを隠す (F11)
+        [true] ▶ 右パネルを隠す
+       *[false] ◀ 拡張子パネルを隠す
     }
 }
 
@@ -56,24 +57,19 @@ web-not-available = この機能は Web 版では利用できません
 
 # Status Indicators
 scanning-disk = ディスクをスキャンしています…
-scan-complete = スキャンが完了しました
+scan-complete = ✓ スキャンが完了しました
 scan-cancelled = スキャンがキャンセルされました
-path-label = パス： { $path }
 worker-threads = ⚡ { $count } ワーカースレッド
 worker-threads-hover = ディレクトリ走査に割り当てられる、ワークスティーリング方式の並列 CPU コアの数。
 
 # Stats Panel (Bottom)
-directories-count = 📁 ディレクトリ： { $count }
-files-count = 📄 ファイル： { $count }
-total-size = 💾 合計サイズ： { $size }
-elapsed-time = ⏱ 時間： { $time }
-scan-speed = ⚡ 速度： { $speed }/s
+directories-count = ディレクトリ： { $count }
+files-count = ファイル： { $count }
+total-size = { $size }
+elapsed-time = 時間： { $time }
+scan-speed = 速度： { $speed }/s
 
 # Selection Info
-selection-path = 選択： { $path }
-selection-items = 選択： { $count ->
-   *[other] { $count } 個の項目
-}
 
 # Plot Types
 plot-size-distribution = 📊 ファイルサイズ分布
@@ -134,7 +130,6 @@ dedup-phase-finished = { $duration } で完了しました！ { $count } 個の�
 dedup-scan-cancelled-with-error = スキャンはキャンセルされました： { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = ファイル名
 dedup-hdr-directory = 親ディレクトリ
 dedup-hdr-size = サイズ
@@ -146,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ 詳細
 explorer-deselect-hover = 項目の選択を解除
-explorer-deselect-single-hover = この項目の選択を解除
 explorer-selected-items-count = { $count ->
    *[other] { $count } 個の選択項目
 }
-explorer-total-size = 合計サイズ： { $size }
-explorer-files = ファイル： { $count }
-explorer-directories = ディレクトリ： { $count }
 explorer-actions-title = 操作
 explorer-actions-operations = 操作：
 explorer-action-refresh-hover = 選択したすべてのディレクトリのサブツリーを更新
 explorer-grid-type = 種類：
 explorer-grid-size = サイズ：
-explorer-grid-bytes = バイト数：
 explorer-grid-items = 項目数：
 explorer-grid-files = ファイル数：
 explorer-grid-subdirs = サブディレクトリ数：
@@ -185,8 +174,8 @@ explorer-action-refresh-directory = 🔄 ディレクトリを更新
 
 # Explorer Empty State
 explorer-empty-state = 「新規スキャン」をクリックしてディスク使用量を確認してください。
+explorer-no-matches = 「{ $query }」に一致する名前はありません。
 choose-an-option = オプションを選択
-web-viewer = Web ビューアー
 load-demo = 👁 サンプルデモのスナップショットを読み込み
 placeholder-treemap = スキャンしたファイルシステムがここにツリーマップとして可視化されます。
 placeholder-plots = スキャンしたファイルシステムがここにグラフとして表示されます。
@@ -199,7 +188,7 @@ zoom-up-level = ⏶ 1つ上の階層へ
 zoom-empty-dir = ディレクトリは空です
 
 # --- Extensions Panel ---
-extensions-header = 📂 拡張子
+extensions-header = 拡張子
 extensions-empty = 統計はまだ収集されていません。
 extensions-hover-files = ファイル： { $count }
 
@@ -215,6 +204,8 @@ op-copy-path = パスをコピー
 op-copy-name = 名前をコピー
 op-move-trash = ゴミ箱に移動
 op-permanently-delete = 完全に削除
+operation-one = 先に項目を1つだけ選択してください
+operation-at-least-one = 先に項目を1つ以上選択してください
 
 # Toast Notifications
 toast-already-root = すでにルートレベルにあります
@@ -237,7 +228,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = 今後すべてのファイルとディレクトリでこの確認内容を記憶する
-modal-process-multiple = { $count } 個の重複ファイル/項目を処理しようとしています：
+modal-process-multiple = { $count } 個のファイル/項目を処理しようとしています：
 modal-process-single = 次のパスを処理しようとしています：
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ 完全削除の警告
@@ -415,9 +406,9 @@ docker-desc = ローカルの Docker インストールのディスク使用量�
 docker-no-install = このマシンには Docker インストールが検出されませんでした。
 docker-env-roots-title = データルート
 docker-env-vmdisks-title = 仮想マシンディスク
-docker-env-socket = Daemon socket:
-docker-env-roots-header = Data Roots ({ $count })
-docker-env-vmdisks-header = Virtual Machine Disks ({ $count })
+docker-env-socket = デーモンのソケット:
+docker-env-roots-header = データルート ({ $count })
+docker-env-vmdisks-header = 仮想マシンディスク ({ $count })
 docker-kind-overlay2 = overlay2
 docker-kind-containerd = containerd (イメージストア)
 docker-kind-unknown = 不明なレイアウト
@@ -435,7 +426,7 @@ docker-not-readable = ❌ 読み取り不可
 docker-vm-size = 見かけ { $apparent }、ディスク上の割り当て { $allocated }
 docker-vm-note = 💽 Docker Desktop はすべてのデータを上記の VM ディスク内に保持します。内容をホストから特定することはできません。
 docker-needs-elevated = ⚠ Docker のデータルートが見つかりましたが読み取れません。分析するには eDirStat を sudo または管理者権限で実行してください。
-docker-unsupported-layout = This Docker data root uses a storage layout eDirStat cannot analyze yet (overlay2 only for now).
+docker-unsupported-layout = この Docker データルートのストレージレイアウトは、eDirStat ではまだ分析できません (現在は overlay2 のみ対応)。
 docker-analyze = ⚡ 分析
 docker-analyzing = Docker のデータルートを分析中...
 docker-error = Docker インベントリに失敗: { $error }
@@ -444,7 +435,7 @@ docker-lbl-shared = 共有層
 docker-lbl-unique = 一意のイメージデータ
 docker-lbl-containers = コンテナ RW
 docker-lbl-volumes = ボリューム
-docker-lbl-build-cache = Build Cache
+docker-lbl-build-cache = ビルドキャッシュ
 docker-lbl-logs = コンテナログ
 docker-lbl-reclaimable = 再利用可能
 docker-section-images = イメージ
@@ -462,72 +453,142 @@ docker-warn-large-log = コンテナ '{ $container }' のログファイルが�
 docker-warn-unref-layer = 層 { $cache_id } はいずれのイメージからも参照されていません ({ $size } 再利用可能)。
 docker-warn-root-unreadable = データルート { $path } は読み取れません (sudo または管理者権限が必要です)。
 docker-warn-metadata = メタデータのエラー: { $detail }
-docker-warn-containerd-partial = The containerd image store is in use: images and layers cannot be attributed from disk (Docker API support is planned), so this inventory covers containers, logs, volumes, and build cache only.
-docker-source-disk = disk scan
-docker-source-partial = disk scan (partial)
+docker-warn-containerd-partial = containerd イメージストアが使用されています。ディスクからはイメージと層を特定できないため (Docker API への対応を予定)、この一覧に含まれるのはコンテナ、ログ、ボリューム、ビルドキャッシュのみです。
+docker-source-disk = ディスクスキャン
+docker-source-partial = ディスクスキャン (一部)
 docker-source-api = Docker API
-docker-collected-at = Collected at { $time }
-docker-refresh = 🔄 Refresh
-docker-no-snapshot-data = This snapshot contains no Docker data.
-docker-sandbox-unavailable = Live Docker integration isn't available in the App Store version of eDirStat, but snapshots collected on other machines can still be reviewed here.
-docker-delete = Delete
-docker-delete-title = Delete Docker Image
-docker-delete-confirm = Delete the Docker image { $name } ({ $size }) through the Docker daemon?
-docker-delete-warning = This untags and deletes the image through the Docker daemon. The operation cannot be undone; layers still referenced by other images are kept.
-docker-delete-force = Force removal
-docker-delete-force-hover = Remove the image even if containers reference it (the daemon's force flag).
-docker-deleting = Deleting image...
-docker-delete-done = Image { $name } deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-failed = Could not delete the image: { $error }
-docker-delete-container = Delete Container
-docker-delete-volume = Delete Volume
-docker-delete-container-confirm = Delete the container { $name } (writable layer { $size }, log { $extra }) through the Docker daemon?
-docker-delete-volume-confirm = Delete the volume { $name } ({ $size }) through the Docker daemon?
-docker-delete-container-warning = This permanently removes the container through the Docker daemon. The operation cannot be undone.
-docker-delete-volume-warning = This permanently removes the volume and its data through the Docker daemon. The operation cannot be undone.
-docker-delete-container-force-hover = Remove the container even if it is still running (the daemon's force flag).
-docker-delete-volume-force-hover = Remove the volume even if containers are using it (the daemon's force flag).
-docker-deleting-container = Deleting container...
-docker-deleting-volume = Deleting volume...
-docker-delete-container-done = Container { $name } deleted.
-docker-delete-volume-done = Volume { $name } deleted.
-docker-delete-container-failed = Could not delete the container: { $error }
-docker-delete-volume-failed = Could not delete the volume: { $error }
-docker-hdr-created = Created
-docker-hdr-refs = Refs
-docker-delete-title-multi = Delete Docker Images
-docker-delete-container-multi = Delete Containers
-docker-delete-volume-multi = Delete Volumes
-docker-delete-confirm-multi = Delete { $count } images ({ $size } total) through the Docker daemon?
-docker-delete-container-confirm-multi = Delete { $count } containers (writable layer { $size }, log { $extra } total) through the Docker daemon?
-docker-delete-volume-confirm-multi = Delete { $count } volumes ({ $size } total) through the Docker daemon?
-docker-delete-more = ... and { $count } more
-docker-delete-done-multi = { $count } images deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-container-done-multi = { $count } containers deleted.
-docker-delete-volume-done-multi = { $count } volumes deleted.
-docker-delete-partial-multi = { $succeeded } of { $count } deleted, { $failed } failed. First error: { $error }
+docker-collected-at = 収集日時: { $time }
+docker-refresh = 🔄 更新
+docker-no-snapshot-data = このスナップショットには Docker のデータがありません。
+docker-sandbox-unavailable = App Store 版の eDirStat では Docker との直接連携は利用できませんが、ほかのマシンで収集したスナップショットはここで確認できます。
+docker-delete = 削除
+docker-delete-title = Docker イメージを削除
+docker-delete-confirm = Docker デーモンを通じて Docker イメージ { $name } ({ $size }) を削除しますか?
+docker-delete-warning = Docker デーモンを通じてイメージのタグを外し、削除します。この操作は元に戻せません。ほかのイメージが参照している層は残ります。
+docker-delete-force = 強制削除
+docker-delete-force-hover = コンテナが参照していてもイメージを削除します (デーモンの force フラグ)。
+docker-deleting = イメージを削除中...
+docker-delete-done = イメージ { $name } を削除しました: 外したタグ { $untagged }、削除した層 { $deleted }。
+docker-delete-failed = イメージを削除できませんでした: { $error }
+docker-delete-container = コンテナを削除
+docker-delete-volume = ボリュームを削除
+docker-delete-container-confirm = Docker デーモンを通じてコンテナ { $name } (書き込み層 { $size }、ログ { $extra }) を削除しますか?
+docker-delete-volume-confirm = Docker デーモンを通じてボリューム { $name } ({ $size }) を削除しますか?
+docker-delete-container-warning = Docker デーモンを通じてコンテナを完全に削除します。この操作は元に戻せません。
+docker-delete-volume-warning = Docker デーモンを通じてボリュームとそのデータを完全に削除します。この操作は元に戻せません。
+docker-delete-container-force-hover = 実行中でもコンテナを削除します (デーモンの force フラグ)。
+docker-delete-volume-force-hover = コンテナが使用中でもボリュームを削除します (デーモンの force フラグ)。
+docker-deleting-container = コンテナを削除中...
+docker-deleting-volume = ボリュームを削除中...
+docker-delete-container-done = コンテナ { $name } を削除しました。
+docker-delete-volume-done = ボリューム { $name } を削除しました。
+docker-delete-container-failed = コンテナを削除できませんでした: { $error }
+docker-delete-volume-failed = ボリュームを削除できませんでした: { $error }
+docker-hdr-created = 作成日時
+docker-hdr-refs = 参照数
+docker-delete-title-multi = Docker イメージを削除
+docker-delete-container-multi = コンテナを削除
+docker-delete-volume-multi = ボリュームを削除
+docker-delete-confirm-multi = Docker デーモンを通じて { $count } 個のイメージ (合計 { $size }) を削除しますか?
+docker-delete-container-confirm-multi = Docker デーモンを通じて { $count } 個のコンテナ (合計: 書き込み層 { $size }、ログ { $extra }) を削除しますか?
+docker-delete-volume-confirm-multi = Docker デーモンを通じて { $count } 個のボリューム (合計 { $size }) を削除しますか?
+docker-delete-more = ... ほか { $count } 件
+docker-delete-done-multi = { $count } 個のイメージを削除しました: 外したタグ { $untagged }、削除した層 { $deleted }。
+docker-delete-container-done-multi = { $count } 個のコンテナを削除しました。
+docker-delete-volume-done-multi = { $count } 個のボリュームを削除しました。
+docker-delete-partial-multi = { $count } 件中 { $succeeded } 件を削除、{ $failed } 件が失敗しました。最初のエラー: { $error }
 badge-docker = Docker データルート
 badge-docker-vm = Docker 仮想ディスク
 badge-docker-area = Docker { $area } ストレージ
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 クリーンアップ
+cleanup-desc = このスキャンで見つかった、容量を空けられる既知のディレクトリです。ゴミ箱に移動できるビルド成果物やキャッシュと、専用ツールでの整理が適したシステムキャッシュがあります。
+cleanup-summary = { $count } か所で { $size } を解放できます
+cleanup-regenerable-total = { $size } をすぐに解放可能
+cleanup-tool-total = { $size } はシステムツールでの整理を推奨
+cleanup-tier-regenerable = 再生成可能
+cleanup-tier-tool = システムツール
+cleanup-empty = このスキャンに既知の整理対象はありません。
+cleanup-analyzing = スキャンから整理対象を検索中...
+cleanup-run-command = ターミナルで実行:
+cleanup-copy = コピー
+cleanup-copied = コマンドをクリップボードにコピーしました。
+cleanup-age-days = { $days } 日
+cleanup-age-fresh = 最近
+cleanup-toast = 🗑 解放できる領域が { $size } 見つかりました。「クリーンアップ」タブで確認できます。
+cleanup-hdr-tier = 種別
+cleanup-hdr-title = 内容
+cleanup-hdr-path = 場所
+cleanup-hdr-age = 経過日数
+cleanup-hdr-action = 操作
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = スナップショットを読み込みました: { $name }
+toast-snapshot-saved = スナップショットを保存しました: { $name }
+toast-snapshot-load-failed = スナップショットを読み込めませんでした: { $error }
+toast-snapshot-save-failed = スナップショットを保存できませんでした: { $error }
+toast-trashed = ゴミ箱に移動: { $count } 件
+toast-trash-failed = ゴミ箱に移動できませんでした: { $count } 件
+toast-deleted = 完全に削除: { $count } 件
+toast-delete-failed = 削除できませんでした: { $count } 件
+toast-hardlinked = ハードリンクに置き換え: { $count } 件
+toast-softlinked = ソフトリンクに置き換え: { $count } 件
+toast-link-failed = リンクに置き換えられませんでした: { $count } 件
+toast-permission-denied = アクセス拒否: { $count } 件。管理者権限で実行してみてください。
+file-dialog-all = すべてのファイル
+file-dialog-compressed = 圧縮スナップショット
+file-dialog-plain = 非圧縮スナップショット
+modal-about-privacy = プライバシーポリシー
+extensions-none = (拡張子なし)
+plot-no-files = グラフに表示できるファイルデータがありません。
+plot-folder-empty = 選択したフォルダーにはグラフに表示できるものがありません。
+plot-folder = フォルダー: { $name }
+plot-other = その他
+plot-axis-children = フォルダーの内容
+plot-axis-cumulative = 累積サイズ
+plot-waste-no-scan = 重複データはまだありません。先に「重複ファイル検索」でスキャンを実行してください。
+plot-waste-none = 容量を無駄にしている重複はありません。
+plot-waste-total = 無駄な容量の合計:
+plot-axis-extension = ファイル拡張子
+plot-axis-wasted = 無駄な容量
+plot-box-too-few = 箱ひげ図に十分なファイル数の拡張子がありません。
+plot-axis-top-extensions = 多い拡張子
+plot-axis-size = ファイルサイズ
+plot-axis-size-range = ファイルサイズの範囲
+plot-axis-count = ファイル数
+plot-axis-age = 最終更新からの日数
+plot-axis-space = ディスク容量
+plot-axis-modified = 更新されたファイル
+plot-time-empty = グラフに表示できる更新日時がありません。
+plot-time-hint = 2 つのタイムラインは連動して拡大・スクロールします。
+plot-top-files = サイズ上位 5,000 ファイル
+cleanup-what-cache = { $name } のキャッシュ
+cleanup-what-rust = Rust のビルドファイル
+cleanup-what-node = Node.js のパッケージ
+cleanup-what-venv = Python の仮想環境
+cleanup-what-thumbnails = サムネイル
+cleanup-what-journal = systemd ジャーナル
+cleanup-hint-command = `{ $command }` で復元できます。
+cleanup-hint-download = 必要なときに再ダウンロードされます。
+cleanup-hint-rebuild = 必要なときに再作成されます。
+cleanup-hint-venv = プロジェクトの依存関係から再作成できます。
+cleanup-hint-packages = インストールされていないパッケージを削除します。
+cleanup-hint-journal = 最新の 100 MB を残します。
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = ファイルとフォルダーを絞り込む
+color-by = 色分け
+color-by-type = 種類
+color-by-age = 古さ
+color-by-folder = フォルダー
+extensions-other = その他すべて
+details-bytes = { $count } バイト
+details-share = このスキャンの { $share }
+status-selected = { $size } を選択中
+age-month = 1か月未満
+age-half-year = 1～6か月
+age-year = 6～12か月
+age-two-years = 1～2年
+age-older = 2年以上
+age-unknown = 日付なし

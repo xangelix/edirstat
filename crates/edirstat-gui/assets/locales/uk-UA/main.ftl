@@ -4,9 +4,9 @@ view = Вигляд
 help = Довідка
 
 # Menu Bar Actions
-new-scan = 📁 Нове сканування
+new-scan = 🔍 Нове сканування
 save-snapshot = 💾 Зберегти знімок
-load-snapshot = 📖 Завантажити знімок
+load-snapshot = 📂 Завантажити знімок
 
 # Menu Bar Status
 idle = Очікування
@@ -15,7 +15,9 @@ idle = Очікування
 monospace-paths = 🅰 Моноширинні шляхи
 highlight-duplicates = ✨ Підсвічувати дублікати
 treemap-borders = 🔳 Межі деревоподібної карти
-treemap-style =  Стиль деревоподібної карти
+treemap-style =  Стиль деревоподібної карти
+treemap-classic = Класичний
+treemap-style-flat = Плаский
 treemap-style-vertical = Вертикальний градієнт
 treemap-style-offset-vertical = Зміщений вертикальний градієнт
 treemap-style-diagonal = Діагональний градієнт
@@ -27,26 +29,25 @@ language = 💬 Мова
 layout-mode = Режим компонування:
 classic-layout = Класичне компонування
 windirstat-layout = Компонування WinDirStat
-vis-mode-treemap = 📊 Деревоподібна карта
-vis-mode-plots = 📈 Графіки
+vis-mode-treemap = 🔲 Деревоподібна карта
+vis-mode-plots = 📊 Графіки
 select-plot-label = Оберіть графік:
 vis-mode-deduplicator = 👥 Пошук дублікатів
-search-filter-label = 🔍 Фільтр:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Показати ліву панель (F9)
-   *[false] ◀ Сховати ліву панель (F9)
+    [true] ▶ Показати ліву панель
+   *[false] ◀ Сховати ліву панель
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Показати праву панель (F11)
-       *[false] ▶ Показати панель розширень (F11)
+        [true] ◀ Показати праву панель
+       *[false] ▶ Показати панель розширень
     }
    *[false] { $is_classic ->
-        [true] ▶ Сховати праву панель (F11)
-       *[false] ◀ Сховати панель розширень (F11)
+        [true] ▶ Сховати праву панель
+       *[false] ◀ Сховати панель розширень
     }
 }
 
@@ -56,27 +57,19 @@ web-not-available = Функція недоступна у вебверсії
 
 # Status Indicators
 scanning-disk = Сканування диска...
-scan-complete = Сканування завершено
+scan-complete = ✓ Сканування завершено
 scan-cancelled = Сканування скасовано
-path-label = Шлях: { $path }
 worker-threads = ⚡ Робочих потоків: { $count }
 worker-threads-hover = Кількість паралельних ядер ЦП із перехопленням роботи (work-stealing), виділених для обходу каталогів.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Каталогів: { $count }
-files-count = 📄 Файлів: { $count }
-total-size = 💾 Загальний розмір: { $size }
-elapsed-time = ⏱ Час: { $time }
-scan-speed = ⚡ Швидкість: { $speed }/с
+directories-count = Каталогів: { $count }
+files-count = Файлів: { $count }
+total-size = { $size }
+elapsed-time = Час: { $time }
+scan-speed = Швидкість: { $speed }/с
 
 # Selection Info
-selection-path = Виділено: { $path }
-selection-items = Виділено: { $count ->
-    [one] { $count } елемент
-    [few] { $count } елементи
-    [many] { $count } елементів
-   *[other] { $count } елемента
-}
 
 # Plot Types
 plot-size-distribution = 📊 Розподіл розмірів файлів
@@ -140,7 +133,6 @@ dedup-phase-finished = Завершено за { $duration }! Знайдено �
 dedup-scan-cancelled-with-error = Сканування скасовано: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Ім'я файлу
 dedup-hdr-directory = Батьківський каталог
 dedup-hdr-size = Розмір
@@ -155,24 +147,18 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Подробиці
 explorer-deselect-hover = Зняти виділення з елементів
-explorer-deselect-single-hover = Зняти виділення з елемента
 explorer-selected-items-count = { $count ->
     [one] Виділено { $count } елемент
     [few] Виділено { $count } елементи
     [many] Виділено { $count } елементів
    *[other] Виділено { $count } елемента
 }
-explorer-total-size = Загальний розмір: { $size }
-explorer-files = Файлів: { $count }
-explorer-directories = Каталогів: { $count }
 explorer-actions-title = Дії
 explorer-actions-operations = Операції:
 explorer-action-refresh-hover = Оновити всі виділені піддерева каталогів
 explorer-grid-type = Тип:
 explorer-grid-size = Розмір:
-explorer-grid-bytes = Байтів:
 explorer-grid-items = Елементів:
 explorer-grid-files = Файлів:
 explorer-grid-subdirs = Підкаталогів:
@@ -197,8 +183,8 @@ explorer-action-refresh-directory = 🔄 Оновити каталог
 
 # Explorer Empty State
 explorer-empty-state = Натисніть «Нове сканування», щоб дослідити використання диска.
+explorer-no-matches = Немає імен, що відповідають «{ $query }».
 choose-an-option = Оберіть варіант
-web-viewer = Вебпереглядач
 load-demo = 👁 Завантажити демонстраційний знімок
 placeholder-treemap = Тут проскановану файлову систему буде показано у вигляді деревоподібної карти.
 placeholder-plots = Тут буде побудовано графіки просканованої файлової системи.
@@ -211,7 +197,7 @@ zoom-up-level = ⏶ На рівень вище
 zoom-empty-dir = Каталог порожній
 
 # --- Extensions Panel ---
-extensions-header = 📂 Розширення
+extensions-header = Розширення
 extensions-empty = Статистику ще не зібрано.
 extensions-hover-files = Файлів: { $count }
 
@@ -227,6 +213,8 @@ op-copy-path = Копіювати шлях
 op-copy-name = Копіювати ім'я
 op-move-trash = Перемістити в кошик
 op-permanently-delete = Видалити остаточно
+operation-one = Спочатку виділіть рівно один елемент
+operation-at-least-one = Спочатку виділіть хоча б один елемент
 
 # Toast Notifications
 toast-already-root = Ви вже на кореневому рівні
@@ -255,7 +243,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Запам'ятати підтвердження для всіх майбутніх файлів і каталогів
-modal-process-multiple = Буде оброблено файлів/елементів-дублікатів: { $count }
+modal-process-multiple = Буде оброблено файлів/елементів: { $count }
 modal-process-single = Буде оброблено такий шлях:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ ПОПЕРЕДЖЕННЯ ПРО ОСТАТОЧНЕ ВИДАЛЕННЯ
@@ -529,7 +517,7 @@ badge-docker-vm = Віртуальний диск Docker
 badge-docker-area = Сховище Docker: { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Очищення
+vis-mode-cleanup = 🧹 Очищення
 cleanup-desc = Відомі каталоги, які можна очистити, знайдені в цьому скануванні: артефакти збірки та кеші, які можна перемістити в кошик, а також системні кеші, які краще очищати їхніми власними інструментами.
 cleanup-summary = Місць: { $count }, можна звільнити { $size }
 cleanup-regenerable-total = { $size } можна звільнити напряму
@@ -549,3 +537,73 @@ cleanup-hdr-title = Що
 cleanup-hdr-path = Розташування
 cleanup-hdr-age = Вік
 cleanup-hdr-action = Дія
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Знімок завантажено: { $name }
+toast-snapshot-saved = Знімок збережено: { $name }
+toast-snapshot-load-failed = Не вдалося завантажити знімок: { $error }
+toast-snapshot-save-failed = Не вдалося зберегти знімок: { $error }
+toast-trashed = Переміщено в кошик: { $count }
+toast-trash-failed = Не вдалося перемістити в кошик: { $count }
+toast-deleted = Видалено остаточно: { $count }
+toast-delete-failed = Не вдалося видалити: { $count }
+toast-hardlinked = Замінено жорсткими посиланнями: { $count }
+toast-softlinked = Замінено символьними посиланнями: { $count }
+toast-link-failed = Не вдалося замінити посиланнями: { $count }
+toast-permission-denied = Доступ заборонено: { $count }. Спробуйте запустити з підвищеними правами.
+file-dialog-all = Усі файли
+file-dialog-compressed = Стиснений знімок
+file-dialog-plain = Нестиснений знімок
+modal-about-privacy = Політика конфіденційності
+extensions-none = (без розширення)
+plot-no-files = Немає даних про файли для графіка.
+plot-folder-empty = У вибраній теці немає що показати на графіку.
+plot-folder = Тека: { $name }
+plot-other = Інше
+plot-axis-children = Вміст теки
+plot-axis-cumulative = Накопичений розмір
+plot-waste-no-scan = Даних про дублікати ще немає. Спершу запустіть сканування в пошуку дублікатів.
+plot-waste-none = Дублікати не займають тут зайвого місця.
+plot-waste-total = Усього змарновано місця:
+plot-axis-extension = Розширення файлу
+plot-axis-wasted = Змарноване місце
+plot-box-too-few = Жодне розширення не має достатньо файлів для коробкової діаграми.
+plot-axis-top-extensions = Найчастіші розширення
+plot-axis-size = Розмір файлу
+plot-axis-size-range = Діапазон розмірів файлів
+plot-axis-count = Кількість файлів
+plot-axis-age = Днів від останньої зміни
+plot-axis-space = Місце на диску
+plot-axis-modified = Змінені файли
+plot-time-empty = Немає часу змін для графіка.
+plot-time-hint = Обидві шкали часу масштабуються й прокручуються разом.
+plot-top-files = 5000 найбільших файлів
+cleanup-what-cache = Кеш { $name }
+cleanup-what-rust = Файли збірки Rust
+cleanup-what-node = Пакети Node.js
+cleanup-what-venv = Віртуальне середовище Python
+cleanup-what-thumbnails = Мініатюри
+cleanup-what-journal = Журнал systemd
+cleanup-hint-command = Відновлюється командою `{ $command }`.
+cleanup-hint-download = За потреби завантажується знову.
+cleanup-hint-rebuild = За потреби створюється знову.
+cleanup-hint-venv = Відтворюється за залежностями проєкту.
+cleanup-hint-packages = Видаляє пакети, які більше не встановлені.
+cleanup-hint-journal = Залишає останні 100 МБ.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Фільтр файлів і папок
+color-by = Колір за
+color-by-type = Тип
+color-by-age = Вік
+color-by-folder = Папка
+extensions-other = Усе інше
+details-bytes = { $count } Б
+details-share = { $share } від цього сканування
+status-selected = Вибрано { $size }
+age-month = Менше місяця
+age-half-year = 1–6 місяців
+age-year = 6–12 місяців
+age-two-years = 1–2 роки
+age-older = Понад 2 роки
+age-unknown = Без дати

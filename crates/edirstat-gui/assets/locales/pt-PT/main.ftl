@@ -4,9 +4,9 @@ view = Ver
 help = Ajuda
 
 # Menu Bar Actions
-new-scan = 📁 Nova análise
+new-scan = 🔍 Nova análise
 save-snapshot = 💾 Guardar captura instantânea
-load-snapshot = 📖 Carregar captura instantânea
+load-snapshot = 📂 Carregar captura instantânea
 
 # Menu Bar Status
 idle = Inativo
@@ -15,7 +15,9 @@ idle = Inativo
 monospace-paths = 🅰 Caminhos monoespaçados
 highlight-duplicates = ✨ Destacar duplicados
 treemap-borders = 🔳 Bordas do mapa de árvore
-treemap-style =  Estilo do mapa de árvore
+treemap-style =  Estilo do mapa de árvore
+treemap-classic = Clássico
+treemap-style-flat = Plano
 treemap-style-vertical = Gradiente vertical
 treemap-style-offset-vertical = Gradiente vertical deslocado
 treemap-style-diagonal = Gradiente diagonal
@@ -27,26 +29,25 @@ language = 💬 Idioma
 layout-mode = Modo de esquema:
 classic-layout = Esquema clássico
 windirstat-layout = Esquema WinDirStat
-vis-mode-treemap = 📊 Mapa de árvore
-vis-mode-plots = 📈 Gráficos
+vis-mode-treemap = 🔲 Mapa de árvore
+vis-mode-plots = 📊 Gráficos
 select-plot-label = Selecionar gráfico:
 vis-mode-deduplicator = 👥 Localizador de duplicados
-search-filter-label = 🔍 Filtrar:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Mostrar painel esquerdo (F9)
-   *[false] ◀ Ocultar painel esquerdo (F9)
+    [true] ▶ Mostrar painel esquerdo
+   *[false] ◀ Ocultar painel esquerdo
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Mostrar painel direito (F11)
-       *[false] ▶ Mostrar painel de extensões (F11)
+        [true] ◀ Mostrar painel direito
+       *[false] ▶ Mostrar painel de extensões
     }
    *[false] { $is_classic ->
-        [true] ▶ Ocultar painel direito (F11)
-       *[false] ◀ Ocultar painel de extensões (F11)
+        [true] ▶ Ocultar painel direito
+       *[false] ◀ Ocultar painel de extensões
     }
 }
 
@@ -56,25 +57,19 @@ web-not-available = Funcionalidade não disponível na versão web
 
 # Status Indicators
 scanning-disk = A analisar disco...
-scan-complete = Análise concluída
+scan-complete = ✓ Análise concluída
 scan-cancelled = Análise cancelada
-path-label = Caminho: { $path }
 worker-threads = ⚡ { $count } Threads de trabalho
 worker-threads-hover = O número de núcleos de CPU paralelos com roubo de trabalho (work-stealing) alocados para o percurso do diretório.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Diretórios: { $count }
-files-count = 📄 Ficheiros: { $count }
-total-size = 💾 Tamanho total: { $size }
-elapsed-time = ⏱ Tempo: { $time }
-scan-speed = ⚡ Velocidade: { $speed }/s
+directories-count = Diretórios: { $count }
+files-count = Ficheiros: { $count }
+total-size = { $size }
+elapsed-time = Tempo: { $time }
+scan-speed = Velocidade: { $speed }/s
 
 # Selection Info
-selection-path = Seleção: { $path }
-selection-items = Seleção: { $count ->
-    [one] 1 item
-   *[other] { $count } itens
-}
 
 # Plot Types
 plot-size-distribution = 📊 Distribuição do tamanho do ficheiro
@@ -136,7 +131,6 @@ dedup-phase-finished = Concluído em { $duration }! Encontrados { $count } grupo
 dedup-scan-cancelled-with-error = A análise foi cancelada: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Nome do ficheiro
 dedup-hdr-directory = Diretório pai
 dedup-hdr-size = Tamanho
@@ -149,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Detalhes
 explorer-deselect-hover = Desmarcar itens
-explorer-deselect-single-hover = Desmarcar item
 explorer-selected-items-count = { $count ->
     [one] 1 item selecionado
    *[other] { $count } itens selecionados
 }
-explorer-total-size = Tamanho total: { $size }
-explorer-files = Ficheiros: { $count }
-explorer-directories = Diretórios: { $count }
 explorer-actions-title = Ações
 explorer-actions-operations = Operações:
 explorer-action-refresh-hover = Atualizar todas as subárvores de diretórios selecionadas
 explorer-grid-type = Tipo:
 explorer-grid-size = Tamanho:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Itens:
 explorer-grid-files = Ficheiros:
 explorer-grid-subdirs = Subdiretórios:
@@ -189,8 +177,8 @@ explorer-action-refresh-directory = 🔄 Atualizar diretório
 
 # Explorer Empty State
 explorer-empty-state = Clique em 'Nova análise' para explorar a utilização do disco.
+explorer-no-matches = Nenhum nome corresponde a “{ $query }”.
 choose-an-option = Escolha uma opção
-web-viewer = Visualizador Web
 load-demo = 👁 Carregar snapshot de demonstração
 placeholder-treemap = O sistema de ficheiros analisado será visualizado como um mapa de árvore aqui.
 placeholder-plots = O sistema de ficheiros analisado será traçado aqui.
@@ -203,7 +191,7 @@ zoom-up-level = ⏶ Subir um nível
 zoom-empty-dir = O diretório está vazio
 
 # --- Extensions Panel ---
-extensions-header = 📂 Extensões
+extensions-header = Extensões
 extensions-empty = Nenhuma estatística recolhida ainda.
 extensions-hover-files = Ficheiros: { $count }
 
@@ -219,6 +207,8 @@ op-copy-path = Copiar caminho
 op-copy-name = Copiar nome
 op-move-trash = Mover para o lixo
 op-permanently-delete = Eliminar permanentemente
+operation-one = Selecione primeiro um único item
+operation-at-least-one = Selecione primeiro pelo menos um item
 
 # Toast Notifications
 toast-already-root = Já se encontra no nível raiz
@@ -243,7 +233,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Lembrar a confirmação para todos os futuros ficheiros e diretórios
-modal-process-multiple = Está prestes a processar { $count } ficheiros/itens duplicados:
+modal-process-multiple = Está prestes a processar { $count } ficheiros/itens:
 modal-process-single = Está prestes a processar o seguinte caminho:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ AVISO DE ELIMINAÇÃO PERMANENTE
@@ -517,23 +507,93 @@ badge-docker-vm = Disco virtual do Docker
 badge-docker-area = Armazenamento Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 Limpeza
+cleanup-desc = Diretórios conhecidos desta análise cujo espaço pode ser recuperado: ficheiros de compilação e caches que pode mover para o lixo, e caches do sistema que é melhor limpar com as próprias ferramentas.
+cleanup-summary = Localizações: { $count }, podem libertar { $size }
+cleanup-regenerable-total = { $size } recuperáveis diretamente
+cleanup-tool-total = { $size } a limpar com ferramentas do sistema
+cleanup-tier-regenerable = Regenerável
+cleanup-tier-tool = Ferramenta do sistema
+cleanup-empty = Nada conhecido para limpar nesta análise.
+cleanup-analyzing = A procurar o que limpar na análise...
+cleanup-run-command = Executar num terminal:
+cleanup-copy = Copiar
+cleanup-copied = Comando copiado para a área de transferência.
+cleanup-age-days = Dias: { $days }
+cleanup-age-fresh = Recente
+cleanup-toast = 🗑 Encontrados { $size } de espaço recuperável — abra o separador Limpeza para rever.
+cleanup-hdr-tier = Tipo
+cleanup-hdr-title = O quê
+cleanup-hdr-path = Localização
+cleanup-hdr-age = Idade
+cleanup-hdr-action = Ação
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Captura instantânea carregada: { $name }
+toast-snapshot-saved = Captura instantânea guardada: { $name }
+toast-snapshot-load-failed = Não foi possível carregar a captura instantânea: { $error }
+toast-snapshot-save-failed = Não foi possível guardar a captura instantânea: { $error }
+toast-trashed = Movidos para o lixo: { $count }
+toast-trash-failed = Não foi possível mover para o lixo: { $count }
+toast-deleted = Eliminados permanentemente: { $count }
+toast-delete-failed = Não foi possível eliminar: { $count }
+toast-hardlinked = Substituídos por links físicos: { $count }
+toast-softlinked = Substituídos por links simbólicos: { $count }
+toast-link-failed = Não foi possível substituir por links: { $count }
+toast-permission-denied = Permissão negada: { $count }. Tente executar com privilégios elevados.
+file-dialog-all = Todos os ficheiros
+file-dialog-compressed = Captura instantânea comprimida
+file-dialog-plain = Captura instantânea não comprimida
+modal-about-privacy = Política de Privacidade
+extensions-none = (sem extensão)
+plot-no-files = Não há dados de ficheiros para mostrar.
+plot-folder-empty = A pasta selecionada não contém nada para mostrar.
+plot-folder = Pasta: { $name }
+plot-other = Outros
+plot-axis-children = Conteúdo da pasta
+plot-axis-cumulative = Tamanho acumulado
+plot-waste-no-scan = Ainda não há dados de duplicados. Execute primeiro uma análise no localizador de duplicados.
+plot-waste-none = Nenhum duplicado desperdiça espaço aqui.
+plot-waste-total = Total de espaço desperdiçado:
+plot-axis-extension = Extensão do ficheiro
+plot-axis-wasted = Espaço desperdiçado
+plot-box-too-few = Nenhuma extensão tem ficheiros suficientes para um diagrama de caixa.
+plot-axis-top-extensions = Extensões mais frequentes
+plot-axis-size = Tamanho do ficheiro
+plot-axis-size-range = Intervalo de tamanho de ficheiro
+plot-axis-count = Número de ficheiros
+plot-axis-age = Dias desde a última alteração
+plot-axis-space = Espaço em disco
+plot-axis-modified = Ficheiros modificados
+plot-time-empty = Não há datas de modificação para mostrar.
+plot-time-hint = As duas cronologias ampliam e deslocam-se em conjunto.
+plot-top-files = Os 5.000 maiores ficheiros
+cleanup-what-cache = Cache do { $name }
+cleanup-what-rust = Ficheiros de compilação do Rust
+cleanup-what-node = Pacotes do Node.js
+cleanup-what-venv = Ambiente virtual Python
+cleanup-what-thumbnails = Miniaturas
+cleanup-what-journal = Journal do systemd
+cleanup-hint-command = Restaurado com `{ $command }`.
+cleanup-hint-download = Transferido novamente quando necessário.
+cleanup-hint-rebuild = Recriado quando necessário.
+cleanup-hint-venv = Recriado a partir dos requisitos do projeto.
+cleanup-hint-packages = Remove pacotes que já não estão instalados.
+cleanup-hint-journal = Mantém os 100 MB mais recentes.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Filtrar ficheiros e pastas
+color-by = Cor por
+color-by-type = Tipo
+color-by-age = Idade
+color-by-folder = Pasta
+extensions-other = Tudo o resto
+details-bytes = { $count } bytes
+details-share = { $share } desta análise
+status-selected = { $size } selecionados
+age-month = Menos de um mês
+age-half-year = 1–6 meses
+age-year = 6–12 meses
+age-two-years = 1–2 anos
+age-older = Mais de 2 anos
+age-unknown = Sem data

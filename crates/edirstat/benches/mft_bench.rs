@@ -1,4 +1,9 @@
-use std::{path::Path, sync::Arc, sync::atomic::AtomicUsize, time::Duration};
+use std::{
+    path::Path,
+    sync::Arc,
+    sync::atomic::{AtomicU64, AtomicUsize},
+    time::Duration,
+};
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use edirstat::{
@@ -36,7 +41,7 @@ fn bench_mft_parsing(c: &mut Criterion) {
             let stats = TraversalStats {
                 files_scanned: Arc::new(AtomicUsize::new(0)),
                 dirs_scanned: Arc::new(AtomicUsize::new(0)),
-                bytes_scanned: Arc::new(AtomicUsize::new(0)),
+                bytes_scanned: Arc::new(AtomicU64::new(0)),
             };
 
             let cancel_token = Arc::new(std::sync::atomic::AtomicBool::new(false));

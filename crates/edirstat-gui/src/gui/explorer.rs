@@ -7,15 +7,18 @@ use egui_table_kit::{
     operations::{HeaderIter, RowCallback, RowHierarchy},
     state::TableState,
 };
-use fixedbitset::FixedBitSet;
 use fluent_zero::t;
-use smallvec::SmallVec;
 
 use super::{ActiveModal, GuiApp, theme};
 use crate::{
     arena::{FileArenaSnapshot, FileNode, NO_INDEX},
     colors::{AppTheme, get_current_theme},
 };
+
+/// How much further in each level of the classic layout's tree begins.
+const INDENT: f32 = 22.0;
+/// The room of a row's expand arrow, which rows without one leave empty.
+const ARROW_SIZE: egui::Vec2 = egui::Vec2::splat(14.0);
 
 /// Resolves the primary icon badge and localized tooltip for a file node.
 ///
@@ -123,6 +126,16 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
             _ => return None,
         };
         Some(t!(key))
+    }
+
+    /// Everything but the name is a number, a size or a date: right-aligned, to compare down
+    /// the column.
+    fn column_halign(&self, index: usize) -> egui::Align {
+        if index == 0 {
+            egui::Align::Min
+        } else {
+            egui::Align::Max
+        }
     }
 
     fn headers(&self) -> HeaderIter<'_> {
@@ -427,270 +440,58 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
     }
 }
 
-pub struct QueryCoordinator {
-    pub cached_node_matches: FixedBitSet,
-    last_search_query: String,
-    last_filter_case_sensitive: bool,
-    last_filter_regex: bool,
-    last_highlight_duplicates: bool,
-    last_search_snapshot_ptr: usize,
-    last_selected_duplicates_len: usize,
-}
-
-impl QueryCoordinator {
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            cached_node_matches: FixedBitSet::new(),
-            last_search_query: String::new(),
-            last_filter_case_sensitive: false,
-            last_filter_regex: false,
-            last_highlight_duplicates: false,
-            last_search_snapshot_ptr: 0,
-            last_selected_duplicates_len: 0,
-        }
-    }
-
-    pub fn update(
-        &mut self,
-        snapshot: &FileArenaSnapshot,
-        search_query: &str,
-        filter_case_sensitive: bool,
-        filter_regex: bool,
-        highlight_duplicates: bool,
-        selected_duplicates: &std::collections::HashSet<u32>,
-    ) {
-        let snapshot_ptr = std::sync::Arc::as_ptr(&snapshot.nodes) as usize;
-
-        let needs_rebuild = search_query != self.last_search_query
-            || filter_case_sensitive != self.last_filter_case_sensitive
-            || filter_regex != self.last_filter_regex
-            || highlight_duplicates != self.last_highlight_duplicates
-            || selected_duplicates.len() != self.last_selected_duplicates_len
-            || snapshot_ptr != self.last_search_snapshot_ptr
-            || self.cached_node_matches.is_empty();
-
-        if !needs_rebuild {
-            return;
-        }
-
-        self.last_search_query = search_query.to_string();
-        self.last_filter_case_sensitive = filter_case_sensitive;
-        self.last_filter_regex = filter_regex;
-        self.last_highlight_duplicates = highlight_duplicates;
-        self.last_selected_duplicates_len = selected_duplicates.len();
-        self.last_search_snapshot_ptr = snapshot_ptr;
-
-        // Reuse the existing allocation when the node count is unchanged (e.g. only the
-        // search query changed); otherwise rebuild to the exact new length.
-        if self.cached_node_matches.len() == snapshot.nodes.len() {
-            self.cached_node_matches.clear();
-        } else {
-            self.cached_node_matches = FixedBitSet::with_capacity(snapshot.nodes.len());
-        }
-
-        if !search_query.is_empty() && !snapshot.nodes.is_empty() {
-            let regex_matcher = if filter_regex {
-                let mut builder = regex::RegexBuilder::new(search_query);
-                builder.case_insensitive(!filter_case_sensitive);
-                builder.build().ok()
-            } else {
-                None
-            };
-
-            // Single-pass O(N) reverse propagation of matched subtrees
-            let search_query_lower = search_query.to_lowercase();
-            for idx in (0..snapshot.nodes.len()).rev() {
-                let node = &snapshot.nodes[idx];
-                let name = snapshot.string_pool.get(node.name_id).unwrap_or("unknown");
-                let cleaned_name = if node.parent_opt().is_none() {
-                    crate::arena::clean_unc_path(name)
-                } else {
-                    std::borrow::Cow::Borrowed(name)
-                };
-
-                let self_matches = regex_matcher.as_ref().map_or_else(
-                    || {
-                        if filter_case_sensitive {
-                            cleaned_name.contains(search_query)
-                        } else {
-                            crate::arena::contains_case_insensitive(
-                                &cleaned_name,
-                                &search_query_lower,
-                            )
-                        }
-                    },
-                    |re| re.is_match(&cleaned_name),
-                );
-
-                if self_matches {
-                    self.cached_node_matches.insert(idx);
-                }
-
-                // If this node matches, flag its parent recursively up to the root
-                if self.cached_node_matches.contains(idx)
-                    && let Some(parent) = node.parent_opt()
-                    && (parent as usize) < self.cached_node_matches.len()
-                {
-                    self.cached_node_matches.insert(parent as usize);
-                }
-            }
-        }
-
-        if highlight_duplicates {
-            for &idx in selected_duplicates {
-                if (idx as usize) < self.cached_node_matches.len() {
-                    self.cached_node_matches.insert(idx as usize);
-
-                    // Propagate match to parents to keep them visible in the tree
-                    let mut curr = Some(idx);
-                    while let Some(c_idx) = curr {
-                        let node = &snapshot.nodes[c_idx as usize];
-                        if let Some(parent) = node.parent_opt() {
-                            self.cached_node_matches.insert(parent as usize);
-                            curr = Some(parent);
-                        } else {
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-impl Default for QueryCoordinator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl GuiApp {
-    pub fn handle_node_click(
-        &mut self,
-        clicked_node_idx: u32,
-        modifiers: egui::Modifiers,
-        visible_nodes: &[(u32, usize)],
-    ) {
-        let selected_rows = &mut self.table_state.selected_rows;
+    /// Closes every folder but the scan's own.
+    pub(crate) fn collapse_all(&mut self) {
+        self.table_state.collapse_all();
+        self.root_closed = false;
+    }
 
-        if modifiers.command || modifiers.ctrl {
-            // Toggle selection
-            if selected_rows.contains(clicked_node_idx) {
-                selected_rows.remove(clicked_node_idx);
-            } else {
-                selected_rows.insert(clicked_node_idx);
-                self.focus_node_idx = Some(clicked_node_idx);
-            }
-        } else if modifiers.shift && self.focus_node_idx.is_some() {
-            if let Some(focus) = self.focus_node_idx {
-                // Range selection in visible_nodes
-                let pos_focus = visible_nodes.iter().position(|&(idx, _)| idx == focus);
-                let pos_clicked = visible_nodes
-                    .iter()
-                    .position(|&(idx, _)| idx == clicked_node_idx);
-                if let (Some(idx_a), Some(idx_b)) = (pos_focus, pos_clicked) {
-                    let start = idx_a.min(idx_b);
-                    let end = idx_a.max(idx_b);
-                    for &(idx, _) in visible_nodes.iter().take(end + 1).skip(start) {
-                        selected_rows.insert(idx);
-                    }
-                }
-            }
-        } else if selected_rows.len() == 1 && selected_rows.contains(clicked_node_idx) {
-            // Normal click: if already selected singly, deselect it. Otherwise, select only this node.
-            selected_rows.clear();
-            self.focus_node_idx = None;
-        } else {
-            selected_rows.clear();
-            selected_rows.insert(clicked_node_idx);
-            self.focus_node_idx = Some(clicked_node_idx);
+    /// Brings the explorer's rows up to date with the filter and the expanded folders.
+    pub(crate) fn update_explorer_rows(&mut self, snapshot: &FileArenaSnapshot) {
+        use egui_table_kit::filter::search::SearchOptions;
+
+        // With nothing open the root opens, as after a scan, unless it was closed by hand
+        if self.table_state.expanded_rows.contains(0) {
+            self.root_closed = false;
+        } else if self.table_state.expanded_rows.is_empty() && !self.root_closed {
+            self.table_state.expanded_rows.insert(0);
         }
-    }
 
-    pub fn flatten_visible_tree(
-        &mut self,
-        snapshot: &FileArenaSnapshot,
-        node_idx: u32,
-        indent_level: usize,
-        out: &mut Vec<(u32, usize)>,
-    ) {
-        self.query_coordinator.update(
-            snapshot,
-            &self.search_query,
-            self.filter_case_sensitive,
-            self.filter_regex,
-            self.highlight_duplicates,
-            &self.selected_duplicates,
-        );
+        // The filter above the explorer is the name column's
+        if self.table_state.columns.len() < 8 {
+            self.table_state
+                .columns
+                .resize_with(8, egui_table_kit::header::ColumnState::default);
+            // A folder's entries come sorted by size, the largest first
+            self.table_state.columns[2].sort_up = Some(false);
+        }
+        let mut options = SearchOptions::empty();
+        options.set(SearchOptions::CASE_INSENSITIVE, !self.filter_case_sensitive);
+        options.set(SearchOptions::REGEX, self.filter_regex);
+        let search = &mut self.table_state.columns[0].response.filtering.search;
+        if search.text() != self.search_query || search.options() != options {
+            search.set_options(options);
+            if self.search_query.is_empty() {
+                search.clear();
+            } else {
+                search.set_text(self.search_query.clone());
+                search.open();
+            }
+            self.table_state.filter_cache_dirty = true;
+        }
 
-        // Shared borrow of immutable self components (safely bypasses simultaneous borrow limits)
-        self.flatten_visible_tree_impl(
-            snapshot,
-            node_idx,
-            indent_level,
-            out,
-            &self.query_coordinator.cached_node_matches,
-        );
-    }
-
-    fn flatten_visible_tree_impl(
-        &self,
-        snapshot: &FileArenaSnapshot,
-        node_idx: u32,
-        indent_level: usize,
-        out: &mut Vec<(u32, usize)>,
-        node_matches: &FixedBitSet,
-    ) {
-        let node = &snapshot.nodes[node_idx as usize];
-
-        // Filter search query: O(1) matching subtree lookup
-        if !self.search_query.is_empty()
-            && (node_idx as usize) < node_matches.len()
-            && !node_matches.contains(node_idx as usize)
-        {
+        // Neither filtering nor flattening is free with a million rows, so only on a change
+        let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
+        if self.table_state.filter_cache_dirty {
+            let _ = self.table_state.refresh_view(&provider);
+        } else if self.table_state.expanded_rows != self.shown_expansion {
+            let _ = self.table_state.flatten_tree(&provider);
+        } else {
             return;
         }
-
-        out.push((node_idx, indent_level));
-
-        let is_expanded = self.table_state.expanded_rows.contains(node_idx);
-        let has_children = node.is_directory() && node.first_child != NO_INDEX;
-
-        if is_expanded && has_children {
-            let mut sorted_child_indices = SmallVec::<[u32; 16]>::new();
-            let mut curr = node.first_child;
-            while curr != NO_INDEX {
-                sorted_child_indices.push(curr);
-                curr = snapshot.nodes[curr as usize].next_sibling;
-            }
-
-            // Sync sort column with active traversal structure
-            let sort_state = self.table_state.get_sort_state();
-            if let Some((sort_col, sort_up)) = sort_state {
-                sorted_child_indices.sort_by(|&a, &b| {
-                    let cmp = compare_nodes_by_column(snapshot, sort_col, a as usize, b as usize);
-                    if sort_up { cmp } else { cmp.reverse() }
-                });
-            } else {
-                // Default: Sort immediate children by size descending dynamically for correct tree views
-                sorted_child_indices.sort_by(|&a, &b| {
-                    snapshot.nodes[b as usize]
-                        .size
-                        .cmp(&snapshot.nodes[a as usize].size)
-                });
-            }
-
-            for &child_idx in &sorted_child_indices {
-                self.flatten_visible_tree_impl(
-                    snapshot,
-                    child_idx,
-                    indent_level + 1,
-                    out,
-                    node_matches,
-                );
-            }
-        }
+        self.shown_expansion
+            .clone_from(&self.table_state.expanded_rows);
     }
 
     pub fn render_tree_node_row(
@@ -724,7 +525,7 @@ impl GuiApp {
         let horizontal_res = ui.horizontal(|ui| {
             // Indent padding
             #[allow(clippy::cast_precision_loss)]
-            ui.add_space(indent_level as f32 * 22.0);
+            ui.add_space(indent_level as f32 * INDENT);
 
             // Icon & Expand Arrow
             let full_path = snapshot.get_full_path(node_idx);
@@ -732,15 +533,13 @@ impl GuiApp {
 
             ui.scope(|ui| {
                 ui.spacing_mut().interact_size.x = 0.0;
-                ui.spacing_mut().button_padding = egui::vec2(2.0, 2.0);
                 ui.spacing_mut().item_spacing.x = 4.0;
 
                 if has_children {
                     let arrow = if is_expanded { "⏷" } else { "⏵" };
 
                     // Allocate an exact interactive rectangle
-                    let (rect, response) =
-                        ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::click());
+                    let (rect, response) = ui.allocate_exact_size(ARROW_SIZE, egui::Sense::click());
                     arrow_rect = Some(rect);
 
                     // Resolve responsive colors based on interaction states
@@ -777,10 +576,8 @@ impl GuiApp {
                         }
                     }
                 } else {
-                    let dummy_arrow = egui::RichText::new("⏵").color(egui::Color32::TRANSPARENT);
-                    ui.add_enabled_ui(false, |ui| {
-                        let _ = ui.selectable_label(false, dummy_arrow);
-                    });
+                    // The arrow's room, so that files are in line with the folders beside them
+                    ui.allocate_exact_size(ARROW_SIZE, egui::Sense::hover());
                 }
             });
 
@@ -804,25 +601,33 @@ impl GuiApp {
                     .strong()
                     .color(ui.visuals().selection.stroke.color);
             } else if is_duplicate {
-                rich_name = rich_name.color(crate::colors::GLOW_INNER_CORE);
+                rich_name = rich_name.color(crate::colors::get_light_red());
             }
 
-            // Allocate exactly the remaining width minus space for the size column (72px subtracted)
-            let name_width = (ui.available_width() - 72.0).max(50.0);
+            // The name takes what the size at the right leaves. Far down the tree there isn't room
+            // for both, and the size gives way rather than cover the name.
+            let size = prettier_bytes::ByteFormatter::new()
+                .format(node.size)
+                .to_string();
+            let room = ui.available_width();
+            let sized = room >= 78.0 + 50.0;
+            let name_width = if sized { room - 78.0 } else { room.max(20.0) };
 
             ui.allocate_ui(egui::vec2(name_width, ui.spacing().interact_size.y), |ui| {
                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                ui.label(rich_name);
+                let name = ui.label(rich_name);
+                if !sized {
+                    name.on_hover_text(format!("{cleaned_name}\n{size}"));
+                }
             });
 
-            // Muted size details (far right aligned)
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(
-                    prettier_bytes::ByteFormatter::new()
-                        .format(node.size)
-                        .to_string(),
-                );
-            });
+            if sized {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Off the end of the row's fill
+                    ui.add_space(6.0);
+                    ui.label(size);
+                });
+            }
         });
 
         // Get the bounding box of the whole row
@@ -860,19 +665,15 @@ impl GuiApp {
         if is_selected {
             let fill_color = match get_current_theme() {
                 AppTheme::HighContrast => egui::Color32::from_rgb(80, 80, 0),
-                AppTheme::Light => egui::Color32::from_rgb(204, 229, 255),
-                AppTheme::Dark => ui.visuals().selection.bg_fill.linear_multiply(0.12),
+                AppTheme::Light | AppTheme::Dark => ui.visuals().selection.bg_fill,
             };
             ui.painter()
                 .set(bg_idx, egui::Shape::rect_filled(rect, 4.0, fill_color));
         } else if hovered {
-            let hover_color = match get_current_theme() {
-                AppTheme::HighContrast => egui::Color32::from_rgb(65, 65, 65),
-                AppTheme::Light => egui::Color32::from_rgb(225, 238, 254),
-                AppTheme::Dark => ui.visuals().widgets.hovered.bg_fill.linear_multiply(0.04),
-            };
-            ui.painter()
-                .set(bg_idx, egui::Shape::rect_filled(rect, 4.0, hover_color));
+            ui.painter().set(
+                bg_idx,
+                egui::Shape::rect_filled(rect, 4.0, theme::get_row_hover()),
+            );
         }
 
         let double_clicked = response.double_clicked()
@@ -907,7 +708,7 @@ impl GuiApp {
 
         // Render the context menu on Right-Click
         response.context_menu(|ui| {
-            self.draw_file_menu_contents(ui, snapshot);
+            self.draw_context_menu_contents(ui, snapshot);
         });
 
         // Draw vertical indentation guidelines to visually track nested guidelines
@@ -915,7 +716,7 @@ impl GuiApp {
         let stroke = egui::Stroke::new(1.0f32, theme::get_indent_guideline());
         for i in 0..indent_level {
             #[allow(clippy::cast_precision_loss)]
-            let x = (i as f32).mul_add(22.0, rect.min.x) + 11.0;
+            let x = (i as f32).mul_add(INDENT, rect.min.x) + ARROW_SIZE.x / 2.0;
 
             // Draw a dashed vertical line
             let dash_length = 2.0;
@@ -959,85 +760,65 @@ impl GuiApp {
     }
 
     pub fn render_hierarchical_table(&mut self, ui: &mut egui::Ui, snapshot: &FileArenaSnapshot) {
+        use egui_table_kit::filter::search::SearchOptions;
+
         if snapshot.nodes.is_empty() {
-            ui.centered_and_justified(|ui| {
-                ui.label(t!("explorer-empty-state"));
-            });
+            self.render_start_screen(ui);
             return;
         }
 
-        // Automatically expand the root node by default if state is empty
-        if self.table_state.expanded_rows.is_empty() && !snapshot.nodes.is_empty() {
-            self.table_state.expanded_rows.insert(0);
-        }
+        self.update_explorer_rows(snapshot);
+        let root_was_open = self.table_state.expanded_rows.contains(0);
 
-        // Sync global self.search_query to TableState's Column 0 (Name) filter search text
-        if self.table_state.columns.len() < 8 {
-            self.table_state
-                .columns
-                .resize_with(8, egui_table_kit::header::ColumnState::default);
-        }
-
-        let name_col = &mut self.table_state.columns[0];
-        if name_col.response.filtering.search.text() != self.search_query {
-            name_col
-                .response
-                .filtering
-                .search
-                .set_text(self.search_query.clone());
-            if self.search_query.is_empty() {
-                name_col.response.filtering.search.clear();
-            } else {
-                name_col.response.filtering.search.open();
-            }
-            self.table_state.filter_cache_dirty = true; // Mark cache dirty to trigger a rebuild
-        }
+        // Selectable text takes the clicks that are meant for its row
+        ui.style_mut().interaction.selectable_labels = false;
 
         let row_height = 28.0;
+        // Dates fit whatever their format, at 13 digits a side
+        let sample = crate::time_utils::format_epoch(1_999_999_999, &self.time_format);
+        let date_width = (super::text_width(ui, &sample) + 24.0).clamp(100.0, 300.0);
 
         let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
 
-        let _ = self.table_state.flatten_tree(&provider);
-
-        if self.initial_name_col_width.is_none() {
-            let available_w = ui.available_width();
-            let other_cols_w = 740.0;
-            let table_padding_and_scrollbar = 240.0;
-            let computed_w = (available_w - other_cols_w - table_padding_and_scrollbar).max(320.0);
-            self.initial_name_col_width = Some(computed_w);
-        }
-
-        let name_col_width = self.initial_name_col_width.unwrap_or(320.0);
-
-        let columns = vec![
-            egui_table_kit::layout::Column::new(name_col_width).resizable(true),
-            egui_table_kit::layout::Column::new(140.0)
+        let mut columns = vec![
+            // The name takes the width the other columns leave, as panels open and close
+            egui_table_kit::layout::Column::new(320.0)
+                .range(180.0..=f32::INFINITY)
+                .resizable(true)
+                .remainder(true)
+                .shrinks(true),
+            egui_table_kit::layout::Column::new(148.0)
                 .range(80.0..=400.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(90.0)
+            egui_table_kit::layout::Column::new(92.0)
                 .range(60.0..=200.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(70.0)
+            egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(70.0)
+            egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(70.0)
+            egui_table_kit::layout::Column::new(88.0)
                 .range(40.0..=150.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(150.0)
+            egui_table_kit::layout::Column::new(date_width)
                 .range(100.0..=300.0)
                 .resizable(true),
-            egui_table_kit::layout::Column::new(150.0)
+            egui_table_kit::layout::Column::new(date_width)
                 .range(100.0..=300.0)
                 .resizable(true),
         ];
 
+        super::fit_headers(ui, &provider, &mut columns);
+
         let mut table = egui_table_kit::layout::Table::new()
-            .id_salt("hierarchical_file_table")
+            .id_salt(super::table_id("hierarchical_file_table"))
+            // Without a limit it makes room for ten rows, whatever the pane's height
+            .max_height(ui.available_height())
             .num_rows(self.table_state.active_rows.len() as u64)
             .columns(columns)
+            .auto_size_mode(egui_table_kit::layout::AutoSizeMode::OnParentResize)
             .headers([egui_table_kit::layout::HeaderRow::new(row_height)]); // Aligned header row to 28.0
 
         if self.scroll_to_selected {
@@ -1080,19 +861,6 @@ impl GuiApp {
 
         let active_rows_count = active_rows.len();
 
-        let indent_levels: Vec<usize> = active_rows
-            .iter()
-            .map(|row_idx| {
-                let mut indent_level = 0;
-                let mut curr = snapshot.nodes[row_idx].parent;
-                while curr != crate::arena::NO_INDEX {
-                    indent_level += 1;
-                    curr = snapshot.nodes[curr as usize].parent;
-                }
-                indent_level
-            })
-            .collect();
-
         let custom_cell_ui = Box::new(
             move |ui: &mut egui::Ui,
                   cell_info: &egui_table_kit::layout::CellInfo,
@@ -1117,19 +885,28 @@ impl GuiApp {
                         ),
                     );
 
-                    let cleaned_name = if node.parent_opt().is_none() {
+                    // The root's name is its whole path, which the header has already
+                    let is_root = node.parent_opt().is_none();
+                    let cleaned_name = if is_root {
                         crate::arena::clean_unc_path(name)
                     } else {
                         std::borrow::Cow::Borrowed(name)
                     };
-                    let mut rich_name = egui::RichText::new(&*cleaned_name);
+                    let shown_name = if is_root {
+                        super::chrome::last_part(&cleaned_name)
+                    } else {
+                        &cleaned_name
+                    };
+                    let mut rich_name = egui::RichText::new(shown_name);
                     if monospace_paths {
                         rich_name = rich_name.monospace();
+                    } else if is_root || is_selected {
+                        rich_name = rich_name.font(super::fonts::semibold(13.0));
                     }
                     if is_selected {
-                        rich_name = rich_name.strong().color(text_color);
+                        rich_name = rich_name.color(text_color);
                     } else if is_duplicate {
-                        rich_name = rich_name.color(theme::GLOW_INNER_CORE);
+                        rich_name = rich_name.color(theme::get_light_red());
                     } else if node.is_dataless() {
                         rich_name = rich_name.color(ui.visuals().weak_text_color());
                     }
@@ -1146,7 +923,10 @@ impl GuiApp {
                                 egui::vec2(name_width, ui.spacing().interact_size.y),
                                 |ui| {
                                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                                    ui.label(rich_name);
+                                    let label = ui.label(rich_name);
+                                    if is_root {
+                                        label.on_hover_text(&*cleaned_name);
+                                    }
                                 },
                             );
                         })
@@ -1171,42 +951,37 @@ impl GuiApp {
                     // Get the actual full cell rect directly from the cell's Ui
                     let cell_rect = ui.max_rect();
 
-                    let cell_width = cell_rect.width();
-                    let indent = indent_levels[cell_info.row_nr as usize];
-                    #[allow(clippy::cast_precision_loss)]
-                    let inset_x = (indent as f32 * 4.0).min(cell_width * 0.3);
+                    // The figure on the right, the bar in what's left of it
+                    let figure_width = 56.0;
+                    let is_selected = selected_rows.contains(row_idx as u32);
                     let mut bar_rect = cell_rect;
-                    bar_rect.min.x += inset_x;
-
-                    // Symmetric vertical centering math
-                    let bar_height = 14.0;
-                    let vertical_margin = (row_height - bar_height) / 2.0;
-                    bar_rect.min.y += vertical_margin;
+                    bar_rect.max.x = (cell_rect.max.x - figure_width).max(cell_rect.min.x);
+                    let bar_height = 6.0;
+                    bar_rect.min.y = (cell_rect.center().y - bar_height / 2.0).round();
                     bar_rect.max.y = bar_rect.min.y + bar_height;
+                    let rounding = bar_height / 2.0;
 
-                    let colored_width = bar_rect.width() * pct;
-                    let mut colored_rect = bar_rect;
-                    colored_rect.max.x = colored_rect.min.x + colored_width;
-
-                    let bg_color = match current_theme {
-                        AppTheme::HighContrast => egui::Color32::from_rgb(45, 45, 45),
-                        _ => ui.visuals().widgets.noninteractive.bg_fill,
-                    };
                     if current_theme == AppTheme::HighContrast {
                         ui.painter().rect(
                             bar_rect,
-                            0.0,
-                            bg_color,
+                            rounding,
+                            egui::Color32::from_rgb(45, 45, 45),
                             egui::Stroke::new(1.0, egui::Color32::from_rgb(235, 235, 235)),
                             egui::StrokeKind::Outside,
                         );
                     } else {
-                        ui.painter().rect_filled(bar_rect, 0.0, bg_color);
+                        ui.painter().rect_filled(
+                            bar_rect,
+                            rounding,
+                            ui.visuals().widgets.inactive.bg_fill,
+                        );
                     }
 
                     if pct > 0.0 {
-                        let ext_color = if node.is_directory() {
-                            egui::Color32::from_rgb(110, 120, 135)
+                        let color = if is_selected {
+                            theme::get_accent()
+                        } else if node.is_directory() {
+                            theme::get_folder_bar()
                         } else {
                             let name = snapshot_string_pool.get(node.name_id).unwrap_or("unknown");
                             let ext = std::path::Path::new(name)
@@ -1216,21 +991,19 @@ impl GuiApp {
                                 });
                             theme::get_color_for_extension(&ext)
                         };
-                        paint_gradient_rect(
-                            ui.painter(),
-                            colored_rect,
-                            ext_color,
-                            ext_color.linear_multiply(0.75),
-                        );
+                        let mut filled = bar_rect;
+                        filled.max.x = bar_rect.width().mul_add(pct, bar_rect.min.x);
+                        // At least a sliver, so that a small share isn't an empty bar
+                        filled.max.x = filled.max.x.max(bar_rect.min.x + 2.0).min(bar_rect.max.x);
+                        ui.painter().rect_filled(filled, rounding, color);
                     }
 
-                    let text = format!("{:.1}%", pct * 100.0);
                     ui.painter().text(
-                        bar_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        text,
-                        egui::FontId::monospace(10.0),
-                        ui.visuals().widgets.active.text_color(),
+                        cell_rect.right_center(),
+                        egui::Align2::RIGHT_CENTER,
+                        format!("{:.1}%", pct * 100.0),
+                        egui::TextStyle::Body.resolve(ui.style()),
+                        text_color,
                     );
 
                     // Allocate the rect to let egui know we used the area and support hover tooltips
@@ -1242,14 +1015,34 @@ impl GuiApp {
                 if cell_info.col_nr >= 2
                     && let Some((val, _)) = row_data.cell(cell_info.col_nr)
                 {
+                    let is_selected = active_rows
+                        .get(cell_info.row_nr as usize)
+                        .is_some_and(|row| selected_rows.contains(row as u32));
+                    // Sizes lead; dates and "nothing to count" step back
+                    let color = if cell_info.col_nr == 2 {
+                        ui.visuals().strong_text_color()
+                    } else if !is_selected && (cell_info.col_nr >= 6 || val.as_ref() == "-") {
+                        ui.visuals().weak_text_color()
+                    } else {
+                        text_color
+                    };
+                    // Separators are for reading only: copied and filtered cells keep plain digits
+                    let text = match val.parse::<u64>() {
+                        Ok(count) if (3..=5).contains(&cell_info.col_nr) => {
+                            format_with_commas(count)
+                        }
+                        _ => val.to_string(),
+                    };
+                    let mut text = egui::RichText::new(text);
+                    if cell_info.col_nr == 2 {
+                        text = text.font(super::fonts::semibold(13.0));
+                    }
                     let response = ui
-                        .horizontal(|ui| {
+                        .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(val.as_ref()).color(text_color),
-                                )
-                                .selectable(false)
-                                .wrap_mode(egui::TextWrapMode::Truncate),
+                                egui::Label::new(text.color(color))
+                                    .selectable(false)
+                                    .wrap_mode(egui::TextWrapMode::Truncate),
                             );
                         })
                         .response;
@@ -1281,15 +1074,24 @@ impl GuiApp {
         );
 
         delegate.header_menu_anchor = egui_table_kit::header::HeaderMenuAnchor::Cursor;
-        delegate.striped = true;
-        delegate.striping_color = Some(match current_theme {
-            AppTheme::HighContrast => egui::Color32::from_rgb(30, 30, 30),
-            AppTheme::Light => egui::Color32::from_rgb(235, 235, 240),
-            AppTheme::Dark => egui::Color32::from_rgb(32, 36, 48),
-        });
+        let high_contrast = current_theme == AppTheme::HighContrast;
+        delegate.striped = high_contrast;
+        delegate.striping_color = Some(egui::Color32::from_rgb(30, 30, 30));
+        delegate.header_bg_color = Some(theme::get_table_header());
+        delegate.header_text_color = Some(theme::get_ink_weak());
+        // The selected row's edge and fill mark it already. The outline stays on the row last
+        // clicked, wherever the selection has gone since (from the treemap, say).
+        delegate.focus_outline = high_contrast;
+        delegate.hover_color = Some(theme::get_row_hover());
+        delegate.selected_edge = Some(egui::Stroke::new(3.0, theme::get_accent()));
 
-        let bright_gray = egui::Color32::from_rgb(180, 180, 180);
-        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = bright_gray;
+        // The lines between columns only show under the pointer, where they can be dragged; high
+        // contrast has them all.
+        theme::hide_column_lines(ui);
+        if high_contrast {
+            ui.visuals_mut().widgets.noninteractive.bg_stroke.color =
+                egui::Color32::from_rgb(180, 180, 180);
+        }
 
         delegate.row_height = row_height;
 
@@ -1301,11 +1103,25 @@ impl GuiApp {
             egui::vec2(ui.available_width(), table_height),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
+                let header = egui::Rect::from_min_size(
+                    ui.cursor().min,
+                    egui::vec2(ui.available_width(), row_height),
+                );
                 table.show(ui, &mut delegate);
+                ui.painter().hline(
+                    header.x_range(),
+                    header.bottom(),
+                    egui::Stroke::new(1.0, theme::get_stroke_border()),
+                );
             },
         );
 
         drop(delegate);
+
+        // Under the header, which stays: its own filters may be what hides everything
+        if active_rows_count == 0 && !self.search_query.is_empty() {
+            ui.centered_and_justified(|ui| ui.weak(self.no_matches_text()));
+        }
 
         if let Some(row_idx) = item_clicked {
             self.focus_node_idx = Some(row_idx as u32);
@@ -1344,7 +1160,7 @@ impl GuiApp {
                 .id(popup_id)
                 .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| {
-                    self.draw_file_menu_contents(ui, snapshot);
+                    self.draw_context_menu_contents(ui, snapshot);
                 });
         }
 
@@ -1355,9 +1171,17 @@ impl GuiApp {
             });
         }
 
+        self.root_closed |= root_was_open && !self.table_state.expanded_rows.contains(0);
+
+        let was_dirty = self.table_state.filter_cache_dirty;
         let _ = self
             .table_state
             .process_responses(&provider, collected_responses);
+        if was_dirty && !self.table_state.filter_cache_dirty {
+            // That laid the rows out anew
+            self.shown_expansion
+                .clone_from(&self.table_state.expanded_rows);
+        }
 
         // A resort reorders rows out from under the current scroll offset, which can
         // leave the selection far off-screen. Trigger a scroll to the top-most selected
@@ -1368,10 +1192,14 @@ impl GuiApp {
             self.scroll_to_top_selected = true;
         }
 
-        let name_filter_text = self.table_state.columns[0].response.filtering.search.text();
-        if name_filter_text != self.search_query {
-            self.search_query = name_filter_text.to_string();
+        // The column's own menu can change the filter too
+        let search = &self.table_state.columns[0].response.filtering.search;
+        if search.text() != self.search_query {
+            self.search_query = search.text().to_owned();
         }
+        let options = search.options();
+        self.filter_case_sensitive = !options.contains(SearchOptions::CASE_INSENSITIVE);
+        self.filter_regex = options.contains(SearchOptions::REGEX);
     }
 
     pub fn render_multi_file_detail_list(
@@ -1392,8 +1220,8 @@ impl GuiApp {
             }
         }
 
-        let mut files = 0;
-        let mut directories = 0;
+        let mut files = 0u64;
+        let mut directories = 0u64;
         let mut stack = Vec::new();
         for &root_idx in &roots {
             stack.push(root_idx);
@@ -1415,54 +1243,22 @@ impl GuiApp {
             }
         }
 
-        let total_size_str = prettier_bytes::ByteFormatter::new()
-            .format(total_size)
-            .to_string();
-
+        let title = t!("explorer-selected-items-count", { "count" => count });
         ui.vertical(|ui| {
-            ui.horizontal(|ui| {
-                ui.heading(
-                    egui::RichText::new(t!("explorer-details-header"))
-                        .strong()
-                        .color(ui.visuals().strong_text_color()),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let deselect_btn = ui
-                        .scope(|ui| {
-                            ui.style_mut().visuals.button_frame = false;
-                            ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                                egui::Stroke::new(1.0f32, egui::Color32::from_rgb(239, 68, 68));
-                            ui.button("❌")
-                        })
-                        .inner
-                        .on_hover_text(t!("explorer-deselect-hover"));
-                    if deselect_btn.clicked() {
-                        self.table_state.selected_rows.clear();
-                        self.focus_node_idx = None;
-                    }
-                });
-            });
-            ui.separator();
+            if details_header(ui, "☑", None, &title, &title) {
+                self.table_state.selected_rows.clear();
+                self.focus_node_idx = None;
+            }
 
             ui.vertical(|ui| {
-                ui.label(
-                    egui::RichText::new(t!("explorer-selected-items-count", {
-                        "count" => count
-                    }))
-                    .strong()
-                    .size(16.0),
-                );
-                ui.add_space(8.0);
-
-                ui.label(t!("explorer-total-size", {
-                    "size" => total_size_str.as_str()
-                }));
-                ui.label(t!("explorer-files", {
-                    "count" => files
-                }));
-                ui.label(t!("explorer-directories", {
-                    "count" => directories
-                }));
+                ui.set_max_width(ui.available_width() - 8.0);
+                details_size(ui, total_size, snapshot.nodes[0].size);
+                for (name, count) in [
+                    (t!("explorer-grid-files"), files),
+                    (t!("explorer-grid-subdirs"), directories),
+                ] {
+                    details_field(ui, &name, &format_with_commas(count));
+                }
                 ui.add_space(12.0);
                 ui.separator();
                 ui.add_space(8.0);
@@ -1504,7 +1300,7 @@ impl GuiApp {
 
                                 let trash_btn = draw_action_button(
                                     ui,
-                                    "♻ Move to Trash",
+                                    &t!("explorer-action-move-trash"),
                                     egui::Color32::from_rgb(234, 179, 8), // Yellow/Orange
                                     !is_scanning,
                                 );
@@ -1528,7 +1324,7 @@ impl GuiApp {
 
                                 let delete_btn = draw_action_button(
                                     ui,
-                                    "🗑 Permanently delete",
+                                    &format!("🗑 {}", t!("op-permanently-delete")),
                                     egui::Color32::from_rgb(239, 68, 68), // Red
                                     !is_scanning,
                                 );
@@ -1580,47 +1376,26 @@ impl GuiApp {
         };
 
         ui.vertical(|ui| {
-            // Header with Close Button
-            ui.horizontal(|ui| {
-                ui.heading(
-                    egui::RichText::new(t!("explorer-details-header"))
-                        .strong()
-                        .color(ui.visuals().strong_text_color()),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let deselect_btn = ui
-                        .scope(|ui| {
-                            ui.style_mut().visuals.button_frame = false;
-                            ui.style_mut().visuals.widgets.hovered.fg_stroke =
-                                egui::Stroke::new(1.0f32, egui::Color32::from_rgb(239, 68, 68));
-                            ui.button("❌")
-                        })
-                        .inner
-                        .on_hover_text(t!("explorer-deselect-single-hover"));
-                    if deselect_btn.clicked() {
-                        self.table_state.selected_rows.clear();
-                        self.focus_node_idx = None;
-                    }
-                });
-            });
-            ui.separator();
+            // The name, and the button that closes the panel
+            let docker_badge = self.docker_badge_context();
+            let full_path = snapshot.get_full_path(node_idx);
+            let (icon, badge_tooltip) = node_badge(node, docker_badge.as_deref(), &full_path);
+            let title = if node.parent_opt().is_none() {
+                super::chrome::last_part(&cleaned_name)
+            } else {
+                &cleaned_name
+            };
+            if details_header(ui, icon, badge_tooltip, title, &cleaned_name) {
+                self.table_state.selected_rows.clear();
+                self.focus_node_idx = None;
+            }
 
             egui::ScrollArea::vertical().show(ui, |ui| {
+                // Room for the scroll bar
+                ui.set_max_width(ui.available_width() - 8.0);
                 ui.vertical(|ui| {
-                    // Large Icon and Name
-                    ui.horizontal(|ui| {
-                        let docker_badge = self.docker_badge_context();
-                        let full_path = snapshot.get_full_path(node_idx);
-                        let (icon, badge_tooltip) =
-                            node_badge(node, docker_badge.as_deref(), &full_path);
-                        let icon_label = ui.label(egui::RichText::new(icon).size(24.0));
-                        if let Some(tooltip) = badge_tooltip {
-                            icon_label.on_hover_text(tooltip);
-                        }
-                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-                        ui.label(egui::RichText::new(&*cleaned_name).strong().size(14.0));
-                    });
-                    ui.add_space(8.0);
+                    let whole = snapshot.nodes[0].size;
+                    details_size(ui, node.size, whole);
 
                     let files_count = if is_dir { node.file_count } else { 0 };
                     let subdirs_count = if is_dir {
@@ -1630,168 +1405,64 @@ impl GuiApp {
                     };
                     let items_count = files_count + subdirs_count;
 
-                    // Grid layout for fields to align nicely
-                    egui::Grid::new("file_details_grid")
-                        .num_columns(2)
-                        .spacing([12.0, 8.0])
-                        .striped(true)
-                        .show(ui, |ui| {
-                            // Type field
-                            ui.weak(t!("explorer-grid-type"));
-                            let type_str = if node.has_no_permission() {
-                                t!("badge-permission-denied")
-                            } else if node.is_dataless() {
-                                t!("badge-dataless-cloud")
-                            } else if is_sym {
-                                t!("type-symlink")
-                            } else if node.is_special() {
-                                t!("badge-special-file")
-                            } else if is_dir {
-                                t!("type-directory")
+                    let type_str = if node.has_no_permission() {
+                        t!("badge-permission-denied")
+                    } else if node.is_dataless() {
+                        t!("badge-dataless-cloud")
+                    } else if is_sym {
+                        t!("type-symlink")
+                    } else if node.is_special() {
+                        t!("badge-special-file")
+                    } else if is_dir {
+                        t!("type-directory")
+                    } else {
+                        t!("type-file")
+                    };
+
+                    let field = |ui: &mut egui::Ui, name: &str, value: &str| {
+                        details_field(ui, name, value);
+                    };
+                    // A plain folder's icon says what it is
+                    if !is_dir || node.has_no_permission() || is_sym {
+                        field(ui, &t!("explorer-grid-type"), &type_str);
+                    }
+                    if is_dir {
+                        for (name, count) in [
+                            (t!("explorer-grid-items"), items_count),
+                            (t!("explorer-grid-files"), files_count),
+                            (t!("explorer-grid-subdirs"), subdirs_count),
+                        ] {
+                            field(ui, &name, &format_with_commas(u64::from(count)));
+                        }
+                    }
+                    let modified =
+                        crate::time_utils::format_epoch(node.modified_timestamp, &self.time_format);
+                    field(ui, &t!("explorer-hdr-modified"), &modified);
+
+                    // Unix-only details (User, Group, Permissions)
+                    #[cfg(unix)]
+                    {
+                        // Retrieve or populate cache
+                        let needs_update = self
+                            .unix_metadata_cache
+                            .as_ref()
+                            .is_none_or(|(cached_idx, _, _, _)| *cached_idx != node_idx);
+
+                        if needs_update {
+                            let full_path = snapshot.get_full_path(node_idx);
+                            if let Some((user, group, perm)) = get_unix_metadata(&full_path) {
+                                self.unix_metadata_cache = Some((node_idx, user, group, perm));
                             } else {
-                                t!("type-file")
-                            };
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.label(type_str);
-                                },
-                            );
-                            ui.end_row();
-
-                            // Size field
-                            ui.weak(t!("explorer-grid-size"));
-                            let formatted_size = prettier_bytes::ByteFormatter::new()
-                                .format(node.size)
-                                .to_string();
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.label(formatted_size);
-                                },
-                            );
-                            ui.end_row();
-
-                            // Bytes field
-                            ui.weak(t!("explorer-grid-bytes"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.label(format_with_commas(node.size));
-                                },
-                            );
-                            ui.end_row();
-
-                            // Items
-                            ui.weak(t!("explorer-grid-items"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    if is_dir {
-                                        ui.label(format!("{items_count}"));
-                                    } else {
-                                        ui.label("-");
-                                    }
-                                },
-                            );
-                            ui.end_row();
-
-                            // Files
-                            ui.weak(t!("explorer-grid-files"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    if is_dir {
-                                        ui.label(format!("{files_count}"));
-                                    } else {
-                                        ui.label("-");
-                                    }
-                                },
-                            );
-                            ui.end_row();
-
-                            // Subdirs
-                            ui.weak(t!("explorer-grid-subdirs"));
-                            ui.allocate_ui(
-                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    if is_dir {
-                                        ui.label(format!("{subdirs_count}"));
-                                    } else {
-                                        ui.label("-");
-                                    }
-                                },
-                            );
-                            ui.end_row();
-
-                            // Unix-only details (User, Group, Permissions)
-                            #[cfg(unix)]
-                            {
-                                // Retrieve or populate cache
-                                let needs_update = self
-                                    .unix_metadata_cache
-                                    .as_ref()
-                                    .is_none_or(|(cached_idx, _, _, _)| *cached_idx != node_idx);
-
-                                if needs_update {
-                                    let full_path = snapshot.get_full_path(node_idx);
-                                    if let Some((user, group, perm)) = get_unix_metadata(&full_path)
-                                    {
-                                        self.unix_metadata_cache =
-                                            Some((node_idx, user, group, perm));
-                                    } else {
-                                        self.unix_metadata_cache = None;
-                                    }
-                                }
-
-                                if let Some((_, user, group, perm)) = &self.unix_metadata_cache {
-                                    ui.weak(t!("explorer-grid-user"));
-                                    ui.allocate_ui(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            ui.spacing().interact_size.y,
-                                        ),
-                                        |ui| {
-                                            ui.set_min_width(ui.available_width());
-                                            ui.label(user);
-                                        },
-                                    );
-                                    ui.end_row();
-
-                                    ui.weak(t!("explorer-grid-group"));
-                                    ui.allocate_ui(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            ui.spacing().interact_size.y,
-                                        ),
-                                        |ui| {
-                                            ui.set_min_width(ui.available_width());
-                                            ui.label(group);
-                                        },
-                                    );
-                                    ui.end_row();
-
-                                    ui.weak(t!("explorer-grid-permissions"));
-                                    ui.allocate_ui(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            ui.spacing().interact_size.y,
-                                        ),
-                                        |ui| {
-                                            ui.set_min_width(ui.available_width());
-                                            ui.label(perm);
-                                        },
-                                    );
-                                    ui.end_row();
-                                }
+                                self.unix_metadata_cache = None;
                             }
-                        });
+                        }
+
+                        if let Some((_, user, group, permissions)) = &self.unix_metadata_cache {
+                            field(ui, &t!("explorer-grid-user"), user);
+                            field(ui, &t!("explorer-grid-group"), group);
+                            field(ui, &t!("explorer-grid-permissions"), permissions);
+                        }
+                    }
 
                     ui.add_space(12.0);
                     ui.separator();
@@ -1816,7 +1487,10 @@ impl GuiApp {
                     });
                     ui.add_space(4.0);
 
-                    ui.horizontal(|ui| {
+                    // Wrapped, or the buttons would widen the panel at the table's expense
+                    ui.horizontal_wrapped(|ui| {
+                        // Lines as far apart as the buttons below
+                        ui.spacing_mut().item_spacing.y = 8.0;
                         let copy_btn = draw_action_button(
                             ui,
                             &t!("explorer-action-copy-path"),
@@ -1829,16 +1503,12 @@ impl GuiApp {
 
                         // Opening the file directly in system default application is native-only
                         if !is_dir && (crate::IS_NATIVE || !crate::HIDE_NA_UI) {
-                            let mut open_file_btn = ui
-                                .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                                    draw_action_button(
-                                        ui,
-                                        &t!("explorer-action-open-file"),
-                                        egui::Color32::from_rgb(59, 130, 246), // Blue
-                                        true,
-                                    )
-                                })
-                                .inner;
+                            let mut open_file_btn = draw_action_button(
+                                ui,
+                                &t!("explorer-action-open-file"),
+                                egui::Color32::from_rgb(59, 130, 246), // Blue
+                                crate::IS_NATIVE,
+                            );
                             if !crate::IS_NATIVE {
                                 open_file_btn =
                                     open_file_btn.on_disabled_hover_text(t!("web-not-available"));
@@ -1854,16 +1524,12 @@ impl GuiApp {
 
                         // Opening the system file manager is native-only
                         if crate::IS_NATIVE || !crate::HIDE_NA_UI {
-                            let mut open_btn = ui
-                                .add_enabled_ui(crate::IS_NATIVE, |ui| {
-                                    draw_action_button(
-                                        ui,
-                                        &t!("explorer-action-open-manager"),
-                                        egui::Color32::from_rgb(245, 158, 11), // Amber/Orange
-                                        true,
-                                    )
-                                })
-                                .inner;
+                            let mut open_btn = draw_action_button(
+                                ui,
+                                &t!("explorer-action-open-manager"),
+                                egui::Color32::from_rgb(245, 158, 11), // Amber/Orange
+                                crate::IS_NATIVE,
+                            );
                             if !crate::IS_NATIVE {
                                 open_btn = open_btn.on_disabled_hover_text(t!("web-not-available"));
                             }
@@ -2023,7 +1689,7 @@ fn get_unix_metadata(path_str: &str) -> Option<(String, String, String)> {
     Some((user, group, perm_str))
 }
 
-fn format_with_commas(n: u64) -> String {
+pub(crate) fn format_with_commas(n: u64) -> String {
     let s = n.to_string();
     let mut result = String::new();
     let len = s.len();
@@ -2036,36 +1702,92 @@ fn format_with_commas(n: u64) -> String {
     result
 }
 
-fn paint_gradient_rect(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    left_color: egui::Color32,
-    right_color: egui::Color32,
-) {
-    let mut mesh = egui::Mesh::default();
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.left_top(),
-        uv: egui::epaint::WHITE_UV,
-        color: left_color,
+/// The top of the details: what is selected, and a button that ends that; whether it was clicked.
+fn details_header(
+    ui: &mut egui::Ui,
+    icon: &str,
+    icon_hint: Option<std::borrow::Cow<'static, str>>,
+    title: &str,
+    full_title: &str,
+) -> bool {
+    let row = ui.horizontal(|ui| {
+        let icon = ui.label(egui::RichText::new(icon).size(17.0).weak());
+        if let Some(hint) = icon_hint {
+            icon.on_hover_text(hint);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let close = ui
+                .scope(|ui| {
+                    ui.style_mut().visuals.button_frame = false;
+                    ui.style_mut().visuals.widgets.hovered.fg_stroke.color =
+                        theme::get_warning_red();
+                    ui.button("❌")
+                })
+                .inner
+                .on_hover_text(t!("explorer-deselect-hover"))
+                .clicked();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let title = egui::RichText::new(title)
+                    .font(super::fonts::semibold(15.0))
+                    .color(ui.visuals().strong_text_color());
+                ui.add(egui::Label::new(title).truncate())
+                    .on_hover_text(full_title);
+            });
+            close
+        })
+        .inner
     });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.right_top(),
-        uv: egui::epaint::WHITE_UV,
-        color: right_color,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.right_bottom(),
-        uv: egui::epaint::WHITE_UV,
-        color: right_color,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: rect.left_bottom(),
-        uv: egui::epaint::WHITE_UV,
-        color: left_color,
-    });
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(0, 2, 3);
-    painter.add(mesh);
+    ui.add_space(6.0);
+    row.inner
+}
+
+/// The size of the selection, and its share of the scan's `whole`.
+fn details_size(ui: &mut egui::Ui, size: u64, whole: u64) {
+    ui.spacing_mut().item_spacing.y = 4.0;
+    let formatted = prettier_bytes::ByteFormatter::new()
+        .format(size)
+        .to_string();
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(formatted)
+                .font(super::fonts::semibold(27.0))
+                .color(ui.visuals().strong_text_color()),
+        )
+        .truncate(),
+    );
+    ui.weak(t!("details-bytes", { "count" => format_with_commas(size) }));
+    ui.add_space(6.0);
+
+    #[allow(clippy::cast_precision_loss)]
+    let share = (size as f32 / whole.max(1) as f32).clamp(0.0, 1.0);
+    let (bar, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 6.0), egui::Sense::hover());
+    let track = ui.visuals().widgets.inactive.bg_fill;
+    ui.painter().rect_filled(bar, 3.0, track);
+    let mut filled = bar;
+    filled.max.x = (bar.width().mul_add(share, bar.min.x)).max(bar.min.x + 2.0);
+    ui.painter().rect_filled(filled, 3.0, theme::get_accent());
+    ui.add_space(2.0);
+    let share = format!("{:.1}%", share * 100.0);
+    ui.weak(t!("details-share", { "share" => share }));
+    ui.add_space(8.0);
+}
+
+/// A line of the details: its name on the left, its value on the right.
+fn details_field(ui: &mut egui::Ui, name: &str, value: &str) {
+    // The names end in a colon in some languages' style, which the two sides don't need
+    let name = name.trim_end_matches([':', '：', ' ', '\u{a0}', '\u{202f}']);
+    let size = egui::vec2(ui.available_width(), 21.0);
+    ui.allocate_ui_with_layout(
+        size,
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.weak(name);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(value).truncate());
+            });
+        },
+    );
 }
 
 fn draw_action_button(
@@ -2074,34 +1796,34 @@ fn draw_action_button(
     color: egui::Color32,
     enabled: bool,
 ) -> egui::Response {
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.scope(|ui| {
-            ui.style_mut().visuals.button_frame = true;
+    // Its style is set on `ui` itself and put back after: in a scope of its own, the button
+    // wouldn't go on to the next line when a wrapped row is full
+    let style = Arc::clone(ui.style());
+    let color = theme::readable(color);
+    let visuals = ui.visuals_mut();
+    visuals.button_frame = true;
+    let widgets = &mut visuals.widgets;
 
-            // Inactive (transparent/very subtle background border)
-            ui.style_mut().visuals.widgets.inactive.weak_bg_fill = color.linear_multiply(0.04);
-            ui.style_mut().visuals.widgets.inactive.bg_stroke =
-                egui::Stroke::new(1.0f32, color.linear_multiply(0.2));
-            ui.style_mut().visuals.widgets.inactive.fg_stroke =
-                egui::Stroke::new(1.0f32, ui.visuals().widgets.inactive.text_color());
+    // Inactive (transparent/very subtle background border; the light theme's own outline)
+    if get_current_theme() != AppTheme::Light {
+        widgets.inactive.weak_bg_fill = color.linear_multiply(0.04);
+        widgets.inactive.bg_stroke = egui::Stroke::new(1.0f32, color.linear_multiply(0.2));
+    }
+    widgets.inactive.fg_stroke = egui::Stroke::new(1.0f32, widgets.inactive.text_color());
 
-            // Hovered (soft fill, solid border)
-            ui.style_mut().visuals.widgets.hovered.weak_bg_fill = color.linear_multiply(0.12);
-            ui.style_mut().visuals.widgets.hovered.bg_stroke =
-                egui::Stroke::new(1.0f32, color.linear_multiply(0.45));
-            ui.style_mut().visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0f32, color);
+    // Hovered (soft fill, solid border)
+    widgets.hovered.weak_bg_fill = color.linear_multiply(0.12);
+    widgets.hovered.bg_stroke = egui::Stroke::new(1.0f32, color.linear_multiply(0.45));
+    widgets.hovered.fg_stroke = egui::Stroke::new(1.0f32, color);
 
-            // Active (pressed)
-            ui.style_mut().visuals.widgets.active.weak_bg_fill = color.linear_multiply(0.22);
-            ui.style_mut().visuals.widgets.active.bg_stroke =
-                egui::Stroke::new(1.0f32, color.linear_multiply(0.65));
-            ui.style_mut().visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0f32, color);
+    // Active (pressed)
+    widgets.active.weak_bg_fill = color.linear_multiply(0.22);
+    widgets.active.bg_stroke = egui::Stroke::new(1.0f32, color.linear_multiply(0.65));
+    widgets.active.fg_stroke = egui::Stroke::new(1.0f32, color);
 
-            ui.button(label)
-        })
-        .inner
-    })
-    .inner
+    let button = ui.add_enabled(enabled, egui::Button::new(label));
+    ui.set_style(style);
+    button
 }
 
 /// Compares two arena nodes based on the selected column index and metadata.
@@ -2189,6 +1911,7 @@ mod tests {
     use std::{cmp::Ordering, sync::Arc};
 
     use super::{compare_nodes_by_column, node_badge};
+    use crate::GuiApp;
     use crate::arena::{FileArenaSnapshot, FileNode, NodeStorage, StringPool};
 
     #[test]
@@ -2347,5 +2070,134 @@ mod tests {
         assert_eq!(super::arena_node_full_path(&nodes, &pool, 1), "/scan/child");
         assert_eq!(super::arena_node_full_path(&nodes, &pool, 0), "/scan");
         assert_eq!(super::arena_node_full_path(&nodes, &pool, 99), "");
+    }
+
+    /// A root with folders "Alpha" (holding "notes.TXT") and "beta" (holding "data.bin").
+    fn filter_snapshot() -> FileArenaSnapshot {
+        let mut pool = crate::arena::StringPool::new();
+        let mut node = |name: &str, parent: Option<u32>, dir: bool| {
+            crate::arena::FileNode::new(
+                pool.get_or_insert(name.as_bytes()),
+                parent,
+                dir,
+                false,
+                0,
+                0,
+            )
+        };
+        let mut nodes = vec![
+            node("root", None, true),
+            node("Alpha", Some(0), true),
+            node("beta", Some(0), true),
+            node("notes.TXT", Some(1), false),
+            node("data.bin", Some(2), false),
+        ];
+        nodes[0].first_child = 1;
+        nodes[1].next_sibling = 2;
+        nodes[1].first_child = 3;
+        nodes[2].first_child = 4;
+        let dir_counts = crate::arena::precompute_dir_counts(&nodes);
+        FileArenaSnapshot {
+            extensions: crate::extensions::ExtensionStore::default(),
+            nodes: Arc::new(crate::arena::NodeStorage::Owned(nodes)),
+            string_pool: Arc::new(pool),
+            dir_counts: Arc::new(dir_counts),
+        }
+    }
+
+    #[test]
+    fn the_filter_opens_folders_with_matches_and_heeds_its_buttons() {
+        let snapshot = filter_snapshot();
+        let state = Arc::new(crate::state::SharedState::new());
+        let mut app = GuiApp::new(state, None, None, false);
+        let rows = |app: &mut GuiApp, query: &str, case: bool, regex: bool| -> Vec<usize> {
+            app.search_query = query.to_owned();
+            app.filter_case_sensitive = case;
+            app.filter_regex = regex;
+            app.update_explorer_rows(&snapshot);
+            app.table_state.active_rows.iter().collect()
+        };
+        assert_eq!(rows(&mut app, "", false, false), [0, 1, 2]);
+        assert_eq!(rows(&mut app, "txt", false, false), [0, 1, 3]);
+        assert_eq!(rows(&mut app, "txt", true, false), [0; 0]);
+        assert_eq!(rows(&mut app, "TXT", true, false), [0, 1, 3]);
+        assert_eq!(rows(&mut app, "^data", false, false), [0; 0]);
+        assert_eq!(rows(&mut app, "^DATA", false, true), [0, 2, 4]);
+
+        // A folder closed by hand stays closed, and all are as before once the filter is gone
+        app.table_state.expanded_rows.remove(2);
+        assert_eq!(rows(&mut app, "^DATA", false, true), [0, 2]);
+        assert_eq!(rows(&mut app, "", false, true), [0, 1, 2]);
+    }
+
+    /// Closes and opens the scan's folder with its arrow, by the pointer, in `layout`.
+    fn root_opens_after_closing(layout: super::super::LayoutMode) {
+        let snapshot = filter_snapshot();
+        let state = Arc::new(crate::state::SharedState::new());
+        let mut app = GuiApp::new(state, None, None, false);
+        let ctx = egui::Context::default();
+        crate::colors::setup_custom_style(&ctx, crate::colors::ThemePreference::Dark);
+        let classic = layout == super::super::LayoutMode::Classic;
+        // On the first row's arrow, below the header the default layout has
+        let arrow = egui::pos2(12.0, if classic { 14.0 } else { 42.0 });
+
+        let mut time = 0.0;
+        let mut frame = |app: &mut GuiApp, events: Vec<egui::Event>| -> Vec<usize> {
+            time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1000.0, 400.0),
+                )),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                if classic {
+                    app.render_classic_tree(ui, &snapshot);
+                } else {
+                    app.render_hierarchical_table(ui, &snapshot);
+                }
+            });
+            output.textures_delta.clear();
+            app.table_state.active_rows.iter().collect()
+        };
+        let mut click = |app: &mut GuiApp| {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: arrow,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(app, vec![egui::Event::PointerMoved(arrow)]);
+            frame(app, vec![button(true)]);
+            frame(app, vec![button(false)]);
+            for _ in 0..10 {
+                frame(app, vec![]);
+            }
+            frame(app, vec![])
+        };
+
+        for _ in 0..3 {
+            assert_eq!(click(&mut app), [0], "closes");
+            assert_eq!(click(&mut app), [0, 1, 2], "opens");
+        }
+
+        // Collapsing everything leaves the scan's folder open, closed by hand or not
+        assert_eq!(click(&mut app), [0]);
+        app.collapse_all();
+        app.update_explorer_rows(&snapshot);
+        assert_eq!(app.table_state.active_rows, [0, 1, 2]);
+    }
+
+    #[test]
+    fn the_root_opens_after_closing() {
+        root_opens_after_closing(super::super::LayoutMode::WinDirStat);
+    }
+
+    #[test]
+    fn the_root_opens_after_closing_in_the_classic_layout() {
+        root_opens_after_closing(super::super::LayoutMode::Classic);
     }
 }

@@ -4,9 +4,9 @@ view = Görünüm
 help = Yardım
 
 # Menu Bar Actions
-new-scan = 📁 Yeni tarama
+new-scan = 🔍 Yeni tarama
 save-snapshot = 💾 Anlık görüntüyü kaydet
-load-snapshot = 📖 Anlık görüntü yükle
+load-snapshot = 📂 Anlık görüntü yükle
 
 # Menu Bar Status
 idle = Boşta
@@ -15,7 +15,9 @@ idle = Boşta
 monospace-paths = 🅰 Eş aralıklı yollar
 highlight-duplicates = ✨ Yinelenenleri vurgula
 treemap-borders = 🔳 Treemap kenarlıkları
-treemap-style =  Treemap stili
+treemap-style =  Treemap stili
+treemap-classic = Klasik
+treemap-style-flat = Düz
 treemap-style-vertical = Dikey geçiş
 treemap-style-offset-vertical = Kaydırılmış dikey geçiş
 treemap-style-diagonal = Çapraz geçiş
@@ -27,26 +29,25 @@ language = 💬 Dil
 layout-mode = Yerleşim modu:
 classic-layout = Klasik yerleşim
 windirstat-layout = WinDirStat yerleşimi
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Grafikler
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Grafikler
 select-plot-label = Grafik seç:
 vis-mode-deduplicator = 👥 Yinelenen dosya bulucu
-search-filter-label = 🔍 Filtrele:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Sol paneli göster (F9)
-   *[false] ◀ Sol paneli gizle (F9)
+    [true] ▶ Sol paneli göster
+   *[false] ◀ Sol paneli gizle
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Sağ paneli göster (F11)
-       *[false] ▶ Uzantılar panelini göster (F11)
+        [true] ◀ Sağ paneli göster
+       *[false] ▶ Uzantılar panelini göster
     }
    *[false] { $is_classic ->
-        [true] ▶ Sağ paneli gizle (F11)
-       *[false] ◀ Uzantılar panelini gizle (F11)
+        [true] ▶ Sağ paneli gizle
+       *[false] ◀ Uzantılar panelini gizle
     }
 }
 
@@ -56,24 +57,19 @@ web-not-available = Bu özellik web sürümünde kullanılamaz
 
 # Status Indicators
 scanning-disk = Disk taranıyor...
-scan-complete = Tarama tamamlandı
+scan-complete = ✓ Tarama tamamlandı
 scan-cancelled = Tarama iptal edildi
-path-label = Yol: { $path }
 worker-threads = ⚡ { $count } çalışma iş parçacığı
 worker-threads-hover = Dizin taraması için ayrılan paralel, iş çalan CPU çekirdeği sayısı.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Dizinler: { $count }
-files-count = 📄 Dosyalar: { $count }
-total-size = 💾 Toplam boyut: { $size }
-elapsed-time = ⏱ Süre: { $time }
-scan-speed = ⚡ Hız: { $speed }/sn
+directories-count = Dizinler: { $count }
+files-count = Dosyalar: { $count }
+total-size = { $size }
+elapsed-time = Süre: { $time }
+scan-speed = Hız: { $speed }/sn
 
 # Selection Info
-selection-path = Seçim: { $path }
-selection-items = Seçim: { $count ->
-   *[other] { $count } öğe
-}
 
 # Plot Types
 plot-size-distribution = 📊 Dosya boyutu dağılımı
@@ -134,7 +130,6 @@ dedup-phase-finished = { $duration } içinde tamamlandı. { $count } yinelenen g
 dedup-scan-cancelled-with-error = Tarama iptal edildi: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Dosya adı
 dedup-hdr-directory = Üst dizin
 dedup-hdr-size = Boyut
@@ -146,21 +141,15 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Ayrıntılar
 explorer-deselect-hover = Öğelerin seçimini kaldır
-explorer-deselect-single-hover = Öğenin seçimini kaldır
 explorer-selected-items-count = { $count ->
    *[other] { $count } öğe seçildi
 }
-explorer-total-size = Toplam boyut: { $size }
-explorer-files = Dosyalar: { $count }
-explorer-directories = Dizinler: { $count }
 explorer-actions-title = İşlemler
 explorer-actions-operations = İşlemler:
 explorer-action-refresh-hover = Seçili tüm dizin alt ağaçlarını yenile
 explorer-grid-type = Tür:
 explorer-grid-size = Boyut:
-explorer-grid-bytes = Bayt:
 explorer-grid-items = Öğeler:
 explorer-grid-files = Dosyalar:
 explorer-grid-subdirs = Alt dizinler:
@@ -185,8 +174,8 @@ explorer-action-refresh-directory = 🔄 Dizini yenile
 
 # Explorer Empty State
 explorer-empty-state = Disk kullanımını incelemek için “Yeni tarama”yı seçin.
+explorer-no-matches = “{ $query }” ile eşleşen ad yok.
 choose-an-option = Bir seçenek belirleyin
-web-viewer = Web görüntüleyici
 load-demo = 👁 Örnek anlık görüntüyü yükle
 placeholder-treemap = Taranan dosya sistemi burada treemap olarak görüntülenecek.
 placeholder-plots = Taranan dosya sistemi burada grafik olarak görüntülenecek.
@@ -199,7 +188,7 @@ zoom-up-level = ⏶ Bir Düzey Yukarı
 zoom-empty-dir = Dizin boş
 
 # --- Extensions Panel ---
-extensions-header = 📂 Uzantılar
+extensions-header = Uzantılar
 extensions-empty = Henüz istatistik toplanmadı.
 extensions-hover-files = Dosyalar: { $count }
 
@@ -215,6 +204,8 @@ op-copy-path = Yolu kopyala
 op-copy-name = Adı kopyala
 op-move-trash = Çöp kutusuna taşı
 op-permanently-delete = Kalıcı olarak sil
+operation-one = Önce yalnızca bir öğe seçin
+operation-at-least-one = Önce en az bir öğe seçin
 
 # Toast Notifications
 toast-already-root = Zaten kök düzeydesiniz
@@ -237,7 +228,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Tüm sonraki dosya ve dizinler için onayı hatırla
-modal-process-multiple = { $count } yinelenen dosya/öğe üzerinde işlem yapmak üzeresiniz:
+modal-process-multiple = { $count } dosya/öğe üzerinde işlem yapmak üzeresiniz:
 modal-process-single = Aşağıdaki yol üzerinde işlem yapmak üzeresiniz:
 
 # Confirm Deletion/Trash/Link Modals
@@ -512,23 +503,93 @@ badge-docker-vm = Docker Sanal Diski
 badge-docker-area = Docker { $area } Deposu
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 Temizlik
+cleanup-desc = Bu taramada bulunan ve yeri geri kazanılabilecek bilinen dizinler: çöp kutusuna taşıyabileceğiniz derleme dosyaları ve önbellekler ile kendi araçlarıyla temizlenmesi daha iyi olan sistem önbellekleri.
+cleanup-summary = { $count } konumda { $size } boşaltılabilir
+cleanup-regenerable-total = { $size } doğrudan geri kazanılabilir
+cleanup-tool-total = { $size } sistem araçlarıyla temizlenmeli
+cleanup-tier-regenerable = Yeniden oluşturulabilir
+cleanup-tier-tool = Sistem aracı
+cleanup-empty = Bu taramada temizlenecek bilinen bir şey yok.
+cleanup-analyzing = Taramada temizlenecek öğeler aranıyor...
+cleanup-run-command = Terminalde çalıştırın:
+cleanup-copy = Kopyala
+cleanup-copied = Komut panoya kopyalandı.
+cleanup-age-days = { $days } gün
+cleanup-age-fresh = Yeni
+cleanup-toast = 🗑 { $size } geri kazanılabilir alan bulundu — incelemek için Temizlik sekmesini açın.
+cleanup-hdr-tier = Tür
+cleanup-hdr-title = Ne
+cleanup-hdr-path = Konum
+cleanup-hdr-age = Yaş
+cleanup-hdr-action = İşlem
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Anlık görüntü yüklendi: { $name }
+toast-snapshot-saved = Anlık görüntü kaydedildi: { $name }
+toast-snapshot-load-failed = Anlık görüntü yüklenemedi: { $error }
+toast-snapshot-save-failed = Anlık görüntü kaydedilemedi: { $error }
+toast-trashed = Çöp kutusuna taşınan: { $count }
+toast-trash-failed = Çöp kutusuna taşınamayan: { $count }
+toast-deleted = Kalıcı olarak silinen: { $count }
+toast-delete-failed = Silinemeyen: { $count }
+toast-hardlinked = Sabit bağlantıyla değiştirilen: { $count }
+toast-softlinked = Sembolik bağlantıyla değiştirilen: { $count }
+toast-link-failed = Bağlantıyla değiştirilemeyen: { $count }
+toast-permission-denied = İzin reddedildi: { $count }. Yükseltilmiş ayrıcalıklarla çalıştırmayı deneyin.
+file-dialog-all = Tüm dosyalar
+file-dialog-compressed = Sıkıştırılmış anlık görüntü
+file-dialog-plain = Sıkıştırılmamış anlık görüntü
+modal-about-privacy = Gizlilik Politikası
+extensions-none = (uzantısız)
+plot-no-files = Çizilecek dosya verisi yok.
+plot-folder-empty = Seçili klasörde çizilecek bir şey yok.
+plot-folder = Klasör: { $name }
+plot-other = Diğer
+plot-axis-children = Klasör içeriği
+plot-axis-cumulative = Birikimli boyut
+plot-waste-no-scan = Henüz yinelenen dosya verisi yok. Önce yinelenen dosya bulucuda bir tarama çalıştırın.
+plot-waste-none = Burada yer israf eden yinelenen dosya yok.
+plot-waste-total = Toplam israf edilen alan:
+plot-axis-extension = Dosya uzantısı
+plot-axis-wasted = İsraf edilen alan
+plot-box-too-few = Hiçbir uzantıda kutu grafiği için yeterli dosya yok.
+plot-axis-top-extensions = En sık görülen uzantılar
+plot-axis-size = Dosya boyutu
+plot-axis-size-range = Dosya boyutu aralığı
+plot-axis-count = Dosya sayısı
+plot-axis-age = Son değişiklikten bu yana gün
+plot-axis-space = Disk alanı
+plot-axis-modified = Değiştirilen dosyalar
+plot-time-empty = Çizilecek değişiklik zamanı yok.
+plot-time-hint = İki zaman çizelgesi birlikte yakınlaşır ve kayar.
+plot-top-files = En büyük 5.000 dosya
+cleanup-what-cache = { $name } önbelleği
+cleanup-what-rust = Rust derleme dosyaları
+cleanup-what-node = Node.js paketleri
+cleanup-what-venv = Python sanal ortamı
+cleanup-what-thumbnails = Küçük resimler
+cleanup-what-journal = systemd günlüğü
+cleanup-hint-command = `{ $command }` ile geri yüklenir.
+cleanup-hint-download = Gerektiğinde yeniden indirilir.
+cleanup-hint-rebuild = Gerektiğinde yeniden oluşturulur.
+cleanup-hint-venv = Projenin gereksinimlerinden yeniden oluşturulur.
+cleanup-hint-packages = Artık kurulu olmayan paketleri kaldırır.
+cleanup-hint-journal = En son 100 MB'ı tutar.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Dosya ve klasörleri filtrele
+color-by = Renk ölçütü
+color-by-type = Tür
+color-by-age = Yaş
+color-by-folder = Klasör
+extensions-other = Diğer her şey
+details-bytes = { $count } bayt
+details-share = Bu taramanın { $share } kadarı
+status-selected = { $size } seçildi
+age-month = 1 aydan az
+age-half-year = 1–6 ay
+age-year = 6–12 ay
+age-two-years = 1–2 yıl
+age-older = 2 yıldan fazla
+age-unknown = Tarihsiz

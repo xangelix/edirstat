@@ -4,9 +4,9 @@ view = عرض
 help = تعليمات
 
 # Menu Bar Actions
-new-scan = 📁 فحص جديد
+new-scan = 🔍 فحص جديد
 save-snapshot = 💾 حفظ لقطة
-load-snapshot = 📖 تحميل لقطة
+load-snapshot = 📂 تحميل لقطة
 
 # Menu Bar Status
 idle = خامل
@@ -15,7 +15,9 @@ idle = خامل
 monospace-paths = 🅰 مسارات بخط أحادي المسافة
 highlight-duplicates = ✨ تمييز الملفات المكررة
 treemap-borders = 🔳 حدود الخريطة الشجرية
-treemap-style =  نمط الخريطة الشجرية
+treemap-style =  نمط الخريطة الشجرية
+treemap-classic = كلاسيكي
+treemap-style-flat = مسطح
 treemap-style-vertical = تدرج عمودي
 treemap-style-offset-vertical = تدرج عمودي مُزاح
 treemap-style-diagonal = تدرج قطري
@@ -27,26 +29,25 @@ language = 💬 اللغة
 layout-mode = وضع التخطيط:
 classic-layout = التخطيط الكلاسيكي
 windirstat-layout = تخطيط WinDirStat
-vis-mode-treemap = 📊 الخريطة الشجرية
-vis-mode-plots = 📈 الرسوم البيانية
+vis-mode-treemap = 🔲 الخريطة الشجرية
+vis-mode-plots = 📊 الرسوم البيانية
 select-plot-label = اختر الرسم البياني:
 vis-mode-deduplicator = 👥 كاشف الملفات المكررة
-search-filter-label = 🔍 تصفية:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ إظهار اللوحة اليسرى (F9)
-   *[false] ◀ إخفاء اللوحة اليسرى (F9)
+    [true] ▶ إظهار اللوحة اليسرى
+   *[false] ◀ إخفاء اللوحة اليسرى
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ إظهار اللوحة اليمنى (F11)
-       *[false] ▶ إظهار لوحة الامتدادات (F11)
+        [true] ◀ إظهار اللوحة اليمنى
+       *[false] ▶ إظهار لوحة الامتدادات
     }
    *[false] { $is_classic ->
-        [true] ▶ إخفاء اللوحة اليمنى (F11)
-       *[false] ◀ إخفاء لوحة الامتدادات (F11)
+        [true] ▶ إخفاء اللوحة اليمنى
+       *[false] ◀ إخفاء لوحة الامتدادات
     }
 }
 
@@ -56,29 +57,19 @@ web-not-available = الميزة غير متوفرة في إصدار الويب
 
 # Status Indicators
 scanning-disk = جارٍ فحص القرص...
-scan-complete = اكتمل الفحص
+scan-complete = ✓ اكتمل الفحص
 scan-cancelled = تم إلغاء الفحص
-path-label = المسار: { $path }
 worker-threads = ⚡ { $count } مؤشرات ترابط العمل
 worker-threads-hover = عدد أنوية المعالج المتوازية العاملة بمبدأ «سرقة المهام» والمخصصة لاجتياز المجلدات.
 
 # Stats Panel (Bottom)
-directories-count = 📁 المجلدات: { $count }
-files-count = 📄 الملفات: { $count }
-total-size = 💾 الحجم الإجمالي: { $size }
-elapsed-time = ⏱ الوقت: { $time }
-scan-speed = ⚡ السرعة: { $speed }/s
+directories-count = المجلدات: { $count }
+files-count = الملفات: { $count }
+total-size = { $size }
+elapsed-time = الوقت: { $time }
+scan-speed = السرعة: { $speed }/s
 
 # Selection Info
-selection-path = التحديد: { $path }
-selection-items = التحديد: { $count ->
-    [zero] لا عناصر
-    [one] عنصر واحد
-    [two] عنصران
-    [few] { $count } عناصر
-    [many] { $count } عنصرًا
-   *[other] { $count } عنصر
-}
 
 # Plot Types
 plot-size-distribution = 📊 توزيع أحجام الملفات
@@ -143,7 +134,6 @@ dedup-phase-finished = اكتمل في { $duration }! تم العثور على {
 dedup-scan-cancelled-with-error = تم إلغاء الفحص: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = اسم الملف
 dedup-hdr-directory = المجلد الأصل
 dedup-hdr-size = الحجم
@@ -160,9 +150,7 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ التفاصيل
 explorer-deselect-hover = إلغاء تحديد العناصر
-explorer-deselect-single-hover = إلغاء تحديد العنصر
 explorer-selected-items-count = { $count ->
     [zero] لا عناصر محددة
     [one] عنصر محدد واحد
@@ -171,15 +159,11 @@ explorer-selected-items-count = { $count ->
     [many] { $count } عنصرًا محددًا
    *[other] { $count } عنصر محدد
 }
-explorer-total-size = الحجم الإجمالي: { $size }
-explorer-files = الملفات: { $count }
-explorer-directories = المجلدات: { $count }
 explorer-actions-title = الإجراءات
 explorer-actions-operations = العمليات:
 explorer-action-refresh-hover = تحديث جميع الأشجار الفرعية للمجلدات المحددة
 explorer-grid-type = النوع:
 explorer-grid-size = الحجم:
-explorer-grid-bytes = بايت:
 explorer-grid-items = العناصر:
 explorer-grid-files = الملفات:
 explorer-grid-subdirs = المجلدات الفرعية:
@@ -204,8 +188,8 @@ explorer-action-refresh-directory = 🔄 تحديث المجلد
 
 # Explorer Empty State
 explorer-empty-state = انقر على «فحص جديد» لاستكشاف استخدام القرص.
+explorer-no-matches = لا توجد أسماء تطابق «{ $query }».
 choose-an-option = اختر خيارًا
-web-viewer = عارض الويب
 load-demo = 👁 تحميل لقطة تجريبية نموذجية
 placeholder-treemap = سيتم عرض نظام الملفات المفحوص هنا كخريطة شجرية.
 placeholder-plots = سيتم رسم نظام الملفات المفحوص هنا.
@@ -218,7 +202,7 @@ zoom-up-level = ⏶ الانتقال إلى مستوى أعلى
 zoom-empty-dir = المجلد فارغ
 
 # --- Extensions Panel ---
-extensions-header = 📂 الامتدادات
+extensions-header = الامتدادات
 extensions-empty = لم يتم جمع إحصاءات بعد.
 extensions-hover-files = الملفات: { $count }
 
@@ -234,6 +218,8 @@ op-copy-path = نسخ المسار
 op-copy-name = نسخ الاسم
 op-move-trash = نقل إلى سلة المهملات
 op-permanently-delete = حذف نهائي
+operation-one = حدد عنصرًا واحدًا فقط أولاً
+operation-at-least-one = حدد عنصرًا واحدًا على الأقل أولاً
 
 # Toast Notifications
 toast-already-root = أنت بالفعل في المستوى الجذر
@@ -264,7 +250,7 @@ toast-copied-names = تم نسخ { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = تذكّر التأكيد لجميع الملفات والمجلدات مستقبلًا
-modal-process-multiple = أنت على وشك معالجة { $count } من الملفات/العناصر المكررة:
+modal-process-multiple = أنت على وشك معالجة { $count } من الملفات/العناصر:
 modal-process-single = أنت على وشك معالجة المسار التالي:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ تحذير الحذف النهائي
@@ -442,9 +428,9 @@ docker-desc = استخدام القرص لتثبيت Docker المحلي، مق�
 docker-no-install = لم يتم العثور على تثبيت Docker على هذا الجهاز.
 docker-env-roots-title = أدلة البيانات
 docker-env-vmdisks-title = أقراص الآلة الافتراضية
-docker-env-socket = Daemon socket:
-docker-env-roots-header = Data Roots ({ $count })
-docker-env-vmdisks-header = Virtual Machine Disks ({ $count })
+docker-env-socket = مقبس الخادم:
+docker-env-roots-header = مجلدات البيانات ({ $count })
+docker-env-vmdisks-header = أقراص الأجهزة الافتراضية ({ $count })
 docker-kind-overlay2 = overlay2
 docker-kind-containerd = containerd (مخزن الصور)
 docker-kind-unknown = تخطيط غير معروف
@@ -462,7 +448,7 @@ docker-not-readable = ❌ غير قابل للقراءة
 docker-vm-size = { $apparent } حجم ظاهري، { $allocated } مخصص على القرص
 docker-vm-note = 💽 يحتفظ Docker Desktop بجميع بياناته داخل قرص الآلة الافتراضية أعلاه، ولا يمكن تحديد محتوياته من النظام المضيف.
 docker-needs-elevated = ⚠ تم العثور على دليل بيانات Docker لكنه غير قابل للقراءة. شغّل eDirStat بصلاحيات مرتفعة (sudo أو مسؤول) لتحليله.
-docker-unsupported-layout = This Docker data root uses a storage layout eDirStat cannot analyze yet (overlay2 only for now).
+docker-unsupported-layout = يستخدم مجلد بيانات Docker هذا بنية تخزين لا يستطيع eDirStat تحليلها بعد (overlay2 فقط حاليًا).
 docker-analyze = ⚡ تحليل
 docker-analyzing = جارٍ تحليل دليل بيانات Docker...
 docker-error = فشل جرد Docker: { $error }
@@ -471,7 +457,7 @@ docker-lbl-shared = الطبقات المشتركة
 docker-lbl-unique = بيانات الصور الفريدة
 docker-lbl-containers = RW الحاويات
 docker-lbl-volumes = وحدات التخزين
-docker-lbl-build-cache = Build Cache
+docker-lbl-build-cache = ذاكرة البناء المؤقتة
 docker-lbl-logs = سجلات الحاويات
 docker-lbl-reclaimable = قابل للاسترداد
 docker-section-images = الصور
@@ -489,72 +475,142 @@ docker-warn-large-log = الحاوية '{ $container }' لديها ملف سجل
 docker-warn-unref-layer = الطبقة { $cache_id } غير مشار إليها من أي صورة ({ $size } قابل للاسترداد).
 docker-warn-root-unreadable = دليل البيانات { $path } غير قابل للقراءة (صلاحيات مرتفعة مطلوبة).
 docker-warn-metadata = مشكلة في البيانات الوصفية: { $detail }
-docker-warn-containerd-partial = The containerd image store is in use: images and layers cannot be attributed from disk (Docker API support is planned), so this inventory covers containers, logs, volumes, and build cache only.
-docker-source-disk = disk scan
-docker-source-partial = disk scan (partial)
+docker-warn-containerd-partial = مخزن صور containerd قيد الاستخدام: لا يمكن تحديد الصور والطبقات من القرص (دعم واجهة Docker API مخطط له)، لذا يشمل هذا الجرد الحاويات والسجلات ووحدات التخزين وذاكرة البناء المؤقتة فقط.
+docker-source-disk = فحص القرص
+docker-source-partial = فحص القرص (جزئي)
 docker-source-api = Docker API
-docker-collected-at = Collected at { $time }
-docker-refresh = 🔄 Refresh
-docker-no-snapshot-data = This snapshot contains no Docker data.
-docker-sandbox-unavailable = Live Docker integration isn't available in the App Store version of eDirStat, but snapshots collected on other machines can still be reviewed here.
-docker-delete = Delete
-docker-delete-title = Delete Docker Image
-docker-delete-confirm = Delete the Docker image { $name } ({ $size }) through the Docker daemon?
-docker-delete-warning = This untags and deletes the image through the Docker daemon. The operation cannot be undone; layers still referenced by other images are kept.
-docker-delete-force = Force removal
-docker-delete-force-hover = Remove the image even if containers reference it (the daemon's force flag).
-docker-deleting = Deleting image...
-docker-delete-done = Image { $name } deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-failed = Could not delete the image: { $error }
-docker-delete-container = Delete Container
-docker-delete-volume = Delete Volume
-docker-delete-container-confirm = Delete the container { $name } (writable layer { $size }, log { $extra }) through the Docker daemon?
-docker-delete-volume-confirm = Delete the volume { $name } ({ $size }) through the Docker daemon?
-docker-delete-container-warning = This permanently removes the container through the Docker daemon. The operation cannot be undone.
-docker-delete-volume-warning = This permanently removes the volume and its data through the Docker daemon. The operation cannot be undone.
-docker-delete-container-force-hover = Remove the container even if it is still running (the daemon's force flag).
-docker-delete-volume-force-hover = Remove the volume even if containers are using it (the daemon's force flag).
-docker-deleting-container = Deleting container...
-docker-deleting-volume = Deleting volume...
-docker-delete-container-done = Container { $name } deleted.
-docker-delete-volume-done = Volume { $name } deleted.
-docker-delete-container-failed = Could not delete the container: { $error }
-docker-delete-volume-failed = Could not delete the volume: { $error }
-docker-hdr-created = Created
-docker-hdr-refs = Refs
-docker-delete-title-multi = Delete Docker Images
-docker-delete-container-multi = Delete Containers
-docker-delete-volume-multi = Delete Volumes
-docker-delete-confirm-multi = Delete { $count } images ({ $size } total) through the Docker daemon?
-docker-delete-container-confirm-multi = Delete { $count } containers (writable layer { $size }, log { $extra } total) through the Docker daemon?
-docker-delete-volume-confirm-multi = Delete { $count } volumes ({ $size } total) through the Docker daemon?
-docker-delete-more = ... and { $count } more
-docker-delete-done-multi = { $count } images deleted: { $untagged } tag(s) untagged, { $deleted } layer(s) removed.
-docker-delete-container-done-multi = { $count } containers deleted.
-docker-delete-volume-done-multi = { $count } volumes deleted.
-docker-delete-partial-multi = { $succeeded } of { $count } deleted, { $failed } failed. First error: { $error }
+docker-collected-at = جُمعت في { $time }
+docker-refresh = 🔄 تحديث
+docker-no-snapshot-data = لا تحتوي هذه اللقطة على بيانات Docker.
+docker-sandbox-unavailable = لا يتوفر التكامل المباشر مع Docker في إصدار App Store من eDirStat، لكن يمكن مراجعة اللقطات المجموعة على أجهزة أخرى هنا.
+docker-delete = حذف
+docker-delete-title = حذف صورة Docker
+docker-delete-confirm = هل تريد حذف صورة Docker { $name } ({ $size }) عبر خادم Docker؟
+docker-delete-warning = سيزيل هذا وسوم الصورة ويحذفها عبر خادم Docker. لا يمكن التراجع عن العملية؛ وتبقى الطبقات التي تشير إليها صور أخرى.
+docker-delete-force = إزالة قسرية
+docker-delete-force-hover = إزالة الصورة حتى لو كانت حاويات تشير إليها (خيار force للخادم).
+docker-deleting = جارٍ حذف الصورة...
+docker-delete-done = حُذفت الصورة { $name }: الوسوم المزالة { $untagged }، الطبقات المحذوفة { $deleted }.
+docker-delete-failed = تعذّر حذف الصورة: { $error }
+docker-delete-container = حذف الحاوية
+docker-delete-volume = حذف وحدة التخزين
+docker-delete-container-confirm = هل تريد حذف الحاوية { $name } (طبقة الكتابة { $size }، السجل { $extra }) عبر خادم Docker؟
+docker-delete-volume-confirm = هل تريد حذف وحدة التخزين { $name } ({ $size }) عبر خادم Docker؟
+docker-delete-container-warning = سيزيل هذا الحاوية نهائيًا عبر خادم Docker. لا يمكن التراجع عن العملية.
+docker-delete-volume-warning = سيزيل هذا وحدة التخزين وبياناتها نهائيًا عبر خادم Docker. لا يمكن التراجع عن العملية.
+docker-delete-container-force-hover = إزالة الحاوية حتى لو كانت قيد التشغيل (خيار force للخادم).
+docker-delete-volume-force-hover = إزالة وحدة التخزين حتى لو كانت حاويات تستخدمها (خيار force للخادم).
+docker-deleting-container = جارٍ حذف الحاوية...
+docker-deleting-volume = جارٍ حذف وحدة التخزين...
+docker-delete-container-done = حُذفت الحاوية { $name }.
+docker-delete-volume-done = حُذفت وحدة التخزين { $name }.
+docker-delete-container-failed = تعذّر حذف الحاوية: { $error }
+docker-delete-volume-failed = تعذّر حذف وحدة التخزين: { $error }
+docker-hdr-created = تاريخ الإنشاء
+docker-hdr-refs = المراجع
+docker-delete-title-multi = حذف صور Docker
+docker-delete-container-multi = حذف الحاويات
+docker-delete-volume-multi = حذف وحدات التخزين
+docker-delete-confirm-multi = هل تريد حذف الصور المحددة ({ $count }، بإجمالي { $size }) عبر خادم Docker؟
+docker-delete-container-confirm-multi = هل تريد حذف الحاويات المحددة ({ $count }، طبقة الكتابة { $size }، السجل { $extra } إجمالًا) عبر خادم Docker؟
+docker-delete-volume-confirm-multi = هل تريد حذف وحدات التخزين المحددة ({ $count }، بإجمالي { $size }) عبر خادم Docker؟
+docker-delete-more = ... والمزيد: { $count }
+docker-delete-done-multi = الصور المحذوفة: { $count }، الوسوم المزالة { $untagged }، الطبقات المحذوفة { $deleted }.
+docker-delete-container-done-multi = الحاويات المحذوفة: { $count }.
+docker-delete-volume-done-multi = وحدات التخزين المحذوفة: { $count }.
+docker-delete-partial-multi = حُذف { $succeeded } من { $count }، وفشل { $failed }. أول خطأ: { $error }
 badge-docker = دليل بيانات Docker
 badge-docker-vm = قرص Docker الافتراضي
 badge-docker-area = تخزين Docker { $area }
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
-cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+vis-mode-cleanup = 🧹 التنظيف
+cleanup-desc = مجلدات معروفة يمكن استرداد مساحتها في هذا الفحص: مخرجات بناء وذاكرات تخزين مؤقت يمكنك نقلها إلى سلة المهملات، وذاكرات خاصة بالنظام يُفضّل تنظيفها بأدواتها.
+cleanup-summary = المواقع: { $count }، ويمكن تحرير { $size }
+cleanup-regenerable-total = { $size } يمكن استردادها مباشرة
+cleanup-tool-total = { $size } يُفضّل تنظيفها بأدوات النظام
+cleanup-tier-regenerable = قابل لإعادة الإنشاء
+cleanup-tier-tool = أداة نظام
+cleanup-empty = لا توجد أهداف تنظيف معروفة في هذا الفحص.
+cleanup-analyzing = جارٍ البحث عن أهداف التنظيف في الفحص...
+cleanup-run-command = شغّل في الطرفية:
+cleanup-copy = نسخ
+cleanup-copied = تم نسخ الأمر إلى الحافظة.
+cleanup-age-days = الأيام: { $days }
+cleanup-age-fresh = حديث
+cleanup-toast = 🗑 عُثر على { $size } من المساحة القابلة للاسترداد — افتح تبويب التنظيف لمراجعتها.
+cleanup-hdr-tier = الفئة
+cleanup-hdr-title = العنصر
+cleanup-hdr-path = الموقع
+cleanup-hdr-age = العمر
+cleanup-hdr-action = الإجراء
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = تم تحميل اللقطة: { $name }
+toast-snapshot-saved = تم حفظ اللقطة: { $name }
+toast-snapshot-load-failed = تعذّر تحميل اللقطة: { $error }
+toast-snapshot-save-failed = تعذّر حفظ اللقطة: { $error }
+toast-trashed = نُقل إلى سلة المهملات: { $count }
+toast-trash-failed = تعذّر النقل إلى سلة المهملات: { $count }
+toast-deleted = حُذف نهائيًا: { $count }
+toast-delete-failed = تعذّر الحذف: { $count }
+toast-hardlinked = استُبدل بارتباطات ثابتة: { $count }
+toast-softlinked = استُبدل بارتباطات رمزية: { $count }
+toast-link-failed = تعذّر الاستبدال بارتباطات: { $count }
+toast-permission-denied = رُفض الإذن: { $count }. جرّب التشغيل بصلاحيات أعلى.
+file-dialog-all = كل الملفات
+file-dialog-compressed = لقطة مضغوطة
+file-dialog-plain = لقطة غير مضغوطة
+modal-about-privacy = سياسة الخصوصية
+extensions-none = (بلا امتداد)
+plot-no-files = لا توجد بيانات ملفات لرسمها.
+plot-folder-empty = المجلد المحدد لا يحتوي على شيء لرسمه.
+plot-folder = المجلد: { $name }
+plot-other = أخرى
+plot-axis-children = محتويات المجلد
+plot-axis-cumulative = الحجم التراكمي
+plot-waste-no-scan = لا توجد بيانات تكرار بعد. ابدأ فحصًا في كاشف الملفات المكررة أولًا.
+plot-waste-none = لا توجد ملفات مكررة تهدر المساحة هنا.
+plot-waste-total = إجمالي المساحة المهدرة:
+plot-axis-extension = امتداد الملف
+plot-axis-wasted = المساحة المهدرة
+plot-box-too-few = لا يوجد امتداد له ملفات كافية لرسم صندوقي.
+plot-axis-top-extensions = الامتدادات الأكثر تكرارًا
+plot-axis-size = حجم الملف
+plot-axis-size-range = نطاق حجم الملف
+plot-axis-count = عدد الملفات
+plot-axis-age = الأيام منذ آخر تغيير
+plot-axis-space = مساحة القرص
+plot-axis-modified = الملفات المعدّلة
+plot-time-empty = لا توجد أوقات تعديل لرسمها.
+plot-time-hint = يتحرك المخططان الزمنيان معًا عند التكبير والتمرير.
+plot-top-files = أكبر 5,000 ملف
+cleanup-what-cache = ذاكرة { $name } المؤقتة
+cleanup-what-rust = ملفات بناء Rust
+cleanup-what-node = حزم Node.js
+cleanup-what-venv = بيئة Python الافتراضية
+cleanup-what-thumbnails = الصور المصغّرة
+cleanup-what-journal = سجل systemd
+cleanup-hint-command = تُستعاد بالأمر `{ $command }`.
+cleanup-hint-download = يُعاد تنزيلها عند الحاجة.
+cleanup-hint-rebuild = يُعاد إنشاؤها عند الحاجة.
+cleanup-hint-venv = يُعاد إنشاؤها من متطلبات المشروع.
+cleanup-hint-packages = يزيل الحزم التي لم تعد مثبتة.
+cleanup-hint-journal = يُبقي أحدث 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = تصفية الملفات والمجلدات
+color-by = التلوين حسب
+color-by-type = النوع
+color-by-age = العمر
+color-by-folder = المجلد
+extensions-other = كل ما تبقى
+details-bytes = { $count } بايت
+details-share = { $share } من هذا الفحص
+status-selected = { $size } محدد
+age-month = أقل من شهر
+age-half-year = 1–6 أشهر
+age-year = 6–12 شهرًا
+age-two-years = 1–2 سنة
+age-older = أكثر من سنتين
+age-unknown = بلا تاريخ

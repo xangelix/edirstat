@@ -4,9 +4,9 @@ view = Weergave
 help = Help
 
 # Menu Bar Actions
-new-scan = 📁 Nieuwe scan
+new-scan = 🔍 Nieuwe scan
 save-snapshot = 💾 Snapshot opslaan
-load-snapshot = 📖 Momentopname laden
+load-snapshot = 📂 Snapshot laden
 
 # Menu Bar Status
 idle = Inactief
@@ -15,7 +15,9 @@ idle = Inactief
 monospace-paths = 🅰 Monospace paden
 highlight-duplicates = ✨ Duplicaten markeren
 treemap-borders = 🔳 Randen van treemap
-treemap-style =  Stijl van treemap
+treemap-style =  Stijl van treemap
+treemap-classic = Klassiek
+treemap-style-flat = Vlak
 treemap-style-vertical = Verticale gradiënt
 treemap-style-offset-vertical = Verschoven verticale gradiënt
 treemap-style-diagonal = Diagonale gradiënt
@@ -27,26 +29,25 @@ language = 💬 Taal
 layout-mode = Lay-outmodus:
 classic-layout = Klassieke lay-out
 windirstat-layout = WinDirStat lay-out
-vis-mode-treemap = 📊 Treemap
-vis-mode-plots = 📈 Grafieken
+vis-mode-treemap = 🔲 Treemap
+vis-mode-plots = 📊 Grafieken
 select-plot-label = Selecteer grafiek:
 vis-mode-deduplicator = 👥 Duplicatenzoeker
-search-filter-label = 🔍 Filter:
 
 # Panel Toggles
 toggle-left-panel = { $collapsed ->
-    [true] ▶ Linkerpaneel tonen (F9)
-   *[false] ◀ Linkerpaneel verbergen (F9)
+    [true] ▶ Linkerpaneel tonen
+   *[false] ◀ Linkerpaneel verbergen
 }
 
 toggle-right-panel = { $collapsed ->
     [true] { $is_classic ->
-        [true] ◀ Rechterpaneel tonen (F11)
-       *[false] ▶ Extensiepaneel tonen (F11)
+        [true] ◀ Rechterpaneel tonen
+       *[false] ▶ Extensiepaneel tonen
     }
    *[false] { $is_classic ->
-        [true] ▶ Rechterpaneel verbergen (F11)
-       *[false] ◀ Extensiepaneel verbergen (F11)
+        [true] ▶ Rechterpaneel verbergen
+       *[false] ◀ Extensiepaneel verbergen
     }
 }
 
@@ -56,25 +57,19 @@ web-not-available = Functie niet beschikbaar in de webversie
 
 # Status Indicators
 scanning-disk = Schijf scannen...
-scan-complete = Scan voltooid
+scan-complete = ✓ Scan voltooid
 scan-cancelled = Scan geannuleerd
-path-label = Pad: { $path }
 worker-threads = ⚡ { $count } Worker-threads
 worker-threads-hover = Het aantal parallelle, work-stealing CPU-kernen toegewezen voor het doorzoeken van de map.
 
 # Stats Panel (Bottom)
-directories-count = 📁 Mappen: { $count }
-files-count = 📄 Bestanden: { $count }
-total-size = 💾 Totale grootte: { $size }
-elapsed-time = ⏱ Tijd: { $time }
-scan-speed = ⚡ Snelheid: { $speed }/s
+directories-count = Mappen: { $count }
+files-count = Bestanden: { $count }
+total-size = { $size }
+elapsed-time = Tijd: { $time }
+scan-speed = Snelheid: { $speed }/s
 
 # Selection Info
-selection-path = Selectie: { $path }
-selection-items = Selectie: { $count ->
-    [one] 1 item
-   *[other] { $count } items
-}
 
 # Plot Types
 plot-size-distribution = 📊 Bestandsgrootteverdeling
@@ -136,7 +131,6 @@ dedup-phase-finished = Voltooid in { $duration }! { $count } duplicaatgroepen ge
 dedup-scan-cancelled-with-error = Scan is geannuleerd: { $error }
 
 # Deduplicator Table Headers
-dedup-hdr-checkbox = [     ]
 dedup-hdr-filename = Bestandsnaam
 dedup-hdr-directory = Bovenliggende map
 dedup-hdr-size = Grootte
@@ -149,22 +143,16 @@ dedup-copies-selected = ({ $count ->
 })
 
 # --- Explorer Details Panel ---
-explorer-details-header = ℹ Details
 explorer-deselect-hover = Selectie van elementen wissen
-explorer-deselect-single-hover = Selectie van element wissen
 explorer-selected-items-count = { $count ->
     [one] 1 Geselecteerd item
    *[other] { $count } Geselecteerde items
 }
-explorer-total-size = Totale grootte: { $size }
-explorer-files = Bestanden: { $count }
-explorer-directories = Mappen: { $count }
 explorer-actions-title = Acties
 explorer-actions-operations = Bewerkingen:
 explorer-action-refresh-hover = Vernieuw alle geselecteerde map-subbomen
 explorer-grid-type = Type:
 explorer-grid-size = Grootte:
-explorer-grid-bytes = Bytes:
 explorer-grid-items = Items:
 explorer-grid-files = Bestanden:
 explorer-grid-subdirs = Submappen:
@@ -189,8 +177,8 @@ explorer-action-refresh-directory = 🔄 Map vernieuwen
 
 # Explorer Empty State
 explorer-empty-state = Klik op 'Nieuwe scan' om het schijfgebruik te verkennen.
+explorer-no-matches = Geen namen komen overeen met ‘{ $query }’.
 choose-an-option = Kies een optie
-web-viewer = Webviewer
 load-demo = 👁 Laad voorbeeld-demo snapshot
 placeholder-treemap = Gescande bestandssysteem wordt hier als treemap weergegeven.
 placeholder-plots = Gescande bestandssysteem wordt hier grafisch weergegeven.
@@ -203,7 +191,7 @@ zoom-up-level = ⏶ Een niveau omhoog
 zoom-empty-dir = Map is leeg
 
 # --- Extensions Panel ---
-extensions-header = 📂 Extensies
+extensions-header = Extensies
 extensions-empty = Nog geen statistieken verzameld.
 extensions-hover-files = Bestanden: { $count }
 
@@ -219,6 +207,8 @@ op-copy-path = Pad kopiëren
 op-copy-name = Naam kopiëren
 op-move-trash = Naar prullenbak verplaatsen
 op-permanently-delete = Permanent verwijderen
+operation-one = Selecteer eerst precies één element
+operation-at-least-one = Selecteer eerst minstens één element
 
 # Toast Notifications
 toast-already-root = Al op het hoogste niveau
@@ -243,7 +233,7 @@ toast-copied-names = { $count ->
 
 # --- Modals ---
 modal-remember-confirmation = Bevestiging onthouden voor alle toekomstige bestanden en mappen
-modal-process-multiple = U staat op het punt om { $count } duplicaatbestanden/-items te verwerken:
+modal-process-multiple = U staat op het punt om { $count } bestanden/items te verwerken:
 modal-process-single = U staat op het punt het volgende pad te verwerken:
 # Confirm Deletion/Trash/Link Modals
 modal-delete-title = ⚠ WAARSCHUWING PERMANENTE VERWIJDERING
@@ -517,23 +507,93 @@ badge-docker-vm = Docker-virtuele schijf
 badge-docker-area = Docker-{ $area }-opslag
 
 # Cleanup
-vis-mode-cleanup = 🗑 Cleanup
-cleanup-desc = Well-known reclaimable directories found in this scan: build artifacts and caches you can move to trash, plus system caches best cleaned by their own tools.
-cleanup-summary = { $count } locations can free up { $size }
-cleanup-regenerable-total = { $size } directly reclaimable
-cleanup-tool-total = { $size } best cleaned by system tools
-cleanup-tier-regenerable = Regenerable
-cleanup-tier-tool = System tool
-cleanup-empty = No well-known cleanup targets in this scan.
-cleanup-analyzing = Analyzing scan for cleanup targets...
-cleanup-run-command = Run in a terminal:
-cleanup-copy = Copy
-cleanup-copied = Command copied to clipboard.
-cleanup-age-days = { $days } days
+vis-mode-cleanup = 🧹 Opruimen
+cleanup-desc = Bekende mappen in deze scan waarvan de ruimte terug te winnen is: buildbestanden en caches die je naar de prullenbak kunt verplaatsen, en systeemcaches die je beter met hun eigen hulpmiddelen opruimt.
+cleanup-summary = Locaties: { $count }, { $size } vrij te maken
+cleanup-regenerable-total = { $size } direct terug te winnen
+cleanup-tool-total = { $size } beter met systeemhulpmiddelen
+cleanup-tier-regenerable = Opnieuw te maken
+cleanup-tier-tool = Systeemhulpmiddel
+cleanup-empty = Geen bekende opruimdoelen in deze scan.
+cleanup-analyzing = Scan wordt doorzocht op opruimdoelen...
+cleanup-run-command = Uitvoeren in een terminal:
+cleanup-copy = Kopiëren
+cleanup-copied = Opdracht naar het klembord gekopieerd.
+cleanup-age-days = Dagen: { $days }
 cleanup-age-fresh = Recent
-cleanup-toast = 🗑 { $size } of reclaimable space found — open the Cleanup tab to review.
-cleanup-hdr-tier = Tier
-cleanup-hdr-title = What
-cleanup-hdr-path = Location
-cleanup-hdr-age = Age
-cleanup-hdr-action = Action
+cleanup-toast = 🗑 { $size } terug te winnen ruimte gevonden — open het tabblad Opruimen om te bekijken.
+cleanup-hdr-tier = Soort
+cleanup-hdr-title = Wat
+cleanup-hdr-path = Locatie
+cleanup-hdr-age = Leeftijd
+cleanup-hdr-action = Actie
+
+# Messages, plots, and what the cleanup tab finds
+toast-snapshot-loaded = Snapshot geladen: { $name }
+toast-snapshot-saved = Snapshot opgeslagen: { $name }
+toast-snapshot-load-failed = Snapshot laden mislukt: { $error }
+toast-snapshot-save-failed = Snapshot opslaan mislukt: { $error }
+toast-trashed = Naar prullenbak verplaatst: { $count }
+toast-trash-failed = Niet naar prullenbak verplaatst: { $count }
+toast-deleted = Permanent verwijderd: { $count }
+toast-delete-failed = Niet verwijderd: { $count }
+toast-hardlinked = Vervangen door hardlinks: { $count }
+toast-softlinked = Vervangen door softlinks: { $count }
+toast-link-failed = Niet vervangen door links: { $count }
+toast-permission-denied = Toegang geweigerd: { $count }. Probeer het met verhoogde rechten.
+file-dialog-all = Alle bestanden
+file-dialog-compressed = Gecomprimeerde snapshot
+file-dialog-plain = Ongecomprimeerde snapshot
+modal-about-privacy = Privacybeleid
+extensions-none = (geen extensie)
+plot-no-files = Geen bestandsgegevens om weer te geven.
+plot-folder-empty = De geselecteerde map bevat niets om weer te geven.
+plot-folder = Map: { $name }
+plot-other = Overig
+plot-axis-children = Inhoud van de map
+plot-axis-cumulative = Cumulatieve grootte
+plot-waste-no-scan = Nog geen gegevens over duplicaten. Voer eerst een scan uit in de Duplicatenzoeker.
+plot-waste-none = Hier verspillen geen duplicaten ruimte.
+plot-waste-total = Totale verspilde ruimte:
+plot-axis-extension = Bestandsextensie
+plot-axis-wasted = Verspilde ruimte
+plot-box-too-few = Geen extensie heeft genoeg bestanden voor een boxplot.
+plot-axis-top-extensions = Meest voorkomende extensies
+plot-axis-size = Bestandsgrootte
+plot-axis-size-range = Bereik van bestandsgrootte
+plot-axis-count = Aantal bestanden
+plot-axis-age = Dagen sinds laatste wijziging
+plot-axis-space = Schijfruimte
+plot-axis-modified = Gewijzigde bestanden
+plot-time-empty = Geen wijzigingstijden om weer te geven.
+plot-time-hint = Beide tijdlijnen zoomen en scrollen samen.
+plot-top-files = 5.000 grootste bestanden
+cleanup-what-cache = { $name }-cache
+cleanup-what-rust = Rust-buildbestanden
+cleanup-what-node = Node.js-pakketten
+cleanup-what-venv = Virtuele Python-omgeving
+cleanup-what-thumbnails = Miniaturen
+cleanup-what-journal = systemd-journaal
+cleanup-hint-command = Te herstellen met `{ $command }`.
+cleanup-hint-download = Wordt opnieuw gedownload wanneer nodig.
+cleanup-hint-rebuild = Wordt opnieuw gemaakt wanneer nodig.
+cleanup-hint-venv = Opnieuw te maken uit de vereisten van het project.
+cleanup-hint-packages = Verwijdert pakketten die niet meer geïnstalleerd zijn.
+cleanup-hint-journal = Bewaart de laatste 100 MB.
+
+# --- The bars around the explorer and the treemap ---
+filter-hint = Bestanden en mappen filteren
+color-by = Kleur op
+color-by-type = Type
+color-by-age = Leeftijd
+color-by-folder = Map
+extensions-other = Al het andere
+details-bytes = { $count } bytes
+details-share = { $share } van deze scan
+status-selected = { $size } geselecteerd
+age-month = Minder dan een maand
+age-half-year = 1–6 maanden
+age-year = 6–12 maanden
+age-two-years = 1–2 jaar
+age-older = Meer dan 2 jaar
+age-unknown = Geen datum

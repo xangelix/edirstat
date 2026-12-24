@@ -6,7 +6,11 @@ use std::{
 use eframe::egui;
 use fluent_zero::t;
 
-use super::{GuiApp, theme};
+use super::{
+    GuiApp,
+    extensions::{ExtensionTotals, change_extension_totals},
+    theme,
+};
 use crate::arena::{FileArenaSnapshot, NodeStorage, precompute_dir_counts};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,26 +40,26 @@ pub enum LicenseTab {
 
 pub const EDIRSTAT_LICENSE: &str = include_str!("../../assets/LICENSE");
 
-fn count_nested_stats(
+/// `indices` once each, without those that are inside another of them.
+fn outermost(nodes: &[crate::arena::FileNode], indices: &[u32]) -> Vec<u32> {
+    let indices: std::collections::HashSet<u32> = indices.iter().copied().collect();
+    let mut roots: Vec<u32> = crate::stats::treemap::get_selection_roots(nodes, &indices)
+        .into_iter()
+        .collect();
+    roots.sort_unstable();
+    roots
+}
+
+/// `indices` and everything inside them.
+pub(crate) fn with_descendants(
     nodes: &[crate::arena::FileNode],
-    idx: u32,
-    files: &mut usize,
-    dirs: &mut usize,
-) {
-    if idx as usize >= nodes.len() {
-        return;
+    indices: &[u32],
+) -> std::collections::HashSet<u32> {
+    let mut all = outermost(nodes, indices);
+    for idx in all.clone() {
+        collect_descendants(nodes, idx, &mut all);
     }
-    let node = &nodes[idx as usize];
-    if node.is_directory() {
-        *dirs += 1;
-        let mut curr = node.first_child;
-        while curr != crate::arena::NO_INDEX {
-            count_nested_stats(nodes, curr, files, dirs);
-            curr = nodes[curr as usize].next_sibling;
-        }
-    } else {
-        *files += 1;
-    }
+    all.into_iter().collect()
 }
 
 fn collect_descendants(nodes: &[crate::arena::FileNode], idx: u32, out: &mut Vec<u32>) {
@@ -165,7 +169,7 @@ fn walk_dir(dir_path: &std::path::Path, parent_idx: u32, dir_idx: u32, ctx: &mut
                 .fetch_add(1, Ordering::SeqCst);
             ctx.traversal_stats
                 .bytes_scanned
-                .fetch_add(meta.len as usize, Ordering::SeqCst);
+                .fetch_add(meta.len, Ordering::SeqCst);
 
             // Propagate size and count upwards through parent indices up to dir_idx
             let mut current_idx = Some(parent_idx);
@@ -359,101 +363,70 @@ impl GuiApp {
     /// Performs a zero-copy update to the active snapshot by unlinking deleted nodes,
     /// backtracking size weights up to the root, and swapping the updated tree structure.
     pub(crate) fn remove_nodes_from_snapshot(&mut self, target_indices: &[u32]) {
-        if target_indices.is_empty() {
+        let current_snap = self.shared_state.current_snapshot.load();
+        let targets = outermost(&current_snap.nodes, target_indices);
+        if targets.is_empty() {
             return;
         }
 
-        let current_snap = self.shared_state.current_snapshot.load();
         let mut cloned_nodes = current_snap.nodes.to_vec();
+        let mut files_removed = 0;
+        let mut dirs_removed = 0;
+        let mut bytes_removed = 0u64;
+        let mut extensions_removed = ExtensionTotals::default();
 
-        let mut files_to_remove = 0;
-        let mut dirs_to_remove = 0;
-        let mut bytes_to_remove = 0u64;
-
-        for &node_idx in target_indices {
-            let idx = node_idx as usize;
-            if idx >= cloned_nodes.len() {
-                continue;
+        for node_idx in targets {
+            let mut gone = vec![node_idx];
+            collect_descendants(&cloned_nodes, node_idx, &mut gone);
+            let mut files = 0u32;
+            for &idx in &gone {
+                let node = &cloned_nodes[idx as usize];
+                if node.is_directory() {
+                    dirs_removed += 1;
+                } else {
+                    files += 1;
+                    let name = current_snap.string_pool.get(node.name_id).unwrap_or("");
+                    extensions_removed.add(name, node.size);
+                }
             }
-            bytes_to_remove += cloned_nodes[idx].size;
-            count_nested_stats(
-                &cloned_nodes,
-                node_idx,
-                &mut files_to_remove,
-                &mut dirs_to_remove,
-            );
+            files_removed += files as usize;
+
+            // Take the size and the files off every folder above
+            let size = cloned_nodes[node_idx as usize].size;
+            bytes_removed += size;
+            let mut parent = cloned_nodes[node_idx as usize].parent_opt();
+            while let Some(idx) = parent {
+                let folder = &mut cloned_nodes[idx as usize];
+                folder.size = folder.size.saturating_sub(size);
+                folder.file_count = folder.file_count.saturating_sub(files);
+                parent = folder.parent_opt();
+            }
+
+            unlink_child(&mut cloned_nodes, node_idx);
+            for idx in gone {
+                cloned_nodes[idx as usize].retire();
+            }
         }
 
-        self.shared_state
-            .scan_stats
+        let scan_stats = &self.shared_state.scan_stats;
+        scan_stats
             .files_scanned
-            .fetch_sub(files_to_remove, Ordering::SeqCst);
-        self.shared_state
-            .scan_stats
+            .fetch_sub(files_removed, Ordering::SeqCst);
+        scan_stats
             .dirs_scanned
-            .fetch_sub(dirs_to_remove, Ordering::SeqCst);
-        self.shared_state
-            .scan_stats
+            .fetch_sub(dirs_removed, Ordering::SeqCst);
+        scan_stats
             .bytes_scanned
-            .fetch_sub(bytes_to_remove as usize, Ordering::SeqCst);
+            .fetch_sub(bytes_removed, Ordering::SeqCst);
+        change_extension_totals(
+            &self.shared_state,
+            &extensions_removed,
+            ExtensionTotals::default(),
+        );
 
         // Clear chart caches to force re-computation
         self.size_dist_chart.cached_counts = None;
         self.dir_comp_chart.children_composition.clear();
-
-        for &node_idx in target_indices {
-            let node_idx = node_idx as usize;
-            if node_idx >= cloned_nodes.len() {
-                continue;
-            }
-
-            let node_size = cloned_nodes[node_idx].size;
-            let parent_idx = cloned_nodes[node_idx].parent;
-            let is_dir = cloned_nodes[node_idx].is_directory();
-
-            // 1. Unlink the deleted item from its parent's sibling chain
-            if parent_idx != crate::arena::NO_INDEX {
-                let p_idx = parent_idx as usize;
-                let mut prev_sibling: Option<u32> = None;
-                let mut curr_sibling = cloned_nodes[p_idx].first_child;
-
-                while curr_sibling != crate::arena::NO_INDEX {
-                    if curr_sibling == node_idx as u32 {
-                        let next_sib = cloned_nodes[node_idx].next_sibling;
-                        if let Some(prev) = prev_sibling {
-                            cloned_nodes[prev as usize].next_sibling = next_sib;
-                        } else {
-                            cloned_nodes[p_idx].first_child = next_sib;
-                        }
-                        break;
-                    }
-                    // Explicitly advance the pointer
-                    prev_sibling = Some(curr_sibling);
-                    curr_sibling = cloned_nodes[curr_sibling as usize].next_sibling;
-                }
-            }
-
-            // 2. Roll back size metrics and file count up the ancestral line
-            let mut current_parent = if parent_idx == crate::arena::NO_INDEX {
-                None
-            } else {
-                Some(parent_idx)
-            };
-            while let Some(p_idx) = current_parent {
-                let p_node = &mut cloned_nodes[p_idx as usize];
-                p_node.size = p_node.size.saturating_sub(node_size);
-                if !is_dir {
-                    p_node.file_count = p_node.file_count.saturating_sub(1);
-                }
-                current_parent = p_node.parent_opt();
-            }
-
-            // 3. Isolate the node
-            cloned_nodes[node_idx].size = 0;
-            cloned_nodes[node_idx].file_count = 0;
-            cloned_nodes[node_idx].first_child = crate::arena::NO_INDEX;
-            cloned_nodes[node_idx].next_sibling = crate::arena::NO_INDEX;
-        }
 
         let dir_counts = Arc::new(precompute_dir_counts(&cloned_nodes));
         let new_snapshot = crate::arena::FileArenaSnapshot {
@@ -1303,7 +1276,7 @@ impl GuiApp {
                                 } else {
                                     ui.heading(
                                         egui::RichText::new(t!("modal-path-not-exist-title"))
-                                            .color(theme::DELETION_WARNING)
+                                            .color(theme::get_deletion_warning())
                                             .strong(),
                                     );
                                     ui.separator();
@@ -1705,10 +1678,7 @@ impl GuiApp {
                         .show(ui, |ui| {
                             ui.vertical_centered(|ui| {
                                 ui.add(
-                                    egui::Image::new(egui::include_image!(
-                                        "../../assets/img/logo-nosubtext-transparent.png"
-                                    ))
-                                    .max_height(96.0),
+                                    egui::Image::new(super::logo_image()).max_height(96.0),
                                 );
                                 ui.add_space(10.0);
 
@@ -1774,7 +1744,7 @@ impl GuiApp {
                                         ui.hyperlink_to("edirstat.com", "https://edirstat.com");
                                         ui.add_space(8.0);
                                         ui.hyperlink_to(
-                                            "Privacy Policy",
+                                            t!("modal-about-privacy"),
                                             "https://raw.githubusercontent.com/xangelix/edirstat/main/PRIVACY.md",
                                         );
                                     },
@@ -1790,7 +1760,7 @@ impl GuiApp {
         // Render "How Deduplication Works" Modal
         if self.active_modal == Some(ActiveModal::HowItWorks) {
             let mut open = true;
-            egui::Window::new("ℹ How Deduplication Works")
+            egui::Window::new(t!("modal-how-dedup-title"))
                 .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
                 .collapsible(false)
                 .resizable(false)
@@ -2243,7 +2213,7 @@ impl GuiApp {
                                                 .auto_shrink([false, false])
                                                 .show(ui, |ui| {
                                                     ui.add_space(4.0); // Top padding to prevent stroke clipping
-                                                    let card_width = 496.0;
+                                                    let card_width = ui.available_width();
 
                                                     for drive in &drives {
                                                         let drive_path_str = drive.mount_point.to_string_lossy();
@@ -2261,7 +2231,7 @@ impl GuiApp {
                                                         }
 
                                                         let bg_color = if is_selected {
-                                                            theme::get_color_scanning().linear_multiply(0.18)
+                                                            theme::get_accent().linear_multiply(0.18)
                                                         } else if is_hovered {
                                                             ui.visuals().widgets.hovered.bg_fill
                                                         } else {
@@ -2269,7 +2239,7 @@ impl GuiApp {
                                                         };
 
                                                         let stroke_color = if is_selected {
-                                                            theme::get_color_scanning()
+                                                            theme::get_accent()
                                                         } else if is_hovered {
                                                             ui.visuals().widgets.hovered.bg_stroke.color
                                                         } else {
@@ -2322,7 +2292,7 @@ impl GuiApp {
                                                                                 ui.label(
                                                                                     egui::RichText::new(t!("modal-scan-options-selected-badge"))
                                                                                         .size(11.0)
-                                                                                        .color(theme::get_color_scanning())
+                                                                                        .color(theme::get_duplicate_orange())
                                                                                         .strong(),
                                                                                 );
                                                                             }
@@ -2330,7 +2300,7 @@ impl GuiApp {
                                                                                 ui.label(
                                                                                     egui::RichText::new(&drive.fs_type)
                                                                                         .size(10.5)
-                                                                                        .color(theme::EXT_TOML)
+                                                                                        .color(theme::readable(theme::BUTTON_BLUE))
                                                                                         .strong(),
                                                                                 );
                                                                             }
@@ -2377,7 +2347,7 @@ impl GuiApp {
                                                                     } else if pct > 0.75 {
                                                                         theme::COLOR_DUPLICATE_ORANGE
                                                                     } else {
-                                                                        theme::COLOR_SCAN_COMPLETE
+                                                                        theme::get_color_scan_complete()
                                                                     };
 
                                                                     let fill_rect = egui::Rect::from_min_size(
@@ -2433,10 +2403,10 @@ impl GuiApp {
                                             let chip = if is_selected {
                                                 egui::Button::new(
                                                     egui::RichText::new(label.as_ref())
-                                                        .color(theme::COLOR_WHITE)
+                                                        .color(theme::ink_on(theme::get_accent()))
                                                         .strong(),
                                                 )
-                                                .fill(theme::get_color_scanning())
+                                                .fill(theme::get_accent())
                                                 .corner_radius(12.0)
                                             } else {
                                                 egui::Button::new(label.as_ref())
@@ -2526,27 +2496,27 @@ impl GuiApp {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-sandbox-auth"))
                                             .size(11.0)
-                                            .color(theme::COLOR_DUPLICATE_ORANGE)
+                                            .color(theme::get_duplicate_orange())
                                             .strong(),
                                     );
                                 } else if is_valid {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-valid-dir"))
                                             .size(11.0)
-                                            .color(theme::COLOR_SCAN_COMPLETE)
+                                            .color(theme::get_color_scan_complete())
                                             .strong(),
                                     );
                                 } else if path_obj.is_file() {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-points-to-file"))
                                             .size(11.0)
-                                            .color(theme::WARNING_RED),
+                                            .color(theme::get_warning_red()),
                                     );
                                 } else {
                                     ui.label(
                                         egui::RichText::new(t!("modal-scan-options-dir-not-exist"))
                                             .size(11.0)
-                                            .color(theme::COLOR_DUPLICATE_ORANGE),
+                                            .color(theme::get_duplicate_orange()),
                                     );
                                 }
 
@@ -2569,7 +2539,12 @@ impl GuiApp {
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         let target_path = self.scan_path_input.trim();
                                         let can_scan = is_valid && self.scanner.is_some();
-                                        let res_scan = ui.add_enabled(can_scan, egui::Button::new(t!("modal-scan-options-scan-btn")));
+                                        let res_scan = ui
+                                            .add_enabled_ui(can_scan, |ui| {
+                                                let label = t!("modal-scan-options-scan-btn");
+                                                super::accent_button(ui, label, egui::Vec2::ZERO)
+                                            })
+                                            .inner;
                                         let res_scan = if self.scanner.is_none() {
                                             res_scan.on_disabled_hover_text(t!("web-not-available"))
                                         } else {
@@ -2634,11 +2609,9 @@ impl GuiApp {
 
         // Classify each target: re-scan directories that still exist, and prune
         // any that have been deleted/moved since the last scan.
+        // (`outermost` leaves out stale indices of nodes that no longer exist.)
         let mut targets: Vec<(u32, Option<std::path::PathBuf>)> = Vec::new();
-        for &idx in dir_indices {
-            if idx as usize >= current_snap.nodes.len() {
-                continue; // stale index referring to a node that no longer exists
-            }
+        for idx in outermost(&current_snap.nodes, dir_indices) {
             let path_str = current_snap.get_full_path(idx);
             let path = std::path::PathBuf::from(path_str);
             if path.is_dir() {
@@ -2660,6 +2633,8 @@ impl GuiApp {
             let current_snap = state.current_snapshot.load();
             let mut cloned_nodes = current_snap.nodes.to_vec();
             let mut string_pool = (*current_snap.string_pool).clone();
+            let mut extensions_removed = ExtensionTotals::default();
+            let mut extensions_added = ExtensionTotals::default();
 
             for (dir_idx, path_opt) in targets {
                 if dir_idx as usize >= cloned_nodes.len() {
@@ -2690,6 +2665,8 @@ impl GuiApp {
                         dirs_removed += 1;
                     } else {
                         files_removed += 1;
+                        let name = string_pool.get(node.name_id).unwrap_or("");
+                        extensions_removed.add(name, node.size);
                     }
                 }
                 // The target directory itself goes too: a pruned one is gone for good,
@@ -2706,15 +2683,11 @@ impl GuiApp {
                     .fetch_sub(dirs_removed, Ordering::SeqCst);
                 traversal_stats
                     .bytes_scanned
-                    .fetch_sub(old_size as usize, Ordering::SeqCst);
+                    .fetch_sub(old_size, Ordering::SeqCst);
 
                 // Isolate old descendants
                 for &idx in &descendants {
-                    let idx = idx as usize;
-                    cloned_nodes[idx].size = 0;
-                    cloned_nodes[idx].file_count = 0;
-                    cloned_nodes[idx].first_child = crate::arena::NO_INDEX;
-                    cloned_nodes[idx].next_sibling = crate::arena::NO_INDEX;
+                    cloned_nodes[idx as usize].retire();
                 }
 
                 cloned_nodes[dir_idx as usize].size = 0;
@@ -2724,7 +2697,8 @@ impl GuiApp {
                     // 2. Directory still exists: clear its children and re-walk from disk.
                     cloned_nodes[dir_idx as usize].first_child = crate::arena::NO_INDEX;
 
-                    let mut last_child_map = vec![crate::arena::NO_INDEX; cloned_nodes.len()];
+                    let first_new = cloned_nodes.len();
+                    let mut last_child_map = vec![crate::arena::NO_INDEX; first_new];
 
                     // --- BUILD ANCESTORS FOR CYCLE DETECTION ---
                     let mut ancestors: smallvec::SmallVec<[(u64, u64); 16]> = smallvec::smallvec![];
@@ -2744,6 +2718,12 @@ impl GuiApp {
                         ancestors: &mut ancestors,
                     };
                     walk_dir(&path, dir_idx, dir_idx, &mut walk_ctx);
+                    for node in &cloned_nodes[first_new..] {
+                        if !node.is_directory() {
+                            let name = string_pool.get(node.name_id).unwrap_or("");
+                            extensions_added.add(name, node.size);
+                        }
+                    }
 
                     // 3. Propagate the new size/counts of dir_idx to all its ancestors!
                     let new_size = cloned_nodes[dir_idx as usize].size;
@@ -2768,6 +2748,8 @@ impl GuiApp {
                 }
             }
 
+            change_extension_totals(&state, &extensions_removed, extensions_added);
+
             // 4. Swap snapshot (always, so generation-keyed caches rebuild even
             //    when every target was a no-op prune of an already-empty folder).
             let dir_counts = Arc::new(precompute_dir_counts(&cloned_nodes));
@@ -2779,7 +2761,7 @@ impl GuiApp {
             };
             state.store_snapshot(new_snapshot);
 
-            state.is_scanning.store(false, Ordering::SeqCst);
+            state.finish_scan();
         });
     }
 }
@@ -2976,6 +2958,161 @@ mod tests {
     fn test_unlink_child_out_of_bounds_returns_false() {
         let (_pool, mut nodes) = three_child_chain();
         assert!(!unlink_child(&mut nodes, 999));
+    }
+
+    /// `r/{a/{b/{x.rs 10, y.png 20}, z.rs 5}, w.rs 1}`, as a scan leaves it.
+    fn app_with_nested_files() -> GuiApp {
+        let mut pool = StringPool::new();
+        let mut nodes = Vec::new();
+        for (name, parent, size, files) in [
+            ("r", None, 36, 4),
+            ("a", Some(0), 35, 3),
+            ("b", Some(1), 30, 2),
+            ("x.rs", Some(2), 10, 0),
+            ("y.png", Some(2), 20, 0),
+            ("z.rs", Some(1), 5, 0),
+            ("w.rs", Some(0), 1, 0),
+        ] {
+            let name_id = pool.get_or_insert(name.as_bytes());
+            let mut node = FileNode::new(name_id, parent, files > 0, false, 1, 1);
+            node.size = size;
+            node.file_count = files;
+            nodes.push(node);
+        }
+        for (parent, children) in [(0, [1, 6]), (1, [2, 5]), (2, [3, 4])] {
+            let nodes: &mut [FileNode] = &mut nodes;
+            nodes[parent].first_child = children[0];
+            nodes[children[0] as usize].next_sibling = children[1];
+        }
+
+        let state = Arc::new(SharedState::new());
+        state.scan_stats.files_scanned.store(4, Ordering::SeqCst);
+        state.scan_stats.dirs_scanned.store(3, Ordering::SeqCst);
+        state.scan_stats.bytes_scanned.store(36, Ordering::SeqCst);
+        let mut totals = ExtensionTotals::default();
+        for node in nodes.iter().filter(|node| !node.is_directory()) {
+            totals.add(pool.get(node.name_id).unwrap_or(""), node.size);
+        }
+        totals.publish(&state);
+        state.store_snapshot(FileArenaSnapshot {
+            dir_counts: Arc::new(precompute_dir_counts(&nodes)),
+            nodes: Arc::new(NodeStorage::Owned(nodes)),
+            string_pool: Arc::new(pool),
+            extensions: crate::extensions::ExtensionStore::default(),
+        });
+        GuiApp::new(state, None, None, false)
+    }
+
+    fn extension_stats(app: &GuiApp) -> Vec<(String, u64, u32)> {
+        app.shared_state
+            .extension_stats
+            .load()
+            .iter()
+            .map(|(ext, size, files)| (ext.to_string(), *size, *files))
+            .collect()
+    }
+
+    /// What a folder's row shows: its size, the files in it and the folders in it.
+    fn folder(app: &GuiApp, idx: usize) -> (u64, u32, u32) {
+        let snapshot = app.shared_state.current_snapshot.load();
+        let node = &snapshot.nodes[idx];
+        (node.size, node.file_count, snapshot.dir_counts[idx])
+    }
+
+    #[test]
+    fn a_deleted_folder_leaves_every_count() {
+        let mut app = app_with_nested_files();
+        assert_eq!(folder(&app, 0), (36, 4, 2));
+
+        app.remove_nodes_from_snapshot(&[2]); // b, with x.rs and y.png in it
+        assert_eq!(folder(&app, 0), (6, 2, 1));
+        assert_eq!(folder(&app, 1), (5, 1, 0));
+        assert_eq!(extension_stats(&app), [("rs".to_owned(), 6, 2)]);
+        let stats = &app.shared_state.scan_stats;
+        assert_eq!(stats.files_scanned.load(Ordering::SeqCst), 2);
+        assert_eq!(stats.dirs_scanned.load(Ordering::SeqCst), 2);
+        assert_eq!(stats.bytes_scanned.load(Ordering::SeqCst), 6);
+
+        // Charts go through all nodes
+        let snapshot = app.shared_state.current_snapshot.load();
+        let files = snapshot.nodes.iter().filter(|node| !node.is_directory());
+        assert_eq!(files.map(|node| node.size).collect::<Vec<_>>(), [5, 1]);
+    }
+
+    #[test]
+    fn a_selection_inside_another_is_deleted_once() {
+        let mut app = app_with_nested_files();
+        app.remove_nodes_from_snapshot(&[3, 2, 2, 1]); // x.rs in b in a
+        assert_eq!(folder(&app, 0), (1, 1, 0));
+        assert_eq!(extension_stats(&app), [("rs".to_owned(), 1, 1)]);
+        let bytes = &app.shared_state.scan_stats.bytes_scanned;
+        assert_eq!(bytes.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn deleting_a_folder_takes_its_duplicates_off_the_list() {
+        let app = app_with_nested_files();
+        let snapshot = app.shared_state.current_snapshot.load();
+        let gone = with_descendants(&snapshot.nodes, &[2]);
+        assert_eq!(gone, std::collections::HashSet::from([2, 3, 4]));
+
+        let group = |nodes: &[u32]| crate::stats::deduplicator::DuplicateGroup {
+            size: 10,
+            nodes: nodes.to_vec(),
+            file_ids: nodes.iter().map(|&idx| (1, u64::from(idx))).collect(),
+        };
+        let mut results = crate::stats::deduplicator::DeduplicationResults {
+            groups: vec![group(&[3, 4, 5, 6]), group(&[4, 5])],
+            flat_rows: Vec::new(),
+            finished_in: None,
+        };
+        assert_eq!(results.summary(), None, "still searching");
+        results.finished_in = Some(std::time::Duration::from_secs(1));
+        let summary = results.summary().unwrap_or_default();
+        assert!(summary.contains('2') && summary.contains("40"), "{summary}");
+
+        results.remove_nodes(&gone, &snapshot);
+        assert_eq!(results.groups, [group(&[5, 6])]);
+        assert_eq!(results.flat_rows.len(), 2);
+        let summary = results.summary().unwrap_or_default();
+        assert!(summary.contains('1') && summary.contains("10"), "{summary}");
+    }
+
+    #[test]
+    fn a_refreshed_folder_updates_the_extensions() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = std::env::current_dir()?
+            .join("target")
+            .join("test_refresh_extensions");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a").join("b"))?;
+        std::fs::write(dir.join("a").join("new.toml"), b"123")?;
+        std::fs::write(dir.join("a").join("b").join("x.rs"), b"12")?;
+
+        let mut app = app_with_nested_files();
+        let mut snapshot = (**app.shared_state.current_snapshot.load()).clone();
+        let mut pool = (*snapshot.string_pool).clone();
+        let mut nodes = snapshot.nodes.to_vec();
+        nodes[0].name_id = pool.get_or_insert(dir.to_string_lossy().as_bytes());
+        snapshot.nodes = Arc::new(NodeStorage::Owned(nodes));
+        snapshot.string_pool = Arc::new(pool);
+        app.shared_state.store_snapshot(snapshot);
+
+        // With b, which is inside a, selected as well
+        app.refresh_directory_subtrees(&[1, 2]);
+        for _ in 0..500 {
+            if !app.shared_state.is_scanning.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(!app.shared_state.is_scanning.load(Ordering::SeqCst));
+        assert_eq!(folder(&app, 0), (6, 3, 2));
+        assert_eq!(
+            extension_stats(&app),
+            [("rs".to_owned(), 3, 2), ("toml".to_owned(), 3, 1)]
+        );
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
     }
 
     #[test]
