@@ -148,8 +148,6 @@ pub struct GuiApp {
     pub(crate) labeled_treemap_style: stats::treemap::TreemapStyle,
     /// What the treemap's colors tell apart, outside its classic look.
     pub(crate) color_by: ColorBy,
-    /// Whether the list beside the treemap shows the extensions that share one color.
-    pub(crate) other_extensions_open: bool,
     pub(crate) left_panel_collapsed: bool,
     pub(crate) right_panel_collapsed: bool,
 
@@ -577,7 +575,6 @@ impl GuiApp {
             classic_treemap_style: prefs.classic_treemap_style,
             labeled_treemap_style: prefs.labeled_treemap_style,
             color_by: prefs.treemap_color_by,
-            other_extensions_open: false,
             left_panel_collapsed: false,
             right_panel_collapsed: false,
             filter_case_sensitive: false,

@@ -74,9 +74,10 @@ impl ExtensionColor {
     }
 }
 
-/// The colors of the scan's largest extensions, by rank. Neighbors stay apart for color-blind
-/// readers too (`OKLab` ΔE of 14 or more, simulated).
-const EXTENSION_COLORS: [ExtensionColor; 6] = [
+/// The colors of the scan's largest extensions, by rank. Any two differ, and those close in rank
+/// stay apart for color-blind readers too, best among the first six (`OKLab` ΔE of 14 or more,
+/// simulated). Names in the treemap and in the list beside it tell the rest.
+const EXTENSION_COLORS: [ExtensionColor; 30] = [
     // Blue
     ExtensionColor::new([59, 130, 246], [127, 169, 247], [47, 111, 228]),
     // Amber
@@ -89,6 +90,31 @@ const EXTENSION_COLORS: [ExtensionColor; 6] = [
     ExtensionColor::new([139, 92, 246], [180, 151, 246], [124, 77, 235]),
     // Rust
     ExtensionColor::new([194, 87, 12], [233, 138, 98], [180, 72, 10]),
+    // As far from the ones before as they can be, in both themes
+    ExtensionColor::new([103, 216, 151], [152, 240, 186], [42, 147, 93]),
+    ExtensionColor::new([205, 62, 133], [250, 130, 182], [162, 36, 102]),
+    ExtensionColor::new([225, 185, 66], [247, 214, 125], [149, 122, 44]),
+    ExtensionColor::new([88, 209, 229], [143, 234, 250], [17, 141, 158]),
+    ExtensionColor::new([194, 120, 201], [230, 168, 235], [143, 80, 148]),
+    ExtensionColor::new([222, 132, 135], [253, 176, 177], [162, 87, 90]),
+    ExtensionColor::new([0, 120, 52], [102, 178, 120], [31, 98, 51]),
+    ExtensionColor::new([56, 184, 172], [126, 219, 208], [45, 127, 119]),
+    ExtensionColor::new([225, 165, 230], [248, 198, 252], [154, 104, 159]),
+    ExtensionColor::new([130, 118, 22], [181, 172, 104], [102, 92, 0]),
+    ExtensionColor::new([167, 105, 113], [214, 159, 165], [130, 77, 84]),
+    ExtensionColor::new([100, 168, 226], [150, 206, 255], [58, 117, 166]),
+    ExtensionColor::new([158, 196, 91], [193, 225, 141], [102, 133, 39]),
+    ExtensionColor::new([192, 35, 78], [245, 118, 138], [159, 19, 61]),
+    ExtensionColor::new([121, 130, 183], [170, 179, 224], [88, 96, 140]),
+    ExtensionColor::new([157, 201, 187], [191, 227, 215], [97, 134, 123]),
+    ExtensionColor::new([188, 160, 27], [221, 199, 108], [130, 111, 29]),
+    ExtensionColor::new([139, 84, 144], [193, 145, 196], [113, 66, 118]),
+    ExtensionColor::new([93, 126, 104], [150, 178, 159], [70, 99, 80]),
+    ExtensionColor::new([160, 167, 109], [198, 205, 156], [111, 117, 66]),
+    ExtensionColor::new([215, 183, 158], [239, 212, 191], [146, 119, 99]),
+    ExtensionColor::new([14, 106, 155], [104, 166, 209], [4, 88, 131]),
+    ExtensionColor::new([144, 95, 62], [197, 154, 126], [118, 75, 46]),
+    ExtensionColor::new([15, 169, 116], [112, 211, 165], [31, 121, 85]),
 ];
 
 // Bright blue button styling (for select items button)
@@ -134,6 +160,11 @@ thread_local! {
     static COLOR_CACHE: RefCell<ahash::HashMap<String, egui::Color32>> =
         RefCell::new(ahash::HashMap::default());
 
+    /// [`COLOR_CACHE`] for the light theme's fills ([`unranked_fill`]), whose lines and marks
+    /// have darker colors.
+    static LIGHT_FILL_CACHE: RefCell<ahash::HashMap<String, egui::Color32>> =
+        RefCell::new(ahash::HashMap::default());
+
     /// The extension that has each of [`EXTENSION_COLORS`].
     static EXTENSION_RANKS: RefCell<[Option<String>; EXTENSION_COLORS.len()]> =
         const { RefCell::new([const { None }; EXTENSION_COLORS.len()]) };
@@ -164,6 +195,7 @@ pub fn set_current_theme(theme: AppTheme) {
 
 pub fn clear_color_cache() {
     COLOR_CACHE.with(|cache| cache.borrow_mut().clear());
+    LIGHT_FILL_CACHE.with(|cache| cache.borrow_mut().clear());
     COLOR_GENERATION.with(|generation| generation.set(generation.get().wrapping_add(1)));
 }
 
@@ -622,13 +654,40 @@ fn classic_color(ext: &str) -> Color32 {
             AppTheme::HighContrast => Color32::from_gray(180),
             AppTheme::Light => Color32::from_rgb(70, 80, 115),
         },
-        _ => hashed_color(ext, 0.75, 0.55),
+        _ => hashed_color(&COLOR_CACHE, ext, 0.75, 0.55),
     }
 }
 
-/// A stable color for a lowercase extension, its hue from the name's hash.
-fn hashed_color(ext: &str, saturation: f32, value: f32) -> Color32 {
-    COLOR_CACHE.with(|cache| {
+/// A muted color for a lowercase extension outside the ranked ones, as lines and small marks.
+fn unranked_mark(ext: &str) -> Color32 {
+    let light = get_current_theme() == AppTheme::Light;
+    match ext {
+        crate::arena::NO_EXTENSION if light => LIGHT_OUTLINE,
+        crate::arena::NO_EXTENSION => get_ext_other_color(),
+        // Values are linear light
+        _ if light => hashed_color(&COLOR_CACHE, ext, 0.6, 0.25),
+        _ => hashed_color(&COLOR_CACHE, ext, 0.45, 0.45),
+    }
+}
+
+/// [`unranked_mark`]'s color where it fills an area.
+fn unranked_fill(ext: &str) -> Color32 {
+    if ext == crate::arena::NO_EXTENSION {
+        get_ext_other_color()
+    } else if get_current_theme() == AppTheme::Light {
+        hashed_color(&LIGHT_FILL_CACHE, ext, 0.38, 0.68)
+    } else {
+        unranked_mark(ext)
+    }
+}
+
+/// Colors by extension, kept between frames.
+type ColorCache = std::thread::LocalKey<RefCell<ahash::HashMap<String, Color32>>>;
+
+/// A stable color for a lowercase extension, its hue from the name's hash. Each `cache` has one
+/// `saturation` and `value` at a time.
+fn hashed_color(cache: &'static ColorCache, ext: &str, saturation: f32, value: f32) -> Color32 {
+    cache.with(|cache| {
         let mut cache = cache.borrow_mut();
         if let Some(&color) = cache.get(ext) {
             return color;
@@ -644,7 +703,7 @@ fn hashed_color(ext: &str, saturation: f32, value: f32) -> Color32 {
     })
 }
 
-/// The color of every extension outside the ranked ones.
+/// The gray of what has no color of its own: files without an extension, the rest of the folders.
 #[must_use]
 pub fn get_ext_other_color() -> Color32 {
     match get_current_theme() {
@@ -697,16 +756,20 @@ fn ranked_color(ext: &str) -> Option<&'static ExtensionColor> {
     EXTENSION_COLORS.get(slot)
 }
 
-/// The color of an extension's files in the explorer, the treemap and the list beside it: its own
-/// for the scan's largest extensions ([`rank_extensions`]), one gray for all others.
+/// The color of an extension's files in the explorer, the treemap and the list beside it.
+///
+/// The scan's largest extensions ([`rank_extensions`]) have clear ones and each of the others a
+/// muted one; files without an extension are gray.
 #[must_use]
 pub fn get_color_for_extension(ext: &str) -> Color32 {
     if is_classic_treemap() {
         return with_lowercase_ext(ext, classic_color);
     }
     let light = get_current_theme() == AppTheme::Light;
-    with_lowercase_ext(ext, ranked_color).map_or_else(get_ext_other_color, |color| {
-        if light { color.light } else { color.dark }
+    with_lowercase_ext(ext, |ext| match ranked_color(ext) {
+        Some(color) if light => color.light,
+        Some(color) => color.dark,
+        None => unranked_fill(ext),
     })
 }
 
@@ -717,7 +780,9 @@ pub fn get_extension_outline(ext: &str) -> Option<Color32> {
     if get_current_theme() != AppTheme::Light || is_classic_treemap() {
         return None;
     }
-    Some(with_lowercase_ext(ext, ranked_color).map_or(LIGHT_OUTLINE, |color| color.light_mark))
+    Some(with_lowercase_ext(ext, |ext| {
+        ranked_color(ext).map_or_else(|| unranked_mark(ext), |color| color.light_mark)
+    }))
 }
 
 /// How many ranks have a color of their own.
@@ -766,8 +831,7 @@ pub fn get_age_color(band: usize) -> Color32 {
         })
 }
 
-/// [`get_color_for_extension`] for plots, whose legends name each extension they show: outside the
-/// largest, a muted color of its own.
+/// [`get_color_for_extension`] for plots, whose lines and marks need more contrast in light themes.
 #[must_use]
 pub fn get_plot_color_for_extension(ext: &str) -> Color32 {
     with_lowercase_ext(ext, |ext| {
@@ -778,9 +842,7 @@ pub fn get_plot_color_for_extension(ext: &str) -> Color32 {
         match ranked_color(ext) {
             Some(color) if light => color.light_mark,
             Some(color) => color.dark,
-            None if ext != crate::arena::NO_EXTENSION => hashed_color(ext, 0.45, 0.45),
-            None if light => LIGHT_OUTLINE,
-            None => get_ext_other_color(),
+            None => unranked_mark(ext),
         }
     })
 }
@@ -966,21 +1028,24 @@ mod tests {
         );
         assert!(pak != mp4 && pak != other && mp4 != other);
         assert_eq!(get_color_for_extension("(no extension)"), other);
-        assert_eq!(get_color_for_extension("txt"), other);
+        // Outside the largest, a color all the same
+        let txt = get_color_for_extension("txt");
+        assert!(txt != other && txt != pak && txt != get_color_for_extension("md"));
 
         // mp4 overtakes pak: neither is repainted. zip takes the next color.
         let before = color_generation();
         rank_extensions(["mp4", "pak", "zip"].into_iter(), true);
         assert_eq!(get_color_for_extension("pak"), pak);
         assert_eq!(get_color_for_extension("mp4"), mp4);
-        assert_ne!(get_color_for_extension("zip"), other);
+        let zip = EXTENSION_COLORS[2].dark;
+        assert_eq!(get_color_for_extension("zip"), zip);
         assert_ne!(color_generation(), before);
 
         // Without keeping, colors follow the ranking.
         rank_extensions(["mp4", "pak"].into_iter(), false);
         assert_eq!(get_color_for_extension("mp4"), pak);
         rank_extensions(std::iter::empty(), false);
-        assert_eq!(get_color_for_extension("mp4"), other);
+        assert_ne!(get_color_for_extension("mp4"), pak);
     }
 
     #[test]
@@ -994,13 +1059,53 @@ mod tests {
             get_color_for_extension("RS"),
             Color32::from_rgb(239, 68, 68)
         );
-        // Every extension has its own, not only the largest.
-        assert_ne!(get_color_for_extension("txt"), get_ext_other_color());
+        let classic_txt = get_color_for_extension("txt");
         assert_ne!(get_color_for_extension("pak"), ranked);
         set_classic_treemap(false);
         assert_eq!(get_color_for_extension("pak"), ranked);
-        assert_eq!(get_color_for_extension("txt"), get_ext_other_color());
+        assert_ne!(get_color_for_extension("txt"), classic_txt);
         rank_extensions(std::iter::empty(), false);
+    }
+
+    /// Extensions outside the largest have fills for the treemap's text, marks to be seen, and
+    /// the two don't take each other's place, whichever is asked for first.
+    #[test]
+    fn unranked_extensions_have_fills_and_marks() {
+        for theme in [AppTheme::Dark, AppTheme::HighContrast, AppTheme::Light] {
+            set_current_theme(theme);
+            for ext in (0..400).map(|n| format!("x{n}")) {
+                let fill = get_color_for_extension(&ext);
+                let mark = get_plot_color_for_extension(&ext);
+                assert_eq!(fill != mark, theme == AppTheme::Light);
+                assert!(contrast(fill, ink_on(fill)) >= 4.0, "{fill:?}");
+                assert_eq!(fill, get_color_for_extension(&ext));
+                if theme == AppTheme::Light {
+                    assert_eq!(get_extension_outline(&ext), Some(mark));
+                    assert!(contrast(mark, LIGHT_PANEL) >= 3.0, "{mark:?}");
+                }
+            }
+        }
+        set_current_theme(AppTheme::Dark);
+    }
+
+    #[test]
+    fn no_two_ranks_look_alike() {
+        let distance = |a: Color32, b: Color32| {
+            let [a, b] = [a, b].map(|c| [c.r(), c.g(), c.b()].map(f32::from));
+            a.iter()
+                .zip(b)
+                .map(|(a, b)| (a - b).powi(2))
+                .sum::<f32>()
+                .sqrt()
+        };
+        for (rank, color) in EXTENSION_COLORS.iter().enumerate() {
+            for (other, against) in EXTENSION_COLORS.iter().enumerate().skip(rank + 1) {
+                for (a, b) in [(color.dark, against.dark), (color.light, against.light)] {
+                    let distance = distance(a, b);
+                    assert!(distance >= 20.0, "{rank} and {other}: {distance}");
+                }
+            }
+        }
     }
 
     fn contrast(a: Color32, b: Color32) -> f32 {

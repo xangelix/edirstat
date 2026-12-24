@@ -39,7 +39,6 @@ fn legend_row(
     name: &str,
     (color, outline): (egui::Color32, Option<egui::Color32>),
     size: u64,
-    indent: f32,
 ) -> egui::Response {
     let row = egui::vec2(ui.available_width(), ROW_HEIGHT);
     let layout = egui::Layout::left_to_right(egui::Align::Center);
@@ -47,7 +46,6 @@ fn legend_row(
         ui.style_mut().interaction.selectable_labels = false;
         ui.set_min_size(row);
         ui.spacing_mut().item_spacing.x = 9.0;
-        ui.add_space(indent);
         let (mark, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
         let outline = outline.map_or(egui::Stroke::NONE, |color| egui::Stroke::new(1.0, color));
         ui.painter()
@@ -114,74 +112,25 @@ impl GuiApp {
             if self.extension_stats.is_empty() {
                 ui.label(t!("extensions-empty"));
             } else {
-                // The extensions with a color of their own, then the rest as one, which opens to
-                // show them. The classic treemap has a color for each.
-                let other = theme::get_ext_other_color();
-                let colored = if self.classic_treemap {
-                    self.extension_stats.len()
-                } else {
-                    self.extension_stats
-                        .iter()
-                        .filter(|stat| stat.color != other)
-                        .count()
-                };
-                let (own, rest): (Vec<_>, Vec<_>) = self
-                    .extension_stats
-                    .iter()
-                    .partition(|stat| self.classic_treemap || stat.color != other);
-                let more = usize::from(!rest.is_empty());
-                let shown = if self.other_extensions_open {
-                    rest.len()
-                } else {
-                    0
-                };
-                let mut toggled = false;
                 ui.spacing_mut().item_spacing.y = 0.0;
 
                 // Lazy Viewport Rendering: Render only the rows visible on screen
-                egui::ScrollArea::vertical().show_rows(
-                    ui,
-                    ROW_HEIGHT,
-                    colored + more + shown,
-                    |ui, row_range| {
-                        for row in row_range {
-                            if row == colored && more > 0 {
-                                let size = rest.iter().map(|stat| stat.total_size).sum();
-                                let arrow = if self.other_extensions_open {
-                                    "⏷"
-                                } else {
-                                    "⏵"
-                                };
-                                let name = format!("{} {arrow}", t!("extensions-other"));
-                                let row = legend_row(ui, &name, (other, None), size, 0.0);
-                                let row = row.interact(egui::Sense::click());
-                                toggled = row
-                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .clicked();
-                                continue;
+                let count = self.extension_stats.len();
+                egui::ScrollArea::vertical().show_rows(ui, ROW_HEIGHT, count, |ui, row_range| {
+                    for stat in &self.extension_stats[row_range] {
+                        let color = (stat.color, theme::get_extension_outline(&stat.ext));
+                        let name = extension_name(&stat.ext);
+                        legend_row(ui, &name, color, stat.total_size).on_hover_text(t!(
+                            "extensions-hover-files",
+                            {
+                                "n" => stat.file_count,
+                                "count" => super::explorer::format_with_commas(
+                                    u64::from(stat.file_count)
+                                )
                             }
-                            let stat = if row < colored {
-                                own[row]
-                            } else {
-                                rest[row - colored - more]
-                            };
-                            let color = (stat.color, theme::get_extension_outline(&stat.ext));
-                            let indent = if row < colored { 0.0 } else { 12.0 };
-                            let name = extension_name(&stat.ext);
-                            legend_row(ui, &name, color, stat.total_size, indent).on_hover_text(
-                                t!("extensions-hover-files", {
-                                    "n" => stat.file_count,
-                                    "count" => super::explorer::format_with_commas(
-                                        u64::from(stat.file_count)
-                                    )
-                                }),
-                            );
-                        }
-                    },
-                );
-                if toggled {
-                    self.other_extensions_open = !self.other_extensions_open;
-                }
+                        ));
+                    }
+                });
             }
         });
     }
@@ -192,7 +141,7 @@ impl GuiApp {
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for entry in self.treemap_chart.legend() {
-                let row = legend_row(ui, &entry.name, (entry.color, None), entry.size, 0.0);
+                let row = legend_row(ui, &entry.name, (entry.color, None), entry.size);
                 if let Some(node) = entry.node_idx
                     && row
                         .interact(egui::Sense::click())
