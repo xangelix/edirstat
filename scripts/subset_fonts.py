@@ -141,9 +141,6 @@ ICONS = {
 }
 
 KEYBOARD_SYMBOLS = "⌥⌫⏎⇧⌘⎋⬅⬆⮨☁🔒⛓⮡⚡🛠"
-# What egui-table-kit's own translations (its column menus) need beyond the app's, which the
-# corpus doesn't have. `TABLE_KIT_CHARS` in `gui/fonts.rs` checks them.
-TABLE_KIT_CHARS = "\u09dc切冪剛增擱昇欄游滑若順須鼠순야텍"
 
 
 def human_size(num_bytes: int) -> str:
@@ -158,7 +155,7 @@ def subset_font(corpus: Path, src: Path, dst: Path) -> tuple[int, int]:
     """Subset src onto the corpus codepoints; return (codepoints, glyphs) kept."""
     import tempfile
 
-    corpus_text = corpus.read_text(encoding="utf-8") + KEYBOARD_SYMBOLS + TABLE_KIT_CHARS
+    corpus_text = corpus.read_text(encoding="utf-8") + KEYBOARD_SYMBOLS
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False) as tf:
         tf.write(corpus_text)
         temp_corpus = tf.name

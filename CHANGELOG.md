@@ -41,6 +41,7 @@
 - **🔍 Empty filter results:** A filter that matches nothing says so.
 - **➕ Selected size:** The status bar counts what is selected inside a selected folder only once.
 - **💬 Reasons for grayed-out tools:** Pointing at a tool that needs a selection says so, in every language; it showed an internal name such as "operation-one".
+- **🔎 Column menus:** Opening "Filter Text" in a column's menu no longer opens every folder before anything is typed, its buttons can be read when on, and it is translated in every language.
 - **🌐 Missing letters in the web version:** Some letters used only in plurals and in the tables' column menus were missing from its fonts in Chinese, Japanese, Korean and Bengali.
 - **🎨 Toolbar colors:** The tools have their own colors in every language, not only in English.
 - **🖱️ Clicks on a name:** In the default layout, clicking a name in the explorer selects its row; only the space around it did.
