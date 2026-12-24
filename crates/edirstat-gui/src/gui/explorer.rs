@@ -780,10 +780,10 @@ impl GuiApp {
 
         let provider = TableProviderWrapper::new(snapshot, self.time_format.clone());
 
-        let columns = vec![
+        let mut columns = vec![
             // The name takes the width the other columns leave, as panels open and close
             egui_table_kit::layout::Column::new(320.0)
-                .range(200.0..=f32::INFINITY)
+                .range(180.0..=f32::INFINITY)
                 .resizable(true)
                 .remainder(true)
                 .shrinks(true),
@@ -810,8 +810,12 @@ impl GuiApp {
                 .resizable(true),
         ];
 
+        super::fit_headers(ui, &provider, &mut columns);
+
         let mut table = egui_table_kit::layout::Table::new()
-            .id_salt("hierarchical_file_table")
+            .id_salt(super::table_id("hierarchical_file_table"))
+            // Without a limit it makes room for ten rows, whatever the pane's height
+            .max_height(ui.available_height())
             .num_rows(self.table_state.active_rows.len() as u64)
             .columns(columns)
             .auto_size_mode(egui_table_kit::layout::AutoSizeMode::OnParentResize)

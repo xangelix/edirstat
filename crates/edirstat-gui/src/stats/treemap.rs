@@ -307,12 +307,7 @@ impl StatComponent for TreemapChart {
         // invalidates this cache.
         let snapshot_ptr = std::sync::Arc::as_ptr(&snapshot.nodes) as usize;
 
-        if (self.zoom_root as usize) >= snapshot.nodes.len()
-            || snapshot.nodes[self.zoom_root as usize].size == 0
-            || (self.zoom_root != 0 && !snapshot.nodes[self.zoom_root as usize].is_directory())
-        {
-            self.zoom_root = 0;
-        }
+        self.check_zoom(snapshot);
 
         let needs_rebuild = self.cached_blocks.is_empty()
             || snapshot_ptr != self.last_snapshot_ptr
@@ -377,20 +372,6 @@ impl StatComponent for TreemapChart {
             self.last_color_generation = colors::color_generation();
             self.last_snapshot_ptr = snapshot_ptr;
             self.last_rect = rect;
-            // The legend only depends on what is on the map, not on its size
-            let legend_changed = snapshot_ptr != self.legend_of.0
-                || self.legend_of.1 != self.zoom_root
-                || self.legend_of.2 != self.color_by
-                || self.legend_of.3 != self.last_color_generation;
-            if legend_changed && !classic {
-                self.legend = self.build_legend(snapshot);
-                self.legend_of = (
-                    snapshot_ptr,
-                    self.zoom_root,
-                    self.color_by,
-                    self.last_color_generation,
-                );
-            }
             self.last_color_by = self.color_by;
             self.last_zoom_root = self.zoom_root;
         }
@@ -1023,10 +1004,35 @@ fn block_labels(
 }
 
 impl TreemapChart {
+    /// Zooms out of a folder that this snapshot doesn't have, or that is empty.
+    fn check_zoom(&mut self, snapshot: &crate::arena::FileArenaSnapshot) {
+        let zoomed = snapshot.nodes.get(self.zoom_root as usize);
+        if !zoomed.is_some_and(|node| node.size > 0 && node.is_directory()) {
+            self.zoom_root = 0;
+        }
+    }
+
     /// What the map's colors mean, by age or by folder; empty by type, which has the list of
-    /// extensions.
-    #[must_use]
-    pub fn legend(&self) -> &[LegendEntry] {
+    /// extensions. It can be asked for before the map is drawn.
+    pub fn legend(&mut self, snapshot: &crate::arena::FileArenaSnapshot) -> &[LegendEntry] {
+        self.check_zoom(snapshot);
+        // It only depends on what is on the map, not on its size
+        let legend_of = (
+            std::sync::Arc::as_ptr(&snapshot.nodes) as usize,
+            self.zoom_root,
+            self.color_by,
+            colors::color_generation(),
+        );
+        if self.legend_of != legend_of {
+            if self.color_by == ColorBy::Folder && !snapshot.nodes.is_empty() {
+                self.top_folders = top_folders(&snapshot.nodes, self.zoom_root);
+            }
+            if self.last_snapshot_ptr != legend_of.0 {
+                self.now = crate::time_utils::unix_timestamp_now();
+            }
+            self.legend = self.build_legend(snapshot);
+            self.legend_of = legend_of;
+        }
         &self.legend
     }
 
@@ -2215,6 +2221,7 @@ mod tests {
         assert_eq!((inside.parent, inside.ranked.len()), (5, 0));
     }
 
+    /// Before the map is drawn, too: the list beside it comes first.
     #[test]
     fn a_legend_adds_up_to_the_map() {
         let (mut nodes, pool) = named_tree();
@@ -2230,11 +2237,15 @@ mod tests {
             for zoom_root in [0, 1] {
                 chart.color_by = color_by;
                 chart.zoom_root = zoom_root;
-                chart.top_folders = top_folders(&snapshot.nodes, zoom_root);
-                let legend = chart.build_legend(&snapshot);
+                let legend = chart.legend(&snapshot);
                 let sum: u64 = legend.iter().map(|entry| entry.size).sum();
                 assert_eq!(sum, snapshot.nodes[zoom_root as usize].size, "{color_by:?}");
             }
+            // Zoomed into a folder that only the scan before had
+            chart.zoom_root = 1_000;
+            chart.legend_of.0 = 0;
+            assert!(!chart.legend(&snapshot).is_empty(), "{color_by:?}");
+            assert_eq!(chart.zoom_root, 0);
         }
     }
 

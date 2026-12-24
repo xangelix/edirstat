@@ -138,9 +138,11 @@ impl GuiApp {
     /// What the treemap's colors mean, by age or by folder. A folder selects itself.
     fn draw_legend(&mut self, ui: &mut egui::Ui) {
         let mut picked = None;
+        let snapshot = self.shared_state.current_snapshot.load();
+        let legend = self.treemap_chart.legend(&snapshot);
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            for entry in self.treemap_chart.legend() {
+            for entry in legend {
                 let row = legend_row(ui, &entry.name, (entry.color, None), entry.size);
                 if let Some(node) = entry.node_idx
                     && row

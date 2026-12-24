@@ -1670,8 +1670,9 @@ impl super::GuiApp {
 
         self.sync_docker_table_state(section, provider.row_count());
 
-        let columns = docker_table_columns(section);
-        let table_id = section.table_id();
+        let mut columns = docker_table_columns(section);
+        super::fit_headers(ui, &provider, &mut columns);
+        let table_id = super::table_id(section.table_id());
 
         let output = {
             let state = self.docker_view.table_state_mut(section);
@@ -1711,7 +1712,7 @@ impl super::GuiApp {
             }
         }
 
-        let popup_id = ui.make_persistent_id(("docker_table_context_menu", table_id));
+        let popup_id = ui.make_persistent_id(("docker_table_context_menu", section.table_id()));
         if show_menu {
             ui.data_mut(|d| d.insert_temp(popup_id.with("pos"), menu_pos));
             egui::Popup::toggle_id(ui.ctx(), popup_id);

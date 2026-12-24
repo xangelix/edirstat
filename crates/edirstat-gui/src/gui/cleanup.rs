@@ -751,8 +751,11 @@ impl super::GuiApp {
         let command_tx = self.command_tx.clone();
         let is_native = crate::IS_NATIVE;
         crate::colors::hide_column_lines(ui);
-        let output = TableKit::new(CLEANUP_TABLE_ID, &provider, state)
-            .with_columns(cleanup_table_columns())
+        let mut columns = cleanup_table_columns();
+        super::fit_headers(ui, &provider, &mut columns);
+        let table_id = super::table_id(CLEANUP_TABLE_ID);
+        let output = TableKit::new(table_id, &provider, state)
+            .with_columns(columns)
             // 28px rows: the trash/delete action cells render scaled-down
             // icon-operation buttons (OP_BUTTON_SCALE) with a comfortable
             // margin, matching the explorer's row height.

@@ -2633,6 +2633,29 @@ fn text_width(ui: &egui::Ui, text: &str) -> f32 {
     text_width_in(ui, text, egui::TextStyle::Body.resolve(ui.style()))
 }
 
+/// What a table's header needs beside its title, for the sort arrow and the menu's button.
+const HEADER_CONTROLS_WIDTH: f32 = 40.0;
+
+/// A table's id, which its column widths are kept under: each language needs its own.
+fn table_id(name: &str) -> String {
+    format!("{name}/{}", fluent_zero::get_lang().key())
+}
+
+/// Widens the columns whose titles, in the language shown, wouldn't fit.
+fn fit_headers(
+    ui: &egui::Ui,
+    provider: &dyn egui_table_kit::operations::TableProvider,
+    columns: &mut [egui_table_kit::layout::Column],
+) {
+    for (index, column) in columns.iter_mut().enumerate() {
+        if let Some(title) = provider.header(index) {
+            let width = (text_width(ui, &title) + HEADER_CONTROLS_WIDTH).ceil();
+            column.current = column.current.max(width);
+            column.range.max = column.range.max.max(width);
+        }
+    }
+}
+
 /// The width of `text` in `font`.
 fn text_width_in(ui: &egui::Ui, text: &str, font: egui::FontId) -> f32 {
     ui.painter()
@@ -2921,6 +2944,129 @@ mod tests {
             scaled_h <= 24.0,
             "scaled op button ({scaled_h}px) must fit the 28px cleanup row with a margin"
         );
+    }
+
+    /// Opening folders must not push the treemap down: the table scrolls instead.
+    #[test]
+    fn open_folders_leave_the_table_its_height() {
+        let mut pool = crate::arena::StringPool::new();
+        let name = pool.get_or_insert(b"folder");
+        let mut nodes = Vec::new();
+        for idx in 0..40u32 {
+            let parent = (idx > 0).then_some(0);
+            let mut node = crate::arena::FileNode::new(name, parent, true, false, 0, 0);
+            node.size = if idx == 0 { 39 } else { 1 };
+            match idx {
+                0 => node.first_child = 1,
+                39 => {}
+                _ => node.next_sibling = idx + 1,
+            }
+            nodes.push(node);
+        }
+        let snapshot = FileArenaSnapshot {
+            dir_counts: Arc::new(precompute_dir_counts(&nodes)),
+            nodes: Arc::new(crate::arena::NodeStorage::Owned(nodes)),
+            string_pool: Arc::new(pool),
+            extensions: crate::extensions::ExtensionStore::default(),
+        };
+        let mut app = GuiApp::new(Arc::new(SharedState::new()), None, None, false);
+        app.shared_state.store_snapshot(snapshot.clone());
+
+        let ctx = egui::Context::default();
+        theme::setup_custom_style(&ctx, theme::ThemePreference::Dark);
+        let height = |app: &mut GuiApp| {
+            let mut panel = None;
+            for _ in 0..5 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1000.0, 500.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    let id = ui.make_persistent_id("windirstat_top_panel");
+                    app.render_windirstat_layout(ui, &snapshot);
+                    panel = egui::PanelState::load(ui.ctx(), id);
+                });
+                output.textures_delta.clear();
+            }
+            panel.map(|panel| panel.outer_rect.height())
+        };
+
+        app.root_closed = true;
+        app.table_state.expanded_rows.clear();
+        let closed = height(&mut app);
+        assert_eq!(app.table_state.active_rows, [0]);
+        app.collapse_all(); // which leaves the root open
+        let open = height(&mut app);
+        assert_eq!(app.table_state.active_rows.len(), 40);
+        assert!(open.is_some_and(|height| height < 250.0), "{open:?}");
+        assert_eq!(open, closed);
+    }
+
+    /// Table headers in every language, sorted by and under the pointer, when they have the
+    /// least room.
+    #[test]
+    fn table_headers_fit_in_every_language() {
+        use egui_table_kit::header::{HeaderControls, HeaderMenuAnchor};
+
+        let ctx = egui::Context::default();
+        fonts::install(&ctx);
+        let is_header = |key: &&str| key.contains("-hdr-");
+        for locale in Locale::iter() {
+            let titles: Vec<&str> = crate::CACHE
+                .get(locale.as_str())
+                .iter()
+                .flat_map(|messages| messages.entries())
+                .filter(|(key, _)| is_header(key))
+                .filter_map(|(_, message)| match message {
+                    fluent_zero::CacheEntry::Static(title) => Some(*title),
+                    fluent_zero::CacheEntry::Dynamic => None,
+                })
+                .collect();
+            assert!(titles.len() > 20, "{locale}: {}", titles.len());
+            for title in titles {
+                for halign in [egui::Align::Min, egui::Align::Max] {
+                    let input = egui::RawInput {
+                        events: vec![egui::Event::PointerMoved(egui::pos2(20.0, 14.0))],
+                        ..Default::default()
+                    };
+                    let show = || {
+                        ctx.run_ui(input.clone(), |ui| {
+                            let width = text_width(ui, title) + HEADER_CONTROLS_WIDTH;
+                            let cell = egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(width.ceil(), 28.0),
+                            );
+                            ui.scope_builder(egui::UiBuilder::new().max_rect(cell), |ui| {
+                                let _ = egui_table_kit::header::show_header_cell_with_controls(
+                                    ui,
+                                    title,
+                                    &Some(true),
+                                    &egui_table_kit::header::ColResponse::default(),
+                                    &[],
+                                    &[],
+                                    HeaderMenuAnchor::Cursor,
+                                    Some(egui::Align::Center),
+                                    HeaderControls::ALL.with_halign(halign),
+                                );
+                            });
+                        })
+                    };
+                    show().textures_delta.clear(); // where the pointer is
+                    let mut output = show();
+                    output.textures_delta.clear();
+                    let whole = output.shapes.iter().any(|shape| match &shape.shape {
+                        egui::Shape::Text(text) => {
+                            text.galley.text() == title && !text.galley.elided
+                        }
+                        _ => false,
+                    });
+                    assert!(whole, "{locale}: {title} is cut off");
+                }
+            }
+        }
     }
 
     /// Every [`Locale`] must name a bundled `assets/locales/<tag>/main.ftl`, or
