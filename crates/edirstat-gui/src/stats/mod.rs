@@ -2,6 +2,7 @@ pub mod deduplicator;
 pub mod dir_composition;
 pub mod duplicate_waste;
 pub mod extension_boxplot;
+mod hover_card;
 pub mod scatter_plot;
 pub mod size_distribution;
 pub mod temporal_timeline;

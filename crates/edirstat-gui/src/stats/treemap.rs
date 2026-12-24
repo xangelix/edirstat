@@ -911,29 +911,10 @@ impl StatComponent for TreemapChart {
             }
         }
 
-        // Draw tooltip
         if let Some(block) = hovered_block {
-            let path_str = snapshot.get_full_path(block.node_idx);
-            let size = block.rest.map_or_else(
-                || snapshot.nodes[block.node_idx as usize].size,
-                |rest| rest.size,
-            );
-            let size_str = format_size(size);
-            eframe::egui::Tooltip::always_open(
-                ui.ctx().clone(),
-                ui.layer_id(),
-                eframe::egui::Id::unique("treemap_tooltip"),
-                eframe::egui::PopupAnchor::Pointer,
-            )
-            .show(|ui| {
-                ui.style_mut().wrap_mode = Some(eframe::egui::TextWrapMode::Extend);
-                let cleaned_path = crate::arena::clean_unc_path(&path_str);
-                ui.label(format!("📁 {cleaned_path}"));
-                ui.label(format!("💾 {} {size_str}", t!("explorer-grid-size")));
-                if let Some(rest) = block.rest {
-                    ui.label(format!("📄 {}", files_text(rest.files)));
-                }
-            });
+            let small_files = block.rest.map(|rest| (files_text(rest.files), rest.size));
+            super::hover_card::Hovered::new(snapshot, block.node_idx, small_files, block.color)
+                .show(ui);
         }
     }
 }
