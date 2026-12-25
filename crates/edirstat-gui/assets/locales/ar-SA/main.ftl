@@ -214,6 +214,7 @@ op-up-one-level = الانتقال إلى مستوى أعلى
 op-zoom-treemap = التركيز في الخريطة الشجرية
 op-refresh-entire-scan = تحديث الفحص بالكامل
 op-refresh-directory = تحديث المجلد
+op-scan-folder = فحص هذا المجلد
 op-open-file = فتح الملف
 op-open-file-manager = فتح في مدير الملفات
 op-open-terminal = فتح الطرفية هنا

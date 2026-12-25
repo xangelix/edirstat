@@ -203,6 +203,7 @@ op-up-one-level = Subir um nível
 op-zoom-treemap = Focar no Treemap
 op-refresh-entire-scan = Atualizar análise completa
 op-refresh-directory = Atualizar diretório
+op-scan-folder = Analisar este diretório
 op-open-file = Abrir ficheiro
 op-open-file-manager = Abrir no gestor de ficheiros
 op-open-terminal = Abrir terminal aqui

@@ -203,6 +203,7 @@ op-up-one-level = এক স্তর উপরে
 op-zoom-treemap = ট্রিম্যাপে ফোকাস করুন
 op-refresh-entire-scan = পুরো স্ক্যান রিফ্রেশ করুন
 op-refresh-directory = ডিরেক্টরি রিফ্রেশ করুন
+op-scan-folder = এই ডিরেক্টরিটি স্ক্যান করুন
 op-open-file = ফাইল খুলুন
 op-open-file-manager = ফাইল ম্যানেজারে খুলুন
 op-open-terminal = এখানে টার্মিনাল খুলুন

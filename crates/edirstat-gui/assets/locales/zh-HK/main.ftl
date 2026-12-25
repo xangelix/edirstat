@@ -200,6 +200,7 @@ op-up-one-level = 向上一層
 op-zoom-treemap = 在樹狀圖中聚焦
 op-refresh-entire-scan = 重新整理整個掃瞄
 op-refresh-directory = 重新整理目錄
+op-scan-folder = 掃瞄此目錄
 op-open-file = 開啟檔案
 op-open-file-manager = 在檔案管理員中開啟
 op-open-terminal = 在此開啟終端機

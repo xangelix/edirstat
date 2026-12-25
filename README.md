@@ -156,6 +156,7 @@ edirstat /path -x                            # Restrict the scan to the same fil
    Switch to the **👥 Deduplicator** tab to search for duplicate files on your scanned filesystem. Custom selection helpers allow you to automatically select duplicates while preserving the oldest, newest, or shortest-path file. Easily replace duplicate files with hardlinks or softlinks to reclaim disk space.
 6. **Context Actions:**
    Right-click any item in the left-hand explorer or treemap to open a context menu:
+   - **Scan This Folder:** Scans the selected folder on its own, in place of the current scan.
    - **Focus in Treemap:** Zooms the treemap visualization into the selected directory.
    - **Open in File Manager:** Launches your operating system's default file browser (Explorer, Finder, or Files) and reveals/selects the highlighted item.
    - **Open Terminal Here:** Launches your preferred terminal emulator navigated directly to the selected directory.

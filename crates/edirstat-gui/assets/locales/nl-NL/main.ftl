@@ -203,6 +203,7 @@ op-up-one-level = Niveau omhoog
 op-zoom-treemap = Focussen in Treemap
 op-refresh-entire-scan = Volledige scan vernieuwen
 op-refresh-directory = Map vernieuwen
+op-scan-folder = Deze map scannen
 op-open-file = Bestand openen
 op-open-file-manager = Openen in bestandsbeheer
 op-open-terminal = Terminal hier openen

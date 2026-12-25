@@ -200,6 +200,7 @@ op-up-one-level = 1 つ上のレベルへ
 op-zoom-treemap = ツリーマップでフォーカス
 op-refresh-entire-scan = スキャン全体を更新
 op-refresh-directory = ディレクトリを更新
+op-scan-folder = このディレクトリをスキャン
 op-open-file = ファイルを開く
 op-open-file-manager = ファイルマネージャーで開く
 op-open-terminal = ここでターミナルを開く

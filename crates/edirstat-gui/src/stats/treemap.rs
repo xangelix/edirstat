@@ -161,6 +161,10 @@ pub struct TreemapChart {
     pub zoom_root: u32,
     pub last_zoom_root: u32,
     pub context_menu_target: Option<u32>,
+    /// Whether the context menu offers to scan a folder on its own.
+    pub can_scan: bool,
+    /// The folder picked for that, for the app to take.
+    pub scan_request: Option<u32>,
     headers: Vec<FolderHeader>,
     labels: Vec<BlockLabel>,
     /// The folders drawn as one block, whose files are too small to show.
@@ -201,6 +205,8 @@ impl TreemapChart {
             zoom_root: 0,
             last_zoom_root: 0,
             context_menu_target: None,
+            can_scan: false,
+            scan_request: None,
             headers: Vec::new(),
             labels: Vec::new(),
             folder_blocks: Vec::new(),
@@ -842,6 +848,14 @@ impl StatComponent for TreemapChart {
                             ui.ctx().request_repaint();
                             ui.close_kind(eframe::egui::UiKind::Menu);
                         }
+
+                        if target != 0
+                            && self.can_scan
+                            && ui.button(format!("🎯 {}", t!("op-scan-folder"))).clicked()
+                        {
+                            self.scan_request = Some(target);
+                            ui.close_kind(eframe::egui::UiKind::Menu);
+                        }
                     }
                 }
 
@@ -892,7 +906,10 @@ impl StatComponent for TreemapChart {
             }
         }
 
-        if let Some(block) = hovered_block {
+        // Not over the menu that a right-click has just opened beside the pointer
+        if let Some(block) = hovered_block
+            && !eframe::egui::Popup::is_any_open(ui.ctx())
+        {
             let small_files = block.rest.map(|rest| (files_text(rest.files), rest.size));
             super::hover_card::Hovered::new(snapshot, block.node_idx, small_files, block.color)
                 .show(ui);

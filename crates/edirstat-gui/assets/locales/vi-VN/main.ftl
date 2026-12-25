@@ -194,6 +194,7 @@ op-up-one-level = Lên một cấp
 op-zoom-treemap = Tập trung trong treemap
 op-refresh-entire-scan = Làm mới toàn bộ quá trình quét
 op-refresh-directory = Làm mới thư mục
+op-scan-folder = Quét thư mục này
 op-open-file = Mở tệp
 op-open-file-manager = Mở trong trình quản lý tệp
 op-open-terminal = Mở Terminal tại đây

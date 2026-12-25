@@ -200,6 +200,7 @@ op-up-one-level = Bir üst düzeye çık
 op-zoom-treemap = Treemap'te Odaklan
 op-refresh-entire-scan = Tüm taramayı yenile
 op-refresh-directory = Dizini yenile
+op-scan-folder = Bu dizini tara
 op-open-file = Dosyayı aç
 op-open-file-manager = Dosya yöneticisinde aç
 op-open-terminal = Burada terminal aç

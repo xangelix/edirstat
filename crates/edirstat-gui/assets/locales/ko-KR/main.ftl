@@ -200,6 +200,7 @@ op-up-one-level = 한 수준 위로
 op-zoom-treemap = 트리맵에서 포커스
 op-refresh-entire-scan = 전체 검사 새로 고침
 op-refresh-directory = 디렉터리 새로 고침
+op-scan-folder = 이 디렉터리 검사
 op-open-file = 파일 열기
 op-open-file-manager = 파일 관리자에서 열기
 op-open-terminal = 여기에서 터미널 열기

@@ -205,6 +205,7 @@ op-up-one-level = Przejdź poziom wyżej
 op-zoom-treemap = Skup w Treemap
 op-refresh-entire-scan = Odśwież całe skanowanie
 op-refresh-directory = Odśwież katalog
+op-scan-folder = Skanuj ten katalog
 op-open-file = Otwórz plik
 op-open-file-manager = Otwórz w menedżerze plików
 op-open-terminal = Otwórz terminal tutaj

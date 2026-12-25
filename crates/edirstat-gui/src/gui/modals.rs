@@ -2561,23 +2561,9 @@ impl GuiApp {
                                         };
                                         if res_scan.clicked() {
                                             let path = std::path::PathBuf::from(target_path);
-                                            #[cfg(not(target_family = "wasm"))]
-                                            let path = if crate::gui::operations::is_macos_sandbox()
-                                                && std::fs::read_dir(&path).is_err()
-                                            {
-                                                if let Some(granted) = rfd::FileDialog::new()
-                                                    .set_directory(&path)
-                                                    .pick_folder()
-                                                {
-                                                    granted
-                                                } else {
-                                                    return;
-                                                }
-                                            } else {
-                                                path
-                                            };
-                                            self.start_scan(path);
-                                            self.active_modal = None;
+                                            if self.start_scan_with_access(path) {
+                                                self.active_modal = None;
+                                            }
                                         }
                                     });
                                 });
@@ -3102,6 +3088,87 @@ mod tests {
         assert_eq!(extension_stats(&app), [("rs".to_owned(), 1, 1)]);
         let bytes = &app.shared_state.scan_stats.bytes_scanned;
         assert_eq!(bytes.load(Ordering::SeqCst), 1);
+    }
+
+    /// Records what it is asked to scan.
+    #[derive(Default)]
+    struct Recorder(parking_lot::Mutex<Vec<std::path::PathBuf>>);
+
+    impl crate::ScanController for Recorder {
+        fn start_scan(&self, path: std::path::PathBuf, _same_filesystem: bool) {
+            self.0.lock().push(path);
+        }
+
+        fn num_threads(&self) -> usize {
+            1
+        }
+    }
+
+    /// Runs one frame of `draw`, and then what it asked the app for.
+    fn frame(app: &mut GuiApp, draw: impl FnOnce(&mut GuiApp, &FileArenaSnapshot)) {
+        let ctx = egui::Context::default();
+        let snapshot = app.shared_state.current_snapshot.load_full();
+        draw(app, &snapshot);
+        app.process_commands(&ctx, &snapshot);
+    }
+
+    #[test]
+    fn a_folder_is_scanned_on_its_own() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = std::env::current_dir()?
+            .join("target")
+            .join("test_scan_folder");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a").join("b"))?;
+
+        let mut app = app_with_nested_files();
+        let mut snapshot = (**app.shared_state.current_snapshot.load()).clone();
+        let mut pool = (*snapshot.string_pool).clone();
+        let mut nodes = snapshot.nodes.to_vec();
+        nodes[0].name_id = pool.get_or_insert(dir.to_string_lossy().as_bytes());
+        snapshot.nodes = Arc::new(NodeStorage::Owned(nodes));
+        snapshot.string_pool = Arc::new(pool);
+        app.shared_state.store_snapshot(snapshot);
+
+        // Offered for one folder below the root, where scanning is possible
+        let offered = |app: &mut GuiApp, rows: &[u32]| {
+            app.table_state.selected_rows = rows.iter().copied().collect();
+            app.folder_to_scan(&app.shared_state.current_snapshot.load_full())
+        };
+        assert_eq!(offered(&mut app, &[2]), None, "a snapshot viewer");
+        let scanner = Arc::new(Recorder::default());
+        app.scanner = Some(scanner.clone());
+        assert_eq!(offered(&mut app, &[2]), Some(2));
+        assert_eq!(offered(&mut app, &[0]), None, "the root");
+        assert_eq!(offered(&mut app, &[3]), None, "a file");
+        assert_eq!(offered(&mut app, &[1, 2]), None, "two");
+        assert_eq!(offered(&mut app, &[]), None);
+
+        // Not while another scan runs
+        app.shared_state.is_scanning.store(true, Ordering::SeqCst);
+        frame(&mut app, |app, snapshot| {
+            app.request_folder_scan(snapshot, 2);
+        });
+        assert!(scanner.0.lock().is_empty());
+        app.shared_state.is_scanning.store(false, Ordering::SeqCst);
+
+        app.zoom_path = Some("zoomed".to_owned());
+        frame(&mut app, |app, snapshot| {
+            app.request_folder_scan(snapshot, 2);
+        });
+        let b = dir.join("a").join("b").canonicalize()?;
+        assert_eq!(scanner.0.lock().as_slice(), std::slice::from_ref(&b));
+        assert_eq!(app.current_scan_path(), Some(b.as_path()));
+        assert_eq!(app.zoom_path, None);
+
+        // Gone meanwhile: what is shown stays
+        std::fs::remove_dir_all(dir.join("a"))?;
+        frame(&mut app, |app, snapshot| {
+            app.request_folder_scan(snapshot, 1);
+        });
+        assert_eq!(scanner.0.lock().len(), 1);
+        assert_eq!(app.current_scan_path(), Some(b.as_path()));
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
     }
 
     #[test]

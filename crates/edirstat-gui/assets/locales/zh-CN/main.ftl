@@ -200,6 +200,7 @@ op-up-one-level = 向上一级
 op-zoom-treemap = 在树状图中聚焦
 op-refresh-entire-scan = 刷新整个扫描
 op-refresh-directory = 刷新目录
+op-scan-folder = 扫描此目录
 op-open-file = 打开文件
 op-open-file-manager = 在文件管理器中打开
 op-open-terminal = 在此处打开终端

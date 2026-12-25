@@ -1215,7 +1215,73 @@ impl GuiApp {
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         ui.set_min_width(200.0);
+        if let Some(folder) = self.folder_to_scan(snapshot) {
+            let button = menu_op_button("🎯", &t!("op-scan-folder"));
+            if ui.add_enabled(self.can_scan_folder(), button).clicked() {
+                self.request_folder_scan(snapshot, folder);
+                ui.close_kind(egui::UiKind::Menu);
+            }
+            ui.separator();
+        }
         self.draw_operations_menu(ui, snapshot);
+    }
+
+    /// The folder "Scan This Folder" is about: the only one selected, below the one scanned.
+    pub(crate) fn folder_to_scan(&self, snapshot: &FileArenaSnapshot) -> Option<u32> {
+        let selected = &self.table_state.selected_rows;
+        let folder = selected.iter().next().filter(|_| selected.len() == 1)?;
+        let is_folder = snapshot
+            .nodes
+            .get(folder as usize)
+            .is_some_and(crate::arena::FileNode::is_directory);
+        (folder != 0 && is_folder && self.scanner.is_some()).then_some(folder)
+    }
+
+    fn can_scan_folder(&self) -> bool {
+        self.scanner.is_some() && !self.shared_state.is_scanning.load(Ordering::SeqCst)
+    }
+
+    /// By its path: a scan could replace the nodes before the command is taken.
+    pub(crate) fn request_folder_scan(&self, snapshot: &FileArenaSnapshot, folder: u32) {
+        let path = PathBuf::from(snapshot.get_full_path(folder));
+        let _ = self
+            .command_tx
+            .send(crate::gui::operations::AppCommand::ScanFolder(path));
+    }
+
+    /// Scans `path`, a folder of what is shown, on its own. It may be gone, or be another
+    /// machine's when a snapshot is shown.
+    fn scan_folder(&mut self, path: PathBuf) {
+        if self.can_scan_folder() {
+            match std::fs::metadata(&path) {
+                Ok(meta) if !meta.is_dir() => {
+                    crate::gui::toast_error(t!("modal-scan-options-dir-not-exist"));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    crate::gui::toast_error(t!("modal-scan-options-dir-not-exist"));
+                }
+                _ => {
+                    self.start_scan_with_access(path);
+                }
+            }
+        }
+    }
+
+    /// Starts a scan, asking for the folder first where the macOS sandbox keeps it from us.
+    /// Whether it started: not when that is declined.
+    pub(crate) fn start_scan_with_access(&mut self, path: PathBuf) -> bool {
+        #[cfg(not(target_family = "wasm"))]
+        let path =
+            if crate::gui::operations::is_macos_sandbox() && std::fs::read_dir(&path).is_err() {
+                match FileDialog::new().set_directory(&path).pick_folder() {
+                    Some(granted) => granted,
+                    None => return false,
+                }
+            } else {
+                path
+            };
+        self.start_scan(path);
+        true
     }
 
     /// The toolbar's operations as menu entries, with their shortcuts.
@@ -1280,6 +1346,10 @@ impl GuiApp {
                         self.scroll_to_selected = true;
                         ctx.request_repaint();
                     }
+                }
+                crate::gui::operations::AppCommand::ScanFolder(path) => {
+                    self.scan_folder(path);
+                    ctx.request_repaint();
                 }
                 crate::gui::operations::AppCommand::RevealInExplorer(target) => {
                     if (target as usize) < snapshot.nodes.len() {
@@ -2220,6 +2290,7 @@ impl GuiApp {
                             ui.label(t!("placeholder-treemap"));
                         });
                     } else {
+                        self.treemap_chart.can_scan = self.can_scan_folder();
                         // Gather temporary HashSets compatible with the treemap API
                         let mut selected_nodes_set: HashSet<u32> =
                             self.table_state.selected_rows.iter().collect();
@@ -2232,6 +2303,9 @@ impl GuiApp {
                         };
                         self.treemap_chart.draw_borders = self.treemap_borders;
                         self.treemap_chart.render(ui, snapshot, &mut context);
+                        if let Some(folder) = self.treemap_chart.scan_request.take() {
+                            self.request_folder_scan(snapshot, folder);
+                        }
 
                         if self.treemap_chart.zoom_root != 0
                             && (self.treemap_chart.zoom_root as usize) < snapshot.nodes.len()
@@ -2402,6 +2476,7 @@ impl GuiApp {
                                 ui.label(t!("placeholder-treemap"));
                             });
                         } else {
+                            self.treemap_chart.can_scan = self.can_scan_folder();
                             // Gather temporary HashSets compatible with the treemap API
                             let mut selected_nodes_set: HashSet<u32> =
                                 self.table_state.selected_rows.iter().collect();
@@ -2414,6 +2489,9 @@ impl GuiApp {
                             };
                             self.treemap_chart.draw_borders = self.treemap_borders;
                             self.treemap_chart.render(ui, snapshot, &mut context);
+                            if let Some(folder) = self.treemap_chart.scan_request.take() {
+                                self.request_folder_scan(snapshot, folder);
+                            }
 
                             if self.treemap_chart.zoom_root != 0
                                 && (self.treemap_chart.zoom_root as usize) < snapshot.nodes.len()
