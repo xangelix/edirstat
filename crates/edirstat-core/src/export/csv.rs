@@ -6,22 +6,23 @@
 //! |---|---|
 //! | `type` | `file`, `directory`, `link` or `special` (pipes, sockets, devices) |
 //! | `path` | the full path, always quoted |
-//! | `size` | bytes, a folder's with everything in it |
+//! | `size` | the length in bytes, a folder's with everything in it |
+//! | `size_on_disk` | the space it takes on disk, likewise |
 //! | `files` | how many files a folder has in it, at any depth; empty for anything else |
 //! | `modified`, `created` | `YYYY-MM-DD HH:MM:SS` in UTC, a folder's the newest of anything in it; empty when unknown |
 //!
-//! The rows are written as the tree is walked: beside the write buffer, only the current path is
-//! kept in memory, however large the scan.
+//! The rows are written as the tree is walked: beside the write buffer, only the current path
+//! and one size for each row are kept in memory.
 
 use std::io::{self, Write};
 
 use chrono::{DateTime, Datelike as _, Timelike as _};
 
-use super::{kind, walk};
+use super::{Sizes, kind, walk};
 use crate::arena::{FileArenaSnapshot, FileNode};
 
 /// The first line.
-pub const HEADER: &str = "type,path,size,files,modified,created";
+pub const HEADER: &str = "type,path,size,size_on_disk,files,modified,created";
 
 /// Writes every file and folder of `snapshot` to `out`, which needs no buffer of its own, and
 /// returns how many there were.
@@ -34,8 +35,8 @@ pub fn write_csv(snapshot: &FileArenaSnapshot, mut out: impl Write) -> io::Resul
     rows.extend_from_slice(HEADER.as_bytes());
     rows.push(b'\n');
 
-    let count = walk(snapshot, push_quoted, |node, path| {
-        write_row(&mut rows, node, path)?;
+    let count = walk(snapshot, push_quoted, |node, path, sizes| {
+        write_row(&mut rows, node, path, sizes)?;
         if rows.len() >= FULL {
             out.write_all(&rows)?;
             rows.clear();
@@ -47,13 +48,13 @@ pub fn write_csv(snapshot: &FileArenaSnapshot, mut out: impl Write) -> io::Resul
     Ok(count)
 }
 
-fn write_row(rows: &mut Vec<u8>, node: &FileNode, path: &str) -> io::Result<()> {
+fn write_row(rows: &mut Vec<u8>, node: &FileNode, path: &str, sizes: Sizes) -> io::Result<()> {
     let kind = kind(node);
     write!(rows, "{kind},\"")?;
     rows.extend_from_slice(path.as_bytes());
-    write!(rows, "\",{},", node.size)?;
+    write!(rows, "\",{},{},", sizes.logical, sizes.on_disk)?;
     if node.is_directory() {
-        write!(rows, "{}", node.file_count)?;
+        write!(rows, "{}", node.file_count())?;
     }
     rows.push(b',');
     push_time(rows, node.modified_timestamp);
@@ -152,7 +153,7 @@ mod tests {
             ("gone", None, true), // left the tree, as after a delete
         ]);
         let mut nodes = snapshot.nodes.to_vec();
-        nodes[0].file_count = 4;
+        nodes[0].set_file_count(4);
         nodes[2].modified_timestamp = 951_868_799; // the last second of a leap day
         nodes[2].created_timestamp = u32::MAX;
         nodes[5].flags |= FileNode::FLAG_SPECIAL;
@@ -160,17 +161,46 @@ mod tests {
         snapshot.nodes = Arc::new(NodeStorage::Owned(nodes));
         assert_eq!(
             csv(&snapshot)?,
-            r#"type,path,size,files,modified,created
-directory,"/data",0,4,,
-directory,"/data/a",1,0,,
-directory,"/data/a/b",3,0,,
-file,"/data/a/b/x, ""y"".rs",4,,,
-special,"/data/a/b/pipe",5,,,
-directory,"/data/a/empty",6,0,,
-link,"/data/a/empty/link",7,,,
-file,"/data/z.txt",2,,2000-02-29 23:59:59,2106-02-07 06:28:15
+            r#"type,path,size,size_on_disk,files,modified,created
+directory,"/data",0,0,4,,
+directory,"/data/a",1,1,0,,
+directory,"/data/a/b",3,3,0,,
+file,"/data/a/b/x, ""y"".rs",4,4,,,
+special,"/data/a/b/pipe",5,5,,,
+directory,"/data/a/empty",6,6,0,,
+link,"/data/a/empty/link",7,7,,,
+file,"/data/z.txt",2,2,,2000-02-29 23:59:59,2106-02-07 06:28:15
 "#
         );
+        Ok(())
+    }
+
+    #[test]
+    fn both_sizes_whichever_one_the_scan_counts() -> io::Result<()> {
+        let mut snapshot = snapshot(&[
+            ("/data", None, true),
+            ("a", Some(0), true),
+            ("disk.img", Some(1), false),
+            ("b", Some(0), false),
+        ]);
+        let mut nodes = snapshot.nodes.to_vec();
+        nodes[2].set_sizes(1000, 40, crate::arena::SizeMetric::Logical);
+        nodes[3].set_sizes(5, 10, crate::arena::SizeMetric::Logical);
+        (nodes[0].size, nodes[1].size) = (1005, 1000);
+        for metric in [
+            crate::arena::SizeMetric::Logical,
+            crate::arena::SizeMetric::OnDisk,
+        ] {
+            crate::arena::set_size_metric(&mut nodes, metric);
+            snapshot.nodes = Arc::new(NodeStorage::Owned(nodes.clone()));
+            let rows = [
+                "directory,\"/data\",1005,50,0,,",
+                "directory,\"/data/a\",1000,40,0,,",
+                "file,\"/data/a/disk.img\",1000,40,,,",
+                "file,\"/data/b\",5,10,,,",
+            ];
+            assert_eq!(csv(&snapshot)?.lines().skip(1).collect::<Vec<_>>(), rows);
+        }
         Ok(())
     }
 
@@ -189,7 +219,7 @@ file,"/data/z.txt",2,,2000-02-29 23:59:59,2106-02-07 06:28:15
                 ("b", Some(1), false),
             ]);
             let text = csv(&snapshot)?;
-            assert!(text.contains(&format!("file,\"{file}\",2,")), "{text}");
+            assert!(text.contains(&format!("file,\"{file}\",2,2,")), "{text}");
         }
         Ok(())
     }

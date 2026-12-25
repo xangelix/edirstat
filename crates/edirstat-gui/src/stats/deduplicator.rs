@@ -479,7 +479,8 @@ pub fn run_deduplication(
             continue;
         }
 
-        let size = node.size;
+        // Copies have the same length, whatever space they take
+        let size = node.size_by(crate::arena::SizeMetric::Logical);
         if size < config.min_size {
             continue;
         }

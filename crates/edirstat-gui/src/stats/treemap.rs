@@ -987,7 +987,7 @@ fn block_labels(
             }
             lines.push(format_size(node.size));
             if node.is_directory() && block.rect.height() >= LABEL_MIN_SIZE.y + 14.0 {
-                lines.push(files_text(u64::from(node.file_count)));
+                lines.push(files_text(u64::from(node.file_count())));
             }
             BlockLabel {
                 rect: block.rect,
@@ -1426,7 +1426,7 @@ fn rest_block(config: &TreemapConfig, folder: u32, entries: &[u32], rect: Rect) 
     let (mut files, mut size) = (0, 0);
     for node in nodes {
         files += if node.is_directory() {
-            u64::from(node.file_count)
+            u64::from(node.file_count())
         } else {
             1
         };

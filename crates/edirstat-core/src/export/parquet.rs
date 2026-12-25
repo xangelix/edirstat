@@ -1,7 +1,7 @@
 //! A scan as Parquet, for databases and data tools (`export-parquet` feature).
 //!
-//! The rows and columns are those of [`super::csv`], with types of their own: `size` and `files`
-//! are 64-bit integers, `modified` and `created` timestamps in UTC. What is empty there is null.
+//! The rows and columns are those of [`super::csv`], with types of their own: the sizes and
+//! `files` are 64-bit integers, `modified` and `created` timestamps in UTC. What is empty there is null.
 //!
 //! Rows are gathered in groups of [`GROUP_ROWS`], which is all that is kept in memory.
 
@@ -22,7 +22,7 @@ use parquet::{
     schema::{parser::parse_message_type, types::ColumnPath},
 };
 
-use super::{kind, walk};
+use super::{Sizes, kind, walk};
 use crate::arena::{FileArenaSnapshot, FileNode};
 
 /// How many rows are written at a time.
@@ -33,6 +33,7 @@ message scan {
     required binary type (STRING);
     required binary path (STRING);
     required int64 size;
+    required int64 size_on_disk;
     optional int64 files;
     optional int64 modified (TIMESTAMP(MILLIS, true));
     optional int64 created (TIMESTAMP(MILLIS, true));
@@ -54,8 +55,8 @@ pub fn write_parquet(snapshot: &FileArenaSnapshot, out: impl Write + Send) -> io
     let mut file = SerializedFileWriter::new(out, schema, Arc::new(properties)).map_err(to_io)?;
 
     let mut rows = Rows::default();
-    let count = walk(snapshot, String::push_str, |node, path| {
-        rows.push(node, path);
+    let count = walk(snapshot, String::push_str, |node, path, sizes| {
+        rows.push(node, path, sizes);
         if rows.kinds.len() == GROUP_ROWS {
             rows.write(&mut file)?;
         }
@@ -90,22 +91,24 @@ struct Rows {
     paths: Vec<u8>,
     path_ends: Vec<usize>,
     sizes: Vec<i64>,
+    sizes_on_disk: Vec<i64>,
     files: Optional,
     modified: Optional,
     created: Optional,
 }
 
 impl Rows {
-    fn push(&mut self, node: &FileNode, path: &str) {
+    fn push(&mut self, node: &FileNode, path: &str, sizes: Sizes) {
         let time = |seconds: u32| (seconds != 0).then(|| i64::from(seconds) * 1000);
         self.kinds
             .push(Bytes::from_static(kind(node).as_bytes()).into());
         self.paths.extend_from_slice(path.as_bytes());
         self.path_ends.push(self.paths.len());
-        self.sizes
-            .push(i64::try_from(node.size).unwrap_or(i64::MAX));
+        let size = |size: u64| i64::try_from(size).unwrap_or(i64::MAX);
+        self.sizes.push(size(sizes.logical));
+        self.sizes_on_disk.push(size(sizes.on_disk));
         self.files
-            .push(node.is_directory().then(|| i64::from(node.file_count)));
+            .push(node.is_directory().then(|| i64::from(node.file_count())));
         self.modified.push(time(node.modified_timestamp));
         self.created.push(time(node.created_timestamp));
     }
@@ -125,6 +128,7 @@ impl Rows {
         column::<ByteArrayType, _>(&mut group, &rows.kinds, None)?;
         column::<ByteArrayType, _>(&mut group, &paths, None)?;
         column::<Int64Type, _>(&mut group, &rows.sizes, None)?;
+        column::<Int64Type, _>(&mut group, &rows.sizes_on_disk, None)?;
         for column_of in [&rows.files, &rows.modified, &rows.created] {
             column::<Int64Type, _>(&mut group, &column_of.values, Some(&column_of.present))?;
         }
@@ -178,7 +182,7 @@ mod tests {
         let root = pool.get_or_insert(b"/data");
         let mut nodes = vec![FileNode::new(root, None, true, false, 0, 7)];
         nodes[0].first_child = 1;
-        nodes[0].file_count = count;
+        nodes[0].set_file_count(count);
         nodes[0].size = u64::MAX;
         for i in 1..=count {
             let name = pool.get_or_insert(format!("a \"{i}\"\n").as_bytes());
@@ -212,6 +216,7 @@ mod tests {
                     text("directory"),
                     text("/data"),
                     Field::Long(i64::MAX),
+                    Field::Long(i64::MAX),
                     Field::Long(i64::from(count)),
                     Field::Null,
                     Field::TimestampMillis(7000),
@@ -220,6 +225,7 @@ mod tests {
                 [
                     text(if i % 2 == 0 { "link" } else { "file" }),
                     text(&format!("/data/a \"{i}\"\n")),
+                    Field::Long(i * 10),
                     Field::Long(i * 10),
                     Field::Null,
                     Field::TimestampMillis(i * 1000),

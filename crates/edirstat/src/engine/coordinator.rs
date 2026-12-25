@@ -601,17 +601,20 @@ fn propagate_all_sizes_bottom_up(
             let size = arena[idx].size;
             let file_count = if arena[idx].is_directory() {
                 dir_counts[parent_idx] += 1 + dir_counts[idx];
-                arena[idx].file_count
+                arena[idx].file_count()
             } else {
                 1
             };
             let modified = arena[idx].modified_timestamp;
             let created = arena[idx].created_timestamp;
 
+            let metric = arena[idx].size_metric();
+
             // Update parent directly in contiguous slice memory
             let parent_node = &mut arena[parent_idx];
             parent_node.size += size;
-            parent_node.file_count += file_count;
+            parent_node.take_size_metric(metric);
+            parent_node.set_file_count(parent_node.file_count() + file_count);
             if modified > parent_node.modified_timestamp {
                 parent_node.modified_timestamp = modified;
             }
@@ -684,9 +687,9 @@ mod tests {
 
         // Sizes and file counts accumulate from the leaves to the root
         assert_eq!(arena[2].size, 50);
-        assert_eq!(arena[2].file_count, 1);
+        assert_eq!(arena[2].file_count(), 1);
         assert_eq!(arena[0].size, 150);
-        assert_eq!(arena[0].file_count, 2);
+        assert_eq!(arena[0].file_count(), 2);
         // Parents take the maximum of their children's timestamps
         assert_eq!(arena[2].modified_timestamp, 2000);
         assert_eq!(arena[2].created_timestamp, 700);
@@ -709,7 +712,7 @@ mod tests {
         let root = &snapshot.nodes[0];
         assert!(root.is_directory());
         assert_eq!(root.size, 100);
-        assert_eq!(root.file_count, 2);
+        assert_eq!(root.file_count(), 2);
         assert_eq!(root.first_child, 1);
 
         let d1 = &snapshot.nodes[1];
@@ -717,7 +720,7 @@ mod tests {
         assert!(d1.is_directory());
         assert_eq!((d1.parent, d1.next_sibling, d1.first_child), (0, 2, 3));
         assert_eq!(d1.size, 64);
-        assert_eq!(d1.file_count, 1);
+        assert_eq!(d1.file_count(), 1);
 
         assert_eq!(snapshot.get_full_path(0), "/root");
         assert_eq!(snapshot.get_full_path(1), "/root/d1");

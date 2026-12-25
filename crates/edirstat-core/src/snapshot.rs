@@ -8,7 +8,9 @@ use std::{
 use bytemuck::{Pod, Zeroable};
 
 use super::{
-    arena::{FileNode, StringPool},
+    arena::{FileNode, SizeMetric, StringPool, set_size_metric, size_metric},
+    extensions::{EXT_SIZE_ON_DISK, EXT_SIZE_ON_DISK_VERSION},
+    fs_utils::CLUSTER,
     varint::{
         read_i64_zigzag, read_u64_varint, u8_slice_to_u32_vec, write_i64_zigzag, write_u64_varint,
     },
@@ -154,7 +156,7 @@ fn decode_v2_legacy_node(chunk: &[u8]) -> FileNode {
     node.first_child = first_child;
     node.next_sibling = next_sibling;
     node.size = size;
-    node.file_count = file_count;
+    node.set_file_count(file_count);
     // The dir/symlink/no-permission bit layout is unchanged, so carry the byte as-is.
     node.flags = flags;
     node
@@ -233,6 +235,17 @@ pub fn save_snapshot_to_bytes_ext(
     extensions: &crate::extensions::ExtensionStore,
 ) -> Result<Vec<u8>, crate::EdirstatError> {
     let (arena_string, offsets) = string_pool.export_for_save()?;
+
+    // The file has logical sizes, which every version can read
+    let logical;
+    let nodes = if size_metric(nodes) == SizeMetric::Logical {
+        nodes
+    } else {
+        let mut copy = nodes.to_vec();
+        set_size_metric(&mut copy, SizeMetric::Logical);
+        logical = copy;
+        &logical
+    };
 
     // 1. Sort nodes in memory into strict DFS pre-order using an explicit stack
     let mut dfs_order = Vec::with_capacity(nodes.len());
@@ -330,7 +343,7 @@ pub fn save_snapshot_to_bytes_ext(
                 curr = nodes[curr as usize].next_sibling;
             }
 
-            write_u64_varint(&mut col_file_count, node.file_count as u64);
+            write_u64_varint(&mut col_file_count, node.file_count() as u64);
             write_u64_varint(&mut col_child_count, child_count as u64);
         }
     }
@@ -368,6 +381,11 @@ pub fn save_snapshot_to_bytes_ext(
     // Extension payloads live after the string pool; reserved[0] points at
     // their directory. This is the only reserved slot the extension
     // mechanism ever consumes (see crate::extensions).
+    let mut extensions = extensions.clone();
+    extensions.remove(EXT_SIZE_ON_DISK);
+    if let Some(payload) = encode_sizes_on_disk(nodes, &dfs_order) {
+        extensions.insert(EXT_SIZE_ON_DISK, EXT_SIZE_ON_DISK_VERSION, payload.into());
+    }
     let (ext_bytes, ext_dir_offset) = extensions
         .encode(72 + uncompressed_size as u64)
         .unwrap_or((Vec::new(), 0));
@@ -377,7 +395,8 @@ pub fn save_snapshot_to_bytes_ext(
         version: FILE_VERSION_V3,
         _padding: 0,
         uncompressed_size: uncompressed_size as u64,
-        node_count: nodes.len() as u64,
+        // Not `nodes.len()`: what was deleted or refreshed since the scan is still among them
+        node_count: dfs_order.len() as u64,
         string_pool_offset: nodes_size as u64,
         string_pool_length: string_pool_length as u64,
         reserved: [ext_dir_offset, 0, 0, 0],
@@ -411,6 +430,44 @@ pub fn save_snapshot_to_bytes_ext(
         Ok(zstd::encode_all(&edst_bytes[..], ZSTD_COMPRESSION_LEVEL)?)
     } else {
         Ok(edst_bytes)
+    }
+}
+
+/// The space files take on disk, in the order of the snapshot's nodes: how many nodes there are,
+/// then a number for each file. 0 is the usual, its length rounded up to 4 KiB; anything else is
+/// one more than the size. `None` when only the length is known.
+fn encode_sizes_on_disk(nodes: &[FileNode], order: &[u32]) -> Option<Vec<u8>> {
+    if nodes.iter().all(|node| node.other_size().is_none()) {
+        return None;
+    }
+    let mut payload = Vec::with_capacity(order.len() + 10);
+    write_u64_varint(&mut payload, order.len() as u64);
+    for &idx in order {
+        let node = &nodes[idx as usize];
+        if !node.is_directory() {
+            let on_disk = node.size_by(SizeMetric::OnDisk);
+            let usual = Some(on_disk) == node.size.checked_next_multiple_of(CLUSTER);
+            let number = if usual { 0 } else { on_disk.saturating_add(1) };
+            write_u64_varint(&mut payload, number);
+        }
+    }
+    Some(payload)
+}
+
+/// Gives files the sizes [`encode_sizes_on_disk`] wrote, unless they are not those of `nodes`.
+fn decode_sizes_on_disk(nodes: &mut [FileNode], payload: &[u8]) {
+    let mut cursor = 0;
+    if !matches!(read_u64_varint(payload, &mut cursor), Ok(count) if count == nodes.len() as u64) {
+        return;
+    }
+    for node in nodes.iter_mut().filter(|node| !node.is_directory()) {
+        let Ok(number) = read_u64_varint(payload, &mut cursor) else {
+            return;
+        };
+        let on_disk = number
+            .checked_sub(1)
+            .or_else(|| node.size.checked_next_multiple_of(CLUSTER));
+        node.set_sizes(node.size, on_disk.unwrap_or(node.size), SizeMetric::Logical);
     }
 }
 
@@ -487,7 +544,7 @@ pub fn load_snapshot_full_from_bytes(bytes: &[u8]) -> Result<LoadedSnapshot, cra
 
     // Extension directory (V3+): reserved[0] is its absolute offset in the
     // decompressed stream. Malformed directories degrade to "no extensions".
-    let extensions = if header.version == FILE_VERSION_V3 && header.reserved[0] != 0 {
+    let mut extensions = if header.version == FILE_VERSION_V3 && header.reserved[0] != 0 {
         crate::extensions::ExtensionStore::decode(file_bytes, header.reserved[0])
             .unwrap_or_default()
     } else {
@@ -809,7 +866,7 @@ pub fn load_snapshot_full_from_bytes(bytes: &[u8]) -> Result<LoadedSnapshot, cra
                 created,
             );
             node.size = size;
-            node.file_count = file_count;
+            node.set_file_count(file_count);
             if no_permission {
                 node.flags |= FileNode::FLAG_NO_PERMISSION;
             }
@@ -862,6 +919,12 @@ pub fn load_snapshot_full_from_bytes(bytes: &[u8]) -> Result<LoadedSnapshot, cra
         decoded
     };
 
+    let mut decoded_nodes = decoded_nodes;
+    if let Some(sizes) = extensions.remove(EXT_SIZE_ON_DISK)
+        && sizes.version == EXT_SIZE_ON_DISK_VERSION
+    {
+        decode_sizes_on_disk(&mut decoded_nodes, &sizes.payload);
+    }
     let arena = PersistentArena::new(decoded_nodes);
     Ok(LoadedSnapshot {
         arena,
@@ -908,6 +971,59 @@ mod tests {
         nodes[0].size = 42;
         nodes[1].size = 42;
         (nodes, pool)
+    }
+
+    #[test]
+    fn both_sizes_are_saved() -> Result<(), crate::EdirstatError> {
+        let mut pool = StringPool::new();
+        let name = pool.get_or_insert(b"name");
+        let mut nodes = vec![FileNode::new(name, None, true, false, 0, 0)];
+        nodes[0].first_child = 1;
+        let files = [
+            (5, 4096),
+            (512 << 30, 20 << 20),
+            (4096, 4096),
+            (9000, 0),
+            (0, 0),
+            (300, 300),
+        ];
+        for (i, (logical, on_disk)) in (1..).zip(files) {
+            let mut node = FileNode::new(name, Some(0), false, false, 0, 0);
+            node.set_sizes(logical, on_disk, SizeMetric::OnDisk);
+            node.next_sibling = if i == files.len() as u32 {
+                crate::arena::NO_INDEX
+            } else {
+                i + 1
+            };
+            nodes[0].size += on_disk;
+            nodes[0].take_size_metric(SizeMetric::OnDisk);
+            nodes.push(node);
+        }
+        let bytes = save_snapshot_to_bytes(&nodes, &pool, false)?;
+        let loaded = load_snapshot_full_from_bytes(&bytes)?;
+        assert!(loaded.extensions.is_empty(), "taken into the nodes");
+        let mut loaded = loaded.arena.nodes().to_vec();
+        // What an earlier version reads as well
+        assert_eq!(size_metric(&loaded), SizeMetric::Logical);
+        assert_eq!(
+            loaded[0].size,
+            files.iter().map(|(logical, _)| logical).sum::<u64>()
+        );
+        let read = |metric| loaded[1..].iter().map(move |node| node.size_by(metric));
+        assert!(read(SizeMetric::Logical).eq(files.iter().map(|(logical, _)| *logical)));
+        assert!(read(SizeMetric::OnDisk).eq(files.iter().map(|(_, on_disk)| *on_disk)));
+        set_size_metric(&mut loaded, SizeMetric::OnDisk);
+        assert_eq!(loaded[0].size, nodes[0].size);
+
+        // Sizes of another tree, or cut short, do no harm
+        let mut others = loaded.clone();
+        decode_sizes_on_disk(&mut others, &[3, 1, 1]);
+        assert_eq!(others[1].size, 4096);
+        set_size_metric(&mut others, SizeMetric::Logical);
+        decode_sizes_on_disk(&mut others, &[7, 1]);
+        assert_eq!(others[1].size_by(SizeMetric::OnDisk), 0);
+        assert_eq!(others[2].size_by(SizeMetric::OnDisk), 20 << 20);
+        Ok(())
     }
 
     #[test]
@@ -1413,7 +1529,7 @@ mod tests {
         nodes[0].size = 30;
         nodes[1].size = 10;
         nodes[2].size = 20;
-        nodes[0].file_count = 2;
+        nodes[0].set_file_count(2);
         (pool, nodes)
     }
 
@@ -1463,10 +1579,10 @@ mod tests {
         nodes[0].first_child = 1;
         nodes[1].next_sibling = 2;
         nodes[0].size = 54321;
-        nodes[0].file_count = 1;
+        nodes[0].set_file_count(1);
         nodes[1].size = 12345;
         nodes[1].flags |= FileNode::FLAG_NO_PERMISSION;
-        nodes[2].file_count = 7;
+        nodes[2].set_file_count(7);
 
         let bytes = save_snapshot_to_bytes(&nodes, &pool, false)?;
         let (arena, pool_loaded) = load_snapshot_from_bytes(&bytes)?;
@@ -1481,7 +1597,7 @@ mod tests {
             assert_eq!(got.size, orig.size);
             assert_eq!(got.modified_timestamp, orig.modified_timestamp);
             assert_eq!(got.created_timestamp, orig.created_timestamp);
-            assert_eq!(got.file_count, orig.file_count);
+            assert_eq!(got.file_count(), orig.file_count());
             assert_eq!(got.flags, orig.flags);
             assert_eq!(pool_loaded.get(got.name_id), pool.get(orig.name_id));
         }
@@ -1720,14 +1836,14 @@ mod tests {
         }
 
         nodes[0].first_child = 1;
-        nodes[0].file_count = (DIRS * FILES_PER_DIR) as u32;
+        nodes[0].set_file_count((DIRS * FILES_PER_DIR) as u32);
         for d in 0..DIRS {
             let dir_idx = 1 + d * DIR_WIDTH;
             if d + 1 < DIRS {
                 nodes[dir_idx].next_sibling = (dir_idx + DIR_WIDTH) as u32;
             }
             nodes[dir_idx].first_child = (dir_idx + 1) as u32;
-            nodes[dir_idx].file_count = FILES_PER_DIR as u32;
+            nodes[dir_idx].set_file_count(FILES_PER_DIR as u32);
             for f in 0..FILES_PER_DIR - 1 {
                 nodes[dir_idx + 1 + f].next_sibling = (dir_idx + 2 + f) as u32;
             }
@@ -1787,7 +1903,7 @@ mod tests {
             nodes.push(node);
         }
         nodes[0].first_child = 1;
-        nodes[0].file_count = 50;
+        nodes[0].set_file_count(50);
         for (i, node) in nodes.iter_mut().enumerate().take(50).skip(1) {
             node.next_sibling = (i + 1) as u32;
         }

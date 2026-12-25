@@ -52,6 +52,75 @@ pub const fn is_dataless_file(_meta: &std::fs::Metadata) -> bool {
     false
 }
 
+/// The space a file takes on disk: its blocks.
+#[cfg(unix)]
+#[must_use]
+pub fn size_on_disk(meta: &std::fs::Metadata, _path: impl FnOnce() -> PathBuf) -> u64 {
+    use std::os::unix::fs::MetadataExt as _;
+
+    meta.blocks() * 512
+}
+
+/// The space a file takes on disk.
+///
+/// A listing doesn't have it, and asking for each file would slow a scan down: only sparse,
+/// compressed and cloud files are asked about, where it is far from the length. Any other takes
+/// the clusters its length needs, usually of 4 KiB.
+#[cfg(windows)]
+#[must_use]
+pub fn size_on_disk(meta: &std::fs::Metadata, path: impl FnOnce() -> PathBuf) -> u64 {
+    use std::os::windows::fs::MetadataExt as _;
+
+    const FILE_ATTRIBUTE_SPARSE_FILE: u32 = 0x200;
+    const FILE_ATTRIBUTE_COMPRESSED: u32 = 0x800;
+    let special = FILE_ATTRIBUTE_SPARSE_FILE | FILE_ATTRIBUTE_COMPRESSED;
+    if meta.is_file()
+        && (meta.file_attributes() & special != 0 || is_dataless_file(meta))
+        && let Ok(size) = filesize::file_real_size(path())
+    {
+        return size;
+    }
+    meta.len()
+        .checked_next_multiple_of(CLUSTER)
+        .unwrap_or(u64::MAX)
+}
+
+/// Where there is no telling, the length.
+#[cfg(not(any(unix, windows)))]
+#[must_use]
+pub fn size_on_disk(meta: &std::fs::Metadata, _path: impl FnOnce() -> PathBuf) -> u64 {
+    meta.len()
+}
+
+/// NTFS's usual cluster, and the block of most other filesystems.
+pub(crate) const CLUSTER: u64 = 4096;
+
+/// Whether a filesystem (by its `statfs` type) may say that a file with content has no blocks:
+/// those of user space programs (FUSE) and of virtual machines' shared folders.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub const fn may_lack_blocks(filesystem: u32) -> bool {
+    const FUSE: u32 = 0x6573_5546;
+    const V9FS: u32 = 0x0102_1997;
+    const VBOXSF: u32 = 0x786f_4256;
+    const PRL_FS: u32 = 0x7c7c_6673;
+    matches!(filesystem, FUSE | V9FS | VBOXSF | PRL_FS)
+}
+
+/// [`may_lack_blocks`] of the filesystem `path` is on.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn is_on_blockless_filesystem(path: &Path) -> bool {
+    rustix::fs::statfs(path).is_ok_and(|fs| may_lack_blocks(fs.f_type as u32))
+}
+
+/// Elsewhere there is no telling.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn is_on_blockless_filesystem(_path: &Path) -> bool {
+    false
+}
+
 /// Probes a directory path for the existence of an NTFS Master File Table (`$MFT` or `$mft`) file.
 #[must_use]
 pub fn find_mft_file(dir: &Path) -> Option<PathBuf> {

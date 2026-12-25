@@ -16,7 +16,7 @@ use strum::IntoEnumIterator as _;
 #[cfg(not(target_family = "wasm"))]
 use rfd::FileDialog;
 
-use crate::arena::precompute_dir_counts;
+use crate::arena::{SizeMetric, precompute_dir_counts};
 
 use super::{
     ScanController,
@@ -147,6 +147,8 @@ pub struct GuiApp {
     pub(crate) labeled_treemap_style: stats::treemap::TreemapStyle,
     /// What the treemap's colors tell apart, outside its classic look.
     pub(crate) color_by: ColorBy,
+    /// Which size of a file counts ([`GuiApp::apply_size_metric`]).
+    pub(crate) size_metric: SizeMetric,
     pub(crate) left_panel_collapsed: bool,
     pub(crate) right_panel_collapsed: bool,
 
@@ -576,6 +578,7 @@ impl GuiApp {
             classic_treemap_style: prefs.classic_treemap_style,
             labeled_treemap_style: prefs.labeled_treemap_style,
             color_by: prefs.treemap_color_by,
+            size_metric: prefs.size_metric,
             left_panel_collapsed: false,
             right_panel_collapsed: false,
             filter_case_sensitive: false,
@@ -775,6 +778,7 @@ impl GuiApp {
         self.scan_start_time = Some(Instant::now());
         self.total_scan_duration = None;
 
+        scanner.set_size_metric(self.size_metric);
         scanner.start_scan(path, self.same_filesystem);
     }
 
@@ -801,8 +805,9 @@ impl GuiApp {
         Ok(())
     }
 
-    fn ingest_loaded_snapshot(&mut self, loaded: LoadedSnapshot) {
+    fn ingest_loaded_snapshot(&mut self, mut loaded: LoadedSnapshot) {
         self.reset_state();
+        crate::arena::set_size_metric(loaded.arena.nodes_mut(), self.size_metric);
 
         // Select the root row by default
         self.table_state.selected_rows.insert(0);
@@ -855,6 +860,48 @@ impl GuiApp {
             .store(total_bytes, Ordering::SeqCst);
 
         extension_totals.publish(&self.shared_state);
+    }
+
+    /// Makes the scan's sizes those chosen, once it is finished. A file has both; the folders,
+    /// the totals and the list of extensions are added up again.
+    fn apply_size_metric(&self) {
+        if self.shared_state.is_scanning.load(Ordering::SeqCst)
+            || matches!(self.active_modal, Some(ActiveModal::Processing(_)))
+        {
+            return;
+        }
+        let snapshot = self.shared_state.current_snapshot.load();
+        if snapshot.nodes.is_empty()
+            || crate::arena::size_metric(&snapshot.nodes) == self.size_metric
+        {
+            return;
+        }
+        let mut nodes = snapshot.nodes.to_vec();
+        crate::arena::set_size_metric(&mut nodes, self.size_metric);
+
+        let mut extension_totals = extensions::ExtensionTotals::default();
+        for node in nodes.iter().filter(|node| !node.is_directory()) {
+            if let Some(name) = snapshot.string_pool.get(node.name_id) {
+                extension_totals.add(name, node.size);
+            }
+        }
+        let total = nodes[0].size;
+        let changed = Arc::new(FileArenaSnapshot {
+            nodes: Arc::new(crate::arena::NodeStorage::Owned(nodes)),
+            string_pool: snapshot.string_pool.clone(),
+            dir_counts: snapshot.dir_counts.clone(),
+            extensions: snapshot.extensions.clone(),
+        });
+        // The Docker inventory may have been attached meanwhile: then the next frame does it
+        let before = self
+            .shared_state
+            .current_snapshot
+            .compare_and_swap(&*snapshot, changed);
+        if Arc::ptr_eq(&before, &snapshot) {
+            let scanned = &self.shared_state.scan_stats.bytes_scanned;
+            scanned.store(total, Ordering::SeqCst);
+            extension_totals.publish(&self.shared_state);
+        }
     }
 
     /// Opens the scan options modal, seeding it with the active or current working directory.
@@ -1450,6 +1497,8 @@ impl eframe::App for GuiApp {
         // Process any deferred command line paths on the first draw pass
         self.process_pending_initial_path();
 
+        self.apply_size_metric();
+
         // Fetch current snapshot. Load `is_scanning` first: a scan publishes its final
         // snapshot before clearing the flag, so `!is_scanning` guarantees `snapshot`
         // is final (the rescan view restore below relies on this).
@@ -1788,6 +1837,7 @@ impl eframe::App for GuiApp {
             classic_treemap_style: self.classic_treemap_style,
             labeled_treemap_style: self.labeled_treemap_style,
             treemap_color_by: self.color_by,
+            size_metric: self.size_metric,
             locale: self.locale_preference,
         };
 
@@ -1890,6 +1940,19 @@ impl GuiApp {
                     if ui.selectable_label(is_selected, format.label()).clicked() {
                         self.time_format =
                             crate::time_utils::TimeFormat(format.as_str().to_string());
+                        ui.close_kind(egui::UiKind::Menu);
+                    }
+                }
+            });
+
+            ui.menu_button(t!("size-metric"), |ui| {
+                for (metric, label) in [
+                    (SizeMetric::OnDisk, t!("size-on-disk")),
+                    (SizeMetric::Logical, t!("size-logical")),
+                ] {
+                    let is_selected = self.size_metric == metric;
+                    if ui.selectable_label(is_selected, label).clicked() {
+                        self.size_metric = metric;
                         ui.close_kind(egui::UiKind::Menu);
                     }
                 }
