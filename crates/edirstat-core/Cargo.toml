@@ -33,7 +33,12 @@ zstd = "0.14.0"
 [target.'cfg(target_family = "wasm")'.dependencies]
 getrandom = { version = "=0.3", features = ["wasm_js"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.5", features = ["fs"] }
+
 # Safe wrapper over GetFileInformationByHandle (volume serial + file index);
 # replaces the nightly `windows_by_handle` std feature
 [target.'cfg(windows)'.dependencies]
+# Safe wrapper over GetCompressedFileSizeW
+filesize = "0.2.0"
 winapi-util = "0.1.11"

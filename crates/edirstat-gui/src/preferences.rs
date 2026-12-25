@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use directories::ProjectDirs;
 
 use crate::{
+    arena::SizeMetric,
     gui::{Locale, theme::ThemePreference},
     stats::treemap::{ColorBy, TreemapStyle},
     time_utils::TimeFormat,
@@ -44,6 +45,9 @@ pub struct UserPreferences {
     /// What the labeled treemap's colors tell apart.
     #[serde(default)]
     pub treemap_color_by: ColorBy,
+    /// Which size of a file counts, everywhere.
+    #[serde(default)]
+    pub size_metric: SizeMetric,
     #[serde(default)]
     pub locale: Option<Locale>,
 }
@@ -80,6 +84,7 @@ impl Default for UserPreferences {
             classic_treemap_style: default_classic_style(),
             labeled_treemap_style: TreemapStyle::default(),
             treemap_color_by: ColorBy::default(),
+            size_metric: SizeMetric::default(),
             locale: None,
         }
     }
@@ -170,6 +175,7 @@ mod tests {
             prefs.classic_treemap_style,
             TreemapStyle::OffsetVerticalGradient
         );
+        assert_eq!(prefs.size_metric, SizeMetric::OnDisk);
         assert_eq!(prefs.locale, None);
 
         Ok(())
@@ -200,6 +206,7 @@ mod tests {
             classic_treemap: true,
             classic_treemap_style: TreemapStyle::Cushion,
             labeled_treemap_style: TreemapStyle::DiagonalGradient,
+            size_metric: SizeMetric::Logical,
             locale: Some(Locale::TrTr),
             ..Default::default()
         };

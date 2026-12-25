@@ -16,12 +16,22 @@ use crossbeam::{
 };
 
 use super::batch::{BatchBuilder, ScanBatch, Slots};
-use crate::arena::{FileNode, StringId};
+use crate::arena::{FileNode, SizeMetric, StringId};
 pub use edirstat_core::{file_id::get_file_id, state::TraversalStats};
 
 /// A batch waiting this long is sent after the directory being read, full or not, so that the
 /// live tree keeps up with a slow volume.
 const FLUSH_INTERVAL: Duration = Duration::from_millis(50);
+
+/// What matters about the filesystem a directory is on (known on Linux).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Filesystem {
+    /// A directory's size tells when all of it has been read.
+    Btrfs,
+    /// A file with content may have no blocks: its length has to do.
+    Blockless,
+    Other,
+}
 
 #[derive(Clone)]
 pub struct ScanTask {
@@ -32,9 +42,8 @@ pub struct ScanTask {
     pub device_id: u64,
     /// The directory's size as its parent's listing saw it (0 when unknown).
     pub dir_size: u64,
-    /// Whether the directory is on btrfs, when known (it is once its parent was read on the
-    /// same device).
-    pub btrfs: Option<bool>,
+    /// What the directory is on, when known (it is once its parent was read on the same device).
+    pub filesystem: Option<Filesystem>,
     pub ancestors: smallvec::SmallVec<[(u64, u64); 16]>,
     /// The device/volume identifier to restrict traversal within.
     pub expected_device_id: Option<u64>,
@@ -45,6 +54,8 @@ pub struct ScanTask {
 pub struct TraversalEngine {
     num_threads: usize,
     stats: TraversalStats,
+    /// Whether scans count the space files take on disk, not their length.
+    on_disk: AtomicBool,
 }
 
 impl Default for TraversalEngine {
@@ -57,7 +68,18 @@ impl TraversalEngine {
     #[must_use]
     pub fn new(stats: TraversalStats) -> Self {
         let num_threads = thread::available_parallelism().map_or(4, std::num::NonZero::get);
-        Self { num_threads, stats }
+        Self {
+            num_threads,
+            stats,
+            on_disk: AtomicBool::new(false),
+        }
+    }
+
+    /// Which size the scans started from now on add up; logical ones until told otherwise. Both
+    /// are read and kept either way.
+    pub fn set_size_metric(&self, metric: SizeMetric) {
+        self.on_disk
+            .store(metric == SizeMetric::OnDisk, Ordering::Relaxed);
     }
 
     #[must_use]
@@ -79,6 +101,11 @@ impl TraversalEngine {
     ) -> Result<thread::JoinHandle<()>, crate::EdirstatError> {
         let num_threads = self.num_threads;
         let stats = self.stats.clone();
+        let metric = if self.on_disk.load(Ordering::Relaxed) {
+            SizeMetric::OnDisk
+        } else {
+            SizeMetric::Logical
+        };
 
         let handle = thread::spawn(move || {
             // Run MFT parser directly if target is a file named "$MFT" (case-insensitive)
@@ -88,8 +115,13 @@ impl TraversalEngine {
                 .is_some_and(|s| s.eq_ignore_ascii_case("$mft"));
 
             if is_mft_file {
-                match super::mft::try_scan_mft(&root_path, &scan_cancel.clone(), &event_tx, &stats)
-                {
+                match super::mft::try_scan_mft(
+                    &root_path,
+                    metric,
+                    &scan_cancel.clone(),
+                    &event_tx,
+                    &stats,
+                ) {
                     Ok(()) => return,
                     Err(_) => {
                         stats.reset();
@@ -101,7 +133,13 @@ impl TraversalEngine {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
                 if super::mft::is_ntfs(&root_path) {
-                    match super::mft::try_scan_mft(&root_path, &scan_cancel, &event_tx, &stats) {
+                    match super::mft::try_scan_mft(
+                        &root_path,
+                        metric,
+                        &scan_cancel,
+                        &event_tx,
+                        &stats,
+                    ) {
                         Ok(()) => {
                             // Raw scan was executed successfully, end thread execution
                             return;
@@ -145,7 +183,7 @@ impl TraversalEngine {
                 slot: 0,
                 device_id: root_file_id.0,
                 dir_size: root_metadata.as_ref().map_or(0, fs::Metadata::len),
-                btrfs: None,
+                filesystem: None,
                 ancestors: smallvec::smallvec![root_file_id],
                 expected_device_id,
                 allowed_secondary_device_id,
@@ -199,6 +237,7 @@ impl TraversalEngine {
                         in_flight_tasks: &in_flight_tasks,
                         overlay_mounts: &overlay_mounts,
                         slots: &slots,
+                        metric,
                     };
 
                     loop {
@@ -299,6 +338,7 @@ struct WorkerContext<'a> {
     in_flight_tasks: &'a AtomicUsize,
     overlay_mounts: &'a HashSet<PathBuf>,
     slots: &'a Slots,
+    metric: SizeMetric,
 }
 
 impl WorkerContext<'_> {
@@ -310,8 +350,8 @@ impl WorkerContext<'_> {
 
 /// How reading a directory ended.
 enum Read {
-    /// Every entry was listed. On btrfs, whether the directory is.
-    Listed { btrfs: Option<bool> },
+    /// Every entry was listed; what the directory is on, where that is known.
+    Listed { filesystem: Option<Filesystem> },
     /// The scan was cancelled midway.
     Cancelled,
     /// The directory could not be opened.
@@ -329,8 +369,8 @@ fn scan_directory(task: &ScanTask, ctx: &mut WorkerContext<'_>) {
     #[cfg(not(target_os = "linux"))]
     let read = read_directory(task, ctx);
 
-    let btrfs = match read {
-        Read::Listed { btrfs } => btrfs,
+    let filesystem = match read {
+        Read::Listed { filesystem } => filesystem,
         Read::Cancelled => {
             // An interrupted listing is never sent: the scan is thrown away.
             ctx.builder.discard_listing();
@@ -357,7 +397,7 @@ fn scan_directory(task: &ScanTask, ctx: &mut WorkerContext<'_>) {
                 device_id: file_id.0,
                 dir_size,
                 // Another device may be another filesystem: it is checked when read.
-                btrfs: btrfs.filter(|_| file_id.0 == task.device_id),
+                filesystem: filesystem.filter(|_| file_id.0 == task.device_id),
                 ancestors,
                 expected_device_id: task.expected_device_id,
                 allowed_secondary_device_id: task.allowed_secondary_device_id,
@@ -380,8 +420,10 @@ fn add_entry(
     child_path: impl FnOnce() -> PathBuf,
 ) {
     if !meta.is_dir {
-        ctx.builder
-            .push(name, FileNode::from_metadata(StringId(0), None, meta));
+        ctx.builder.push(
+            name,
+            FileNode::from_metadata(StringId(0), None, meta, ctx.metric),
+        );
         return;
     }
 
@@ -407,8 +449,10 @@ fn add_entry(
     }
 
     let index = ctx.builder.listing_len() as u32;
-    ctx.builder
-        .push(name, FileNode::from_metadata(StringId(0), None, meta));
+    ctx.builder.push(
+        name,
+        FileNode::from_metadata(StringId(0), None, meta, ctx.metric),
+    );
 
     // Overlay mountpoints (e.g. a running container's `…/merged`)
     // duplicate bytes already counted under the layer `diff/` dirs.
@@ -452,7 +496,7 @@ fn read_directory(task: &ScanTask, ctx: &mut WorkerContext<'_>) -> Read {
         };
         add_entry(task, ctx, &meta.name, &meta, || entry.path());
     }
-    Read::Listed { btrfs: None }
+    Read::Listed { filesystem: None }
 }
 
 /// Reads directories with `getdents64` and `statx` (relative to the directory), as the standard
@@ -465,6 +509,7 @@ mod linux {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt as _, sync::atomic::Ordering};
 
     use compact_str::CompactString;
+    use edirstat_core::fs_utils::may_lack_blocks;
     use rustix::{
         fs::{
             AtFlags, CWD, FileType, Mode, OFlags, RawDir, StatxFlags, fstatfs, makedev, openat,
@@ -473,7 +518,7 @@ mod linux {
         io::Errno,
     };
 
-    use super::{Read, ScanTask, WorkerContext, add_entry};
+    use super::{Filesystem, Read, ScanTask, WorkerContext, add_entry};
     use crate::arena::EntryMetadata;
 
     const BTRFS_SUPER_MAGIC: u32 = 0x9123_683e;
@@ -506,7 +551,11 @@ mod linux {
 
     /// The entry's metadata, as `EntryMetadata::from_dir_entry` makes it, but for its name,
     /// which the caller keeps.
-    fn metadata(kind: FileType, stat: &Result<rustix::fs::Statx, Errno>) -> Option<EntryMetadata> {
+    fn metadata(
+        kind: FileType,
+        stat: &Result<rustix::fs::Statx, Errno>,
+        filesystem: Filesystem,
+    ) -> Option<EntryMetadata> {
         let name = CompactString::default();
         match stat {
             Ok(stat) => {
@@ -529,6 +578,11 @@ mod linux {
                             | FileType::CharacterDevice
                     ),
                     len: stat.stx_size,
+                    on_disk: if stat.stx_blocks == 0 && filesystem == Filesystem::Blockless {
+                        stat.stx_size
+                    } else {
+                        stat.stx_blocks * 512
+                    },
                     modified_timestamp: seconds(stat.stx_mtime.tv_sec),
                     created_timestamp: created,
                     file_id: (
@@ -545,6 +599,7 @@ mod linux {
                 is_dataless: false,
                 is_special: false,
                 len: 0,
+                on_disk: 0,
                 modified_timestamp: 0,
                 created_timestamp: 0,
                 file_id: (0, 0),
@@ -570,19 +625,21 @@ mod linux {
         };
         ctx.builder.add_dirs(1);
 
-        let btrfs = task.btrfs.or_else(|| {
-            fstatfs(&fd)
-                .ok()
-                .map(|fs| fs.f_type as u32 == BTRFS_SUPER_MAGIC)
+        let filesystem = task.filesystem.or_else(|| {
+            fstatfs(&fd).ok().map(|fs| match fs.f_type as u32 {
+                BTRFS_SUPER_MAGIC => Filesystem::Btrfs,
+                other if may_lack_blocks(other) => Filesystem::Blockless,
+                _ => Filesystem::Other,
+            })
         });
         // The names' length a btrfs directory of this size holds.
-        let expected = btrfs.unwrap_or(false).then_some(task.dir_size);
+        let expected = (filesystem == Some(Filesystem::Btrfs)).then_some(task.dir_size);
         if expected == Some(0) {
-            return Read::Listed { btrfs };
+            return Read::Listed { filesystem };
         }
 
         let mut buffer = std::mem::take(&mut ctx.dirents);
-        let read = list(task, ctx, &fd, &mut buffer, btrfs, expected);
+        let read = list(task, ctx, &fd, &mut buffer, filesystem, expected);
         ctx.dirents = buffer;
         read
     }
@@ -593,9 +650,10 @@ mod linux {
         ctx: &mut WorkerContext<'_>,
         fd: &rustix::fd::OwnedFd,
         buffer: &mut [std::mem::MaybeUninit<u8>],
-        btrfs: Option<bool>,
+        filesystem: Option<Filesystem>,
         expected: Option<u64>,
     ) -> Read {
+        let known = filesystem.unwrap_or(Filesystem::Other);
         let mut entries = RawDir::new(fd, buffer);
         let mut name_bytes = 0u64;
         let mut seen = 0usize;
@@ -616,7 +674,7 @@ mod linux {
                 AtFlags::SYMLINK_NOFOLLOW,
                 StatxFlags::BASIC_STATS | StatxFlags::BTIME,
             );
-            if let Some(meta) = metadata(entry.file_type(), &stat) {
+            if let Some(meta) = metadata(entry.file_type(), &stat, known) {
                 // Borrowed unless the name is not UTF-8, as `to_string_lossy` gives it.
                 let text = String::from_utf8_lossy(name);
                 add_entry(task, ctx, &text, &meta, || {
@@ -627,7 +685,7 @@ mod linux {
                 break;
             }
         }
-        Read::Listed { btrfs }
+        Read::Listed { filesystem }
     }
 }
 
@@ -817,6 +875,49 @@ mod tests {
         Ok(())
     }
 
+    /// A sparse file counts with the space it takes, or with its length, as chosen; the other
+    /// size is there too.
+    #[test]
+    #[cfg(unix)]
+    fn a_sparse_file_has_both_sizes() -> Result<(), crate::EdirstatError> {
+        use std::os::unix::fs::MetadataExt as _;
+
+        let dir = std::env::current_dir()?.join("target").join("test_sparse");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join("disk.img");
+        let length = 1 << 30;
+        let mut file = std::fs::File::create(&path)?;
+        std::io::Write::write_all(&mut file, &[1; 10_000])?;
+        file.set_len(length)?;
+        file.sync_all()?;
+        let on_disk = path.metadata()?.blocks() * 512;
+        if on_disk == 0 || on_disk == length {
+            return Ok(()); // a filesystem without sparse files, or that doesn't tell
+        }
+
+        for (metric, size) in [(SizeMetric::OnDisk, on_disk), (SizeMetric::Logical, length)] {
+            let state = Arc::new(SharedState::new());
+            let engine = TraversalEngine::new(state.scan_stats.clone());
+            engine.set_size_metric(metric);
+            let (tx, rx) = crossbeam::channel::unbounded();
+            let scan = engine.start_traversal(dir.clone(), false, state.scan_cancel.clone(), tx)?;
+            Coordinator::new(rx, state.clone()).run_coordinator_loop(&dir.to_string_lossy());
+            let _ = scan.join();
+
+            let snapshot = state.current_snapshot.load();
+            assert_eq!(crate::arena::size_metric(&snapshot.nodes), metric);
+            assert_eq!(snapshot.nodes[0].size, size);
+            let node = snapshot.nodes[1];
+            assert_eq!(node.size_by(SizeMetric::OnDisk), on_disk);
+            assert_eq!(node.size_by(SizeMetric::Logical), length);
+            let bytes = state.scan_stats.bytes_scanned.load(Ordering::SeqCst);
+            assert_eq!(bytes, size);
+        }
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
+    }
+
     #[test]
     #[cfg(unix)]
     fn test_traversal_permission_denied() -> Result<(), crate::EdirstatError> {
@@ -958,7 +1059,7 @@ mod tests {
         let root = &snapshot.nodes[0];
         assert!(root.is_directory());
         assert_eq!(root.size, 0);
-        assert_eq!(root.file_count, 0);
+        assert_eq!(root.file_count(), 0);
         assert!(shared_state.extension_stats.load().is_empty());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
@@ -1076,13 +1177,13 @@ mod tests {
         let snapshot = shared_state.current_snapshot.load();
         assert_eq!(snapshot.nodes.len(), 6);
         // file_count counts files recursively, directories excluded
-        assert_eq!(snapshot.nodes[0].file_count, 3);
+        assert_eq!(snapshot.nodes[0].file_count(), 3);
         assert_eq!(
-            node_index(&snapshot, "sub").map(|i| snapshot.nodes[i].file_count),
+            node_index(&snapshot, "sub").map(|i| snapshot.nodes[i].file_count()),
             Some(2)
         );
         assert_eq!(
-            node_index(&snapshot, "deep").map(|i| snapshot.nodes[i].file_count),
+            node_index(&snapshot, "deep").map(|i| snapshot.nodes[i].file_count()),
             Some(1)
         );
         // dir_counts counts subdirectories recursively
@@ -1380,7 +1481,7 @@ mod tests {
 
         let snapshot = shared_state.current_snapshot.load();
         let (odd_files, odd_bytes) = if not_utf8 { (1, 3) } else { (0, 0) };
-        assert_eq!(snapshot.nodes[0].file_count, 3002 + odd_files);
+        assert_eq!(snapshot.nodes[0].file_count(), 3002 + odd_files);
         assert_eq!(snapshot.nodes[0].size, 3000 + 2 + 4 + odd_bytes);
         assert!(node_index(&snapshot, "ünïcødé-名前.txt").is_some());
         assert!(!not_utf8 || node_index(&snapshot, "latin1-\u{fffd}t\u{fffd}.txt").is_some());
@@ -1509,7 +1610,7 @@ mod tests {
         assert_eq!(stats.dirs_scanned.load(Ordering::SeqCst), 65); // root + 64 nested dirs
 
         let snapshot = shared_state.current_snapshot.load();
-        assert_eq!(snapshot.nodes[0].file_count, 1);
+        assert_eq!(snapshot.nodes[0].file_count(), 1);
         assert_eq!(snapshot.nodes[0].size, 25);
         assert_eq!(snapshot.dir_counts[0], 64);
 
@@ -1538,6 +1639,7 @@ mod tests {
         for iteration in 0..25 {
             let shared_state = Arc::new(SharedState::new());
             let engine = TraversalEngine {
+                on_disk: AtomicBool::new(false),
                 num_threads: 32,
                 stats: shared_state.scan_stats.clone(),
             };
@@ -1566,7 +1668,7 @@ mod tests {
             let snapshot = shared_state.current_snapshot.load();
             assert_eq!(snapshot.nodes.len(), 66, "iteration {iteration}");
             assert_eq!(snapshot.nodes[0].size, 25, "iteration {iteration}");
-            assert_eq!(snapshot.nodes[0].file_count, 1, "iteration {iteration}");
+            assert_eq!(snapshot.nodes[0].file_count(), 1, "iteration {iteration}");
             assert_eq!(snapshot.dir_counts[0], 64, "iteration {iteration}");
         }
 
@@ -1595,6 +1697,7 @@ mod tests {
         for iteration in 0..10 {
             let shared_state = Arc::new(SharedState::new());
             let engine = TraversalEngine {
+                on_disk: AtomicBool::new(false),
                 num_threads: 32,
                 stats: shared_state.scan_stats.clone(),
             };
@@ -1623,7 +1726,7 @@ mod tests {
             );
             let snapshot = shared_state.current_snapshot.load();
             assert_eq!(snapshot.nodes[0].size, 32 * 7, "iteration {iteration}");
-            assert_eq!(snapshot.nodes[0].file_count, 32, "iteration {iteration}");
+            assert_eq!(snapshot.nodes[0].file_count(), 32, "iteration {iteration}");
             assert_eq!(snapshot.dir_counts[0], 288, "iteration {iteration}");
         }
 

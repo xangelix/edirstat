@@ -38,6 +38,13 @@ pub const EXT_DOCKER_INVENTORY: u32 = u32::from_le_bytes(*b"DKR0");
 /// Current payload version for [`EXT_DOCKER_INVENTORY`].
 pub const EXT_DOCKER_INVENTORY_VERSION: u32 = 1;
 
+/// The space each file takes on disk (see `crate::snapshot`); the sizes beside the nodes are
+/// logical ones, as they always were.
+pub const EXT_SIZE_ON_DISK: u32 = u32::from_le_bytes(*b"DISK");
+
+/// Current payload version for [`EXT_SIZE_ON_DISK`].
+pub const EXT_SIZE_ON_DISK_VERSION: u32 = 1;
+
 const EXTENSION_DIR_MAGIC: [u8; 4] = *b"EDSX";
 const DIR_HEADER_SIZE: usize = 12;
 /// id(4) + version(4) + offset(8) + length(8).
@@ -75,6 +82,12 @@ impl ExtensionStore {
             version,
             payload,
         });
+    }
+
+    /// Take an extension out.
+    pub fn remove(&mut self, id: u32) -> Option<ExtensionEntry> {
+        let index = self.entries.iter().rposition(|e| e.id == id)?;
+        Some(self.entries.remove(index))
     }
 
     #[must_use]
