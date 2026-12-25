@@ -51,6 +51,8 @@ pub enum AppCommand {
     ShowDockerDeleteResourceModal(Vec<crate::gui::docker::DockerDeleteTarget>),
     BackgroundOpCompleted(BackgroundOpResult),
     ZoomTreemap(u32),
+    /// Scan this folder on its own, in place of what is shown.
+    ScanFolder(std::path::PathBuf),
     /// Select `node` in the primary explorer table, expand its ancestor
     /// chain, and scroll it into view — without switching the active
     /// visualization (dispatched by the cleanup tab's click-to-jump

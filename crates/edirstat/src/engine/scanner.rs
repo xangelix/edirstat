@@ -67,6 +67,10 @@ impl ScanController for EngineScanController {
         }
     }
 
+    fn set_size_metric(&self, metric: edirstat_core::arena::SizeMetric) {
+        self.traversal_engine.set_size_metric(metric);
+    }
+
     fn num_threads(&self) -> usize {
         self.traversal_engine.num_threads()
     }

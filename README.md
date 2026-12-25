@@ -60,6 +60,7 @@ Purchasing precompiled packages directly funds the engineering efforts required 
 
 - ⚡ **Work-Stealing Multi-threading:** Powered by a lock-free task injector queue that keeps all CPU cores saturated during scanning-- inspired by `ripgrep`.
 - 🪟 **NTFS MFT Scanner (Windows & Linux):** Accesses raw NTFS volumes to parse the Master File Table directly, bypassing OS filesystem bottlenecks for near-instantaneous drive indexing (requires administrative/root privileges). Exported `$MFT` files can also be parsed offline on any platform.
+- 💽 **Size on Disk or Logical Size:** Counts the space files really take, so a 512 GiB virtual disk with 20 MiB in it counts as 20 MiB, and a file that is only in the cloud as nothing (except in NTFS MFT scans, which cannot tell and count it whole). Switch to logical sizes, the lengths of the files, in the **View** menu at any time, without another scan.
 - 👥 **7-Stage Deduplication Engine:** Safely identifies byte-for-byte identical files using cryptographically secure BLAKE3 hashing. It is hardlink-aware to protect shared filesystem links and automatically filters out dataless cloud placeholders, special devices, and restricted entries.
 - 🌍 **Full Localization:** Community-translated interface in 20 languages (English, Arabic, Bengali, Chinese (Simplified), Chinese (Traditional), Dutch, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese (Brazil), Portuguese (Portugal), Russian, Spanish, Turkish, Ukrainian, and Vietnamese) with automatic system language detection and dedicated Google Noto font subsets.
 - 🎨 **Theme System:** System (auto-detected), Dark, Light, and High Contrast themes.
@@ -155,6 +156,7 @@ edirstat /path -x                            # Restrict the scan to the same fil
    Switch to the **👥 Deduplicator** tab to search for duplicate files on your scanned filesystem. Custom selection helpers allow you to automatically select duplicates while preserving the oldest, newest, or shortest-path file. Easily replace duplicate files with hardlinks or softlinks to reclaim disk space.
 6. **Context Actions:**
    Right-click any item in the left-hand explorer or treemap to open a context menu:
+   - **Scan This Folder:** Scans the selected folder on its own, in place of the current scan.
    - **Focus in Treemap:** Zooms the treemap visualization into the selected directory.
    - **Open in File Manager:** Launches your operating system's default file browser (Explorer, Finder, or Files) and reveals/selects the highlighted item.
    - **Open Terminal Here:** Launches your preferred terminal emulator navigated directly to the selected directory.
@@ -163,7 +165,7 @@ edirstat /path -x                            # Restrict the scan to the same fil
    - **Move to Trash:** Sends the selected items to your system's Recycle Bin / Trash.
    - **Delete (Permanent):** Opens a safety dialog to permanently delete the target path from your disk.
 7. **Personalize the View:**
-   The **View** menu offers theme selection (System, Dark, Light, High Contrast), interface language (20 languages with automatic system detection), a configurable timestamp **Time Format**, and treemap border toggles. View preferences are saved automatically between sessions.
+   The **View** menu offers theme selection (System, Dark, Light, High Contrast), interface language (20 languages with automatic system detection), a configurable timestamp **Time Format**, **Sizes** (on disk, or logical), and treemap border toggles. View preferences are saved automatically between sessions.
 8. **Keyboard Shortcuts:**
    Quickly navigate, inspect, and manage files using native keyboard shortcuts (see the [complete table](#keyboard-shortcuts) below).
 
@@ -205,12 +207,12 @@ If you need to analyze a server or remote environment:
 Give `--to` a name that ends in `.csv`, and you get a list instead of a snapshot, with a row for every file and folder:
 
 ```csv
-type,path,size,files,modified,created
-directory,"/data/photos",7340032,2,2026-12-20 18:15:02,2026-12-01 09:30:00
-file,"/data/photos/beach.jpg",5242880,,2026-08-14 16:02:11,2026-12-01 09:30:00
+type,path,size,size_on_disk,files,modified,created
+directory,"/data/photos",7337165,7340032,2,2026-12-20 18:15:02,2026-12-01 09:30:00
+file,"/data/photos/beach.jpg",5240013,5242880,,2026-08-14 16:02:11,2026-12-01 09:30:00
 ```
 
-`type` is `file`, `directory`, `link` or `special`; `size` is in bytes, a folder's with everything in it; `files` counts the files in a folder, at any depth; and the times are in UTC, empty when unknown. As in the app, a folder has the newest times of anything in it.
+`type` is `file`, `directory`, `link` or `special`; `size` is the length in bytes and `size_on_disk` the space it takes, a folder's with everything in it; `files` counts the files in a folder, at any depth; and the times are in UTC, empty when unknown. As in the app, a folder has the newest times of anything in it.
 
 For DuckDB, pandas, Spark and the like, a name that ends in `.parquet` gets the same rows as [Parquet](https://parquet.apache.org), smaller and with typed columns. That is an optional feature, so build it in first:
 
@@ -254,6 +256,7 @@ To conserve memory and avoid pointer-chasing latency, the directory tree is flat
 
 - **Index-Based References:** Individual `FileNode` blocks reference parent, child, and sibling nodes using raw `u32` indices rather than heap-allocated pointers (`Box` or `Rc`).
 - **Plain Old Data (POD):** The `FileNode` struct is annotated with `bytemuck::Pod` and `bytemuck::Zeroable`, strictly aligned to 8-byte boundaries.
+- **Two Sizes in the Space of One:** A node takes 40 bytes. A file has no use for a folder's file count, so its second size (on disk or logical) is kept there; folders are added up again when you switch.
 - **Compact String Pool:** Directory and file names are deduplicated and stored in a contiguous byte sequence (`StringPool`). Nodes reference these names via a lightweight `StringId` wrapper.
 
 ### 4. Zstd-Compressed Snapshot Persistence (`crates/edirstat-core/src/snapshot.rs`)
@@ -279,6 +282,7 @@ The current (v3) `.edst` snapshot layout stores the arena as compact columnar da
 
 - **Zstd Compression:** Minimizes the disk storage footprint of snapshot files while maintaining high read/write speeds; the container is detected and unwrapped transparently on load. `--no-compression` writes a raw `.edst` without the wrapper.
 - **Columnar Varint Encoding:** Nodes are serialized field-by-field as LEB128 varint columns with zigzag delta-compressed timestamps. The control bytes bit-pack dataless cloud flags (`FLAG_DATALESS`) and special file flags (`FLAG_SPECIAL`) in addition to directory and symlink states, making snapshots significantly smaller and richer to decode than the legacy flat-binary (v2) layout, which remains readable for backward compatibility.
+- **Size on Disk:** The size column has the logical sizes, which earlier versions read as well. The sizes on disk follow in an extension, where a file that takes just the 4 KiB blocks its length needs costs one byte before compression.
 - **Cross-Platform Little-Endian:** All multi-byte fields are serialized little-endian, keeping snapshots portable across little-endian platforms.
 
 ### 5. Multi-Stage Deduplication Engine (`crates/edirstat-gui/src/stats/deduplicator.rs`)

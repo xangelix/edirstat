@@ -63,6 +63,11 @@ pub trait ScanController: Send + Sync {
     /// snapshot into the shared state given at construction.
     fn start_scan(&self, path: PathBuf, same_filesystem: bool);
 
+    /// Which size the scans started from now on add up.
+    fn set_size_metric(&self, metric: arena::SizeMetric) {
+        let _ = metric;
+    }
+
     /// Number of worker threads a scan will use (displayed in the UI).
     fn num_threads(&self) -> usize;
 

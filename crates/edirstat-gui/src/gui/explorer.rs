@@ -183,7 +183,7 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
             ),
             3 => {
                 if node.is_directory() {
-                    let files_count = node.file_count;
+                    let files_count = node.file_count();
                     let subdirs_count = *self.snapshot.dir_counts.get(row_index).unwrap_or(&0);
                     std::borrow::Cow::Owned(format!("{}", files_count + subdirs_count))
                 } else {
@@ -192,7 +192,7 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
             }
             4 => {
                 if node.is_directory() {
-                    std::borrow::Cow::Owned(format!("{}", node.file_count))
+                    std::borrow::Cow::Owned(format!("{}", node.file_count()))
                 } else {
                     std::borrow::Cow::Borrowed("-")
                 }
@@ -375,7 +375,7 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
                 3 => {
                     // Items count
                     if node.is_directory() {
-                        let files_count = node.file_count;
+                        let files_count = node.file_count();
                         let subdirs_count = *self.snapshot.dir_counts.get(row_index).unwrap_or(&0);
                         format!("{}", files_count + subdirs_count)
                     } else {
@@ -385,7 +385,7 @@ impl egui_table_kit::operations::TableProvider for TableProviderWrapper<'_> {
                 4 => {
                     // Files count
                     if node.is_directory() {
-                        format!("{}", node.file_count)
+                        format!("{}", node.file_count())
                     } else {
                         "-".to_string()
                     }
@@ -1397,7 +1397,7 @@ impl GuiApp {
                     let whole = snapshot.nodes[0].size;
                     details_size(ui, node.size, whole);
 
-                    let files_count = if is_dir { node.file_count } else { 0 };
+                    let files_count = if is_dir { node.file_count() } else { 0 };
                     let subdirs_count = if is_dir {
                         *snapshot.dir_counts.get(node_idx as usize).unwrap_or(&0)
                     } else {
@@ -1425,6 +1425,14 @@ impl GuiApp {
                     // A plain folder's icon says what it is
                     if !is_dir || node.has_no_permission() || is_sym {
                         field(ui, &t!("explorer-grid-type"), &type_str);
+                    }
+                    if let Some(other) = node.other_size() {
+                        let name = match node.size_metric() {
+                            crate::arena::SizeMetric::OnDisk => t!("size-logical"),
+                            crate::arena::SizeMetric::Logical => t!("size-on-disk"),
+                        };
+                        let size = prettier_bytes::ByteFormatter::new().format(other);
+                        field(ui, &name, &size.to_string());
                     }
                     if is_dir {
                         for (name, count) in [
@@ -1852,12 +1860,12 @@ pub fn compare_nodes_by_column(
         3 => {
             // Sort by Items (Files + Subdirectories)
             let items_a = if node_a.is_directory() {
-                node_a.file_count + *snapshot.dir_counts.get(a).unwrap_or(&0)
+                node_a.file_count() + *snapshot.dir_counts.get(a).unwrap_or(&0)
             } else {
                 0
             };
             let items_b = if node_b.is_directory() {
-                node_b.file_count + *snapshot.dir_counts.get(b).unwrap_or(&0)
+                node_b.file_count() + *snapshot.dir_counts.get(b).unwrap_or(&0)
             } else {
                 0
             };
@@ -1866,12 +1874,12 @@ pub fn compare_nodes_by_column(
         4 => {
             // Sort by Files count
             let files_a = if node_a.is_directory() {
-                node_a.file_count
+                node_a.file_count()
             } else {
                 0
             };
             let files_b = if node_b.is_directory() {
-                node_b.file_count
+                node_b.file_count()
             } else {
                 0
             };
@@ -1924,10 +1932,10 @@ mod tests {
 
         let mut alpha = FileNode::new(alpha_id, Some(0), true, false, 1000, 10);
         alpha.size = 100;
-        alpha.file_count = 5;
+        alpha.set_file_count(5);
         let mut beta = FileNode::new(beta_id, Some(0), true, false, 500, 20);
         beta.size = 200;
-        beta.file_count = 3;
+        beta.set_file_count(3);
         let mut gamma = FileNode::new(gamma_id, Some(0), false, false, 2000, 30);
         gamma.size = 300;
 

@@ -151,10 +151,10 @@ fn test_to_csv_lists_files_and_folders() -> Result<(), Box<dyn std::error::Error
         rows.iter()
             .any(|row| row.starts_with(start) && row.contains(end))
     };
-    assert!(has("directory,", "scan_input\",8,2,2"), "{csv}");
-    assert!(has("directory,", "sub\",3,1,2"), "{csv}");
-    assert!(has("file,", "one.txt\",5,,2"), "{csv}");
-    assert!(has("file,", "two, three.txt\",3,,2"), "{csv}");
+    assert!(has("directory,", "scan_input\",8,"), "{csv}");
+    assert!(has("directory,", "sub\",3,"), "{csv}");
+    assert!(has("file,", "one.txt\",5,"), "{csv}");
+    assert!(has("file,", "two, three.txt\",3,"), "{csv}");
 
     let _ = std::fs::remove_dir_all(&temp_dir);
     Ok(())

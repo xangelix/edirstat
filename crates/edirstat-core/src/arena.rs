@@ -26,7 +26,7 @@ pub struct FileNode {
     /// Arena index of the next sibling. `u32::MAX` if last sibling.
     pub next_sibling: u32,
 
-    /// Cumulative size in bytes on disk.
+    /// Bytes, as [`Self::size_metric`] counts them; a folder's with everything in it.
     pub size: u64,
 
     /// Last modified timestamp (seconds since Unix Epoch; 0 = unknown)
@@ -35,14 +35,26 @@ pub struct FileNode {
     /// Creation timestamp (seconds since Unix Epoch; 0 = unknown)
     pub created_timestamp: u32,
 
-    /// Total number of files nested under this node (if directory).
-    pub file_count: u32,
+    /// A directory's number of files, at any depth. A file has none, so there these are the low
+    /// bits of its other size (see [`Self::other_size`]).
+    count_or_other: u32,
 
     /// Flags indicating node properties (bit 0: `is_directory`, bit 1: `is_symlink`).
     pub flags: u8,
 
-    /// Explicit padding bytes to ensure no uninitialized memory and strict 8-byte alignment.
-    _padding: [u8; 3],
+    /// The high bits of a file's other size.
+    other_high: [u8; 3],
+}
+
+/// Which size of a file counts.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum SizeMetric {
+    /// The space it takes: less than its length when it is sparse or compressed, or only in the
+    /// cloud; a little more for most others, as space is given out in blocks.
+    #[default]
+    OnDisk,
+    /// Its length.
+    Logical,
 }
 
 impl FileNode {
@@ -51,6 +63,8 @@ impl FileNode {
     pub const FLAG_NO_PERMISSION: u8 = 1 << 2;
     pub const FLAG_DATALESS: u8 = 1 << 5;
     pub const FLAG_SPECIAL: u8 = 1 << 6;
+    /// `size` is the space taken on disk, not the length.
+    const FLAG_ON_DISK: u8 = 1 << 7;
 
     #[must_use]
     #[inline]
@@ -77,9 +91,105 @@ impl FileNode {
             size: 0,
             modified_timestamp,
             created_timestamp,
-            file_count: 0,
+            count_or_other: 0,
             flags,
-            _padding: [0; 3],
+            other_high: [0; 3],
+        }
+    }
+
+    /// A directory's number of files, at any depth; 0 for a file.
+    #[must_use]
+    #[inline]
+    pub const fn file_count(&self) -> u32 {
+        if self.is_directory() {
+            self.count_or_other
+        } else {
+            0
+        }
+    }
+
+    /// Sets a directory's number of files. A file has no place for one.
+    #[inline]
+    pub const fn set_file_count(&mut self, files: u32) {
+        if self.is_directory() {
+            self.count_or_other = files;
+        }
+    }
+
+    /// Which size [`Self::size`] is.
+    #[must_use]
+    #[inline]
+    pub const fn size_metric(&self) -> SizeMetric {
+        if self.flags & Self::FLAG_ON_DISK == 0 {
+            SizeMetric::Logical
+        } else {
+            SizeMetric::OnDisk
+        }
+    }
+
+    /// A folder counts what is in it as that is counted.
+    #[inline]
+    pub const fn take_size_metric(&mut self, metric: SizeMetric) {
+        if matches!(metric, SizeMetric::OnDisk) {
+            self.flags |= Self::FLAG_ON_DISK;
+        }
+    }
+
+    const fn set_size_metric_flag(&mut self, metric: SizeMetric) {
+        match metric {
+            SizeMetric::OnDisk => self.flags |= Self::FLAG_ON_DISK,
+            SizeMetric::Logical => self.flags &= !Self::FLAG_ON_DISK,
+        }
+    }
+
+    /// Sets a file's size, as `metric` counts it, and keeps the other one.
+    ///
+    /// The other size has 56 bits: one of 64 PiB or more is kept as a little less than that.
+    #[inline]
+    pub const fn set_sizes(&mut self, logical: u64, on_disk: u64, metric: SizeMetric) {
+        const MAX: u64 = (1 << 56) - 1;
+        self.set_size_metric_flag(metric);
+        let (size, other) = match metric {
+            SizeMetric::OnDisk => (on_disk, logical),
+            SizeMetric::Logical => (logical, on_disk),
+        };
+        self.size = size;
+        // One more than the size, as 0 says that there is no other
+        let other = if other == size {
+            0
+        } else if other < MAX {
+            other + 1
+        } else {
+            MAX
+        };
+        self.count_or_other = other as u32;
+        self.other_high = [
+            (other >> 32) as u8,
+            (other >> 40) as u8,
+            (other >> 48) as u8,
+        ];
+    }
+
+    /// A file's size as the other [`SizeMetric`] counts it, unless it is the same or unknown.
+    #[must_use]
+    #[inline]
+    pub const fn other_size(&self) -> Option<u64> {
+        if self.is_directory() {
+            return None;
+        }
+        let [low, middle, high] = self.other_high;
+        let high = (high as u64) << 16 | (middle as u64) << 8 | low as u64;
+        (high << 32 | self.count_or_other as u64).checked_sub(1)
+    }
+
+    /// A file's size as `metric` counts it.
+    #[must_use]
+    #[inline]
+    pub fn size_by(&self, metric: SizeMetric) -> u64 {
+        if self.size_metric() as u8 == metric as u8 {
+            self.size
+        } else {
+            self.other_size().unwrap_or(self.size)
         }
     }
 
@@ -147,7 +257,8 @@ impl FileNode {
     /// go through all nodes, and count files.
     pub const fn retire(&mut self) {
         self.size = 0;
-        self.file_count = 0;
+        self.count_or_other = 0;
+        self.other_high = [0; 3];
         self.first_child = NO_INDEX;
         self.next_sibling = NO_INDEX;
         self.flags = Self::FLAG_DIRECTORY;
@@ -155,7 +266,12 @@ impl FileNode {
 
     #[must_use]
     #[inline]
-    pub fn from_metadata(name_id: StringId, parent: Option<u32>, meta: &EntryMetadata) -> Self {
+    pub fn from_metadata(
+        name_id: StringId,
+        parent: Option<u32>,
+        meta: &EntryMetadata,
+        metric: SizeMetric,
+    ) -> Self {
         let mut node = Self::new(
             name_id,
             parent,
@@ -174,7 +290,7 @@ impl FileNode {
             node.flags |= Self::FLAG_SPECIAL;
         }
         if !meta.is_dir {
-            node.size = meta.len;
+            node.set_sizes(meta.len, meta.on_disk, metric);
         }
         node
     }
@@ -459,6 +575,52 @@ impl FileArenaSnapshot {
     }
 }
 
+/// Makes every size what `metric` says, and adds the folders up again. Nodes come after their
+/// folder. Where only one size is known, as in snapshots of earlier versions, it stays.
+pub fn set_size_metric(nodes: &mut [FileNode], metric: SizeMetric) {
+    if size_metric(nodes) == metric {
+        return;
+    }
+    if nodes.iter().all(|node| node.other_size().is_none()) {
+        for node in nodes {
+            node.set_size_metric_flag(metric);
+        }
+        return;
+    }
+    for node in nodes.iter_mut() {
+        if node.is_directory() {
+            node.set_size_metric_flag(metric);
+        } else if node.size_metric() != metric {
+            let logical = node.size_by(SizeMetric::Logical);
+            let on_disk = node.size_by(SizeMetric::OnDisk);
+            node.set_sizes(logical, on_disk, metric);
+        }
+    }
+    add_up(nodes);
+}
+
+/// Adds the sizes of files up to the folders they are in.
+fn add_up(nodes: &mut [FileNode]) {
+    for node in nodes.iter_mut().filter(|node| node.is_directory()) {
+        node.size = 0;
+    }
+    for idx in (1..nodes.len()).rev() {
+        let (size, parent) = (nodes[idx].size, nodes[idx].parent as usize);
+        if parent < idx {
+            let folder = &mut nodes[parent];
+            folder.size = folder.size.saturating_add(size);
+        }
+    }
+}
+
+/// Which size a tree's nodes have.
+#[must_use]
+pub fn size_metric(nodes: &[FileNode]) -> SizeMetric {
+    nodes
+        .first()
+        .map_or(SizeMetric::Logical, FileNode::size_metric)
+}
+
 /// Walk the tree top-down from the true root (node 0).
 ///
 /// An in-place rescan leaves orphaned nodes resident in the arena
@@ -539,7 +701,10 @@ pub struct EntryMetadata {
     pub is_symlink: bool,
     pub is_dataless: bool,
     pub is_special: bool,
+    /// Its length.
     pub len: u64,
+    /// The space it takes on disk.
+    pub on_disk: u64,
     pub modified_timestamp: u32,
     pub created_timestamp: u32,
     pub file_id: (u64, u64),
@@ -567,6 +732,11 @@ impl EntryMetadata {
                 let is_special = false;
 
                 let len = metadata.len();
+                let on_disk = if is_dir {
+                    0
+                } else {
+                    crate::fs_utils::size_on_disk(&metadata, || entry.path())
+                };
 
                 let modified_timestamp = metadata
                     .modified()
@@ -584,6 +754,7 @@ impl EntryMetadata {
                     is_dataless,
                     is_special,
                     len,
+                    on_disk,
                     modified_timestamp,
                     created_timestamp,
                     file_id,
@@ -603,6 +774,7 @@ impl EntryMetadata {
                     is_dataless: false,
                     is_special: false,
                     len: 0,
+                    on_disk: 0,
                     modified_timestamp: 0,
                     created_timestamp: 0,
                     file_id: (0, 0),
@@ -859,12 +1031,13 @@ mod tests {
             is_dataless: false,
             is_special: false,
             len: 12345,
+            on_disk: 16384,
             modified_timestamp: 10,
             created_timestamp: 20,
             file_id: (1, 2),
             no_permission: false,
         };
-        let node = FileNode::from_metadata(StringId(5), Some(3), &meta);
+        let node = FileNode::from_metadata(StringId(5), Some(3), &meta, SizeMetric::Logical);
         assert_eq!(node.name_id, StringId(5));
         assert_eq!(node.parent, 3);
         assert!(!node.is_directory());
@@ -927,6 +1100,60 @@ mod tests {
         assert_eq!(clean_unc_path(r"\\?\unc\server\share"), r"\\server\share");
         assert_eq!(clean_unc_path("/home/tux/test"), "/home/tux/test");
         assert_eq!(clean_unc_path(r"\\server\share"), r"\\server\share");
+    }
+
+    #[test]
+    fn a_file_has_both_sizes_in_the_space_of_one() {
+        assert_eq!(std::mem::size_of::<FileNode>(), 40);
+        for metric in [SizeMetric::Logical, SizeMetric::OnDisk] {
+            for (logical, on_disk) in [(5, 4096), (512 << 30, 0), (7, 7), (0, 0), (0, 4096)] {
+                let mut node = FileNode::new(StringId(0), None, false, true, 0, 0);
+                node.set_sizes(logical, on_disk, metric);
+                assert_eq!(node.size_metric(), metric);
+                assert_eq!(node.size, node.size_by(metric));
+                assert_eq!(node.size_by(SizeMetric::Logical), logical);
+                assert_eq!(node.size_by(SizeMetric::OnDisk), on_disk);
+                assert_eq!(node.other_size().is_some(), logical != on_disk);
+                assert!(node.is_symlink());
+                assert_eq!(node.file_count(), 0);
+            }
+        }
+        let mut huge = FileNode::new(StringId(0), None, false, false, 0, 0);
+        huge.set_sizes(u64::MAX, 4096, SizeMetric::OnDisk);
+        assert_eq!(huge.size_by(SizeMetric::Logical), (1 << 56) - 2);
+    }
+
+    #[test]
+    fn a_tree_can_be_measured_either_way() {
+        let node = |parent, is_dir| FileNode::new(StringId(0), parent, is_dir, false, 0, 0);
+        let mut nodes = vec![
+            node(None, true),
+            node(Some(0), true),
+            node(Some(1), false),
+            node(Some(0), false),
+        ];
+        nodes[2].set_sizes(512 << 30, 8192, SizeMetric::Logical);
+        nodes[3].set_sizes(10, 4096, SizeMetric::Logical);
+        nodes[0].set_file_count(2);
+        let sizes = |nodes: &[FileNode]| nodes.iter().map(|node| node.size).collect::<Vec<_>>();
+
+        set_size_metric(&mut nodes, SizeMetric::OnDisk);
+        assert_eq!(size_metric(&nodes), SizeMetric::OnDisk);
+        assert_eq!(sizes(&nodes), [12288, 8192, 8192, 4096]);
+        set_size_metric(&mut nodes, SizeMetric::Logical);
+        let half = 512 << 30;
+        assert_eq!(sizes(&nodes), [half + 10, half, half, 10]);
+        assert_eq!(nodes[0].file_count(), 2);
+        assert!(nodes[1].is_directory());
+
+        // Only one size known: it stays, also where a folder has more than its files say
+        let mut old = vec![node(None, true), node(Some(0), false)];
+        (old[0].size, old[1].size) = (50, 10);
+        set_size_metric(&mut old, SizeMetric::OnDisk);
+        assert_eq!(
+            (size_metric(&old), sizes(&old)),
+            (SizeMetric::OnDisk, vec![50, 10])
+        );
     }
 
     #[test]
@@ -1139,12 +1366,13 @@ mod tests {
             is_dataless: false,
             is_special: false,
             len: 999,
+            on_disk: 4096,
             modified_timestamp: 10,
             created_timestamp: 20,
             file_id: (1, 2),
             no_permission: true,
         };
-        let dir_node = FileNode::from_metadata(StringId(0), None, &dir_meta);
+        let dir_node = FileNode::from_metadata(StringId(0), None, &dir_meta, SizeMetric::OnDisk);
         assert!(dir_node.has_no_permission());
         assert!(dir_node.is_directory());
         // Directory sizes come from bottom-up propagation, never from `len`.
@@ -1157,12 +1385,13 @@ mod tests {
             is_dataless: false,
             is_special: false,
             len: 999,
+            on_disk: 4096,
             modified_timestamp: 10,
             created_timestamp: 20,
             file_id: (1, 3),
             no_permission: false,
         };
-        let file_node = FileNode::from_metadata(StringId(1), None, &file_meta);
+        let file_node = FileNode::from_metadata(StringId(1), None, &file_meta, SizeMetric::Logical);
         assert!(!file_node.has_no_permission());
         assert!(!file_node.is_directory());
         assert_eq!(file_node.size, 999);

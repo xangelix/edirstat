@@ -29,7 +29,7 @@ use super::{
     batch::{BatchBuilder, ScanBatch, Slots},
     traversal::TraversalStats,
 };
-use crate::arena::{FileNode, StringId};
+use crate::arena::{FileNode, SizeMetric, StringId};
 
 /// Most records scanned: a guard against a damaged volume that claims an absurd `$MFT`.
 const MAX_RECORDS: u64 = 50_000_000;
@@ -41,13 +41,13 @@ fn invalid(error: impl std::fmt::Display) -> crate::EdirstatError {
     io::Error::new(io::ErrorKind::InvalidData, error.to_string()).into()
 }
 
-/// Scans `mft` and streams the tree under `search_root` (a folder whose content is the volume's,
-/// or the `$MFT` file itself when there is none: then the whole volume).
+/// Scans `mft` and streams the tree under `folder`, a path on the volume (the whole volume when
+/// it has no such folder). `mounted_at` is where that folder's files can be opened, if they can.
 fn scan_mft<S: ReadAt>(
     mft: &Mft<S>,
-    search_root: &Path,
-    inside_volume: Option<&Path>,
-    allow_manual_fs_checks: bool,
+    folder: &Path,
+    mounted_at: Option<&Path>,
+    metric: SizeMetric,
     scan_cancel: &Arc<AtomicBool>,
     event_tx: &Sender<ScanBatch>,
     stats: &TraversalStats,
@@ -93,7 +93,7 @@ fn scan_mft<S: ReadAt>(
     // followed from the root, case-insensitively; the root when they cannot be (an exported
     // $MFT, a path outside the volume).
     let mut target = root;
-    for component in inside_volume.unwrap_or(search_root).components() {
+    for component in folder.components() {
         let std::path::Component::Normal(name) = component else {
             continue;
         };
@@ -154,12 +154,20 @@ fn scan_mft<S: ReadAt>(
             } else {
                 let link = entry.flags & usage_flags::LINK != 0;
                 let mut size = entry.size;
-                if allow_manual_fs_checks && entry.size_untrusted() {
+                let mut on_disk = entry.allocated;
+                if on_disk == 0
+                    && entry.flags & (usage_flags::REPARSE_POINT | usage_flags::SIZE_FROM_NAME) != 0
+                {
+                    // Not in its own data: only in the cloud, or compressed by Windows into another
+                    // stream. The entry doesn't say which, so it counts whole.
+                    on_disk = size;
+                }
+                if let Some(mounted_at) = mounted_at.filter(|_| entry.size_untrusted()) {
                     // The volume knows better than a stale record: ask it. A link's own size, as
                     // the walker counts it, not its target's; other reparse points (a cloud
                     // placeholder) are followed to the size they stand for.
                     index.ancestors(dir, &mut ancestors);
-                    let mut path = PathBuf::from(search_root);
+                    let mut path = mounted_at.to_path_buf();
                     for &ancestor in ancestors.get(base_depth..).unwrap_or_default() {
                         path.push(index.name_str(ancestor));
                     }
@@ -171,10 +179,11 @@ fn scan_mft<S: ReadAt>(
                     };
                     if let Ok(meta) = meta {
                         size = meta.len();
+                        on_disk = edirstat_core::fs_utils::size_on_disk(&meta, || path);
                     }
                 }
                 let mut node = FileNode::new(StringId(0), None, false, link, modified, created);
-                node.size = size;
+                node.set_sizes(size, on_disk, metric);
                 builder.push(name, node);
             }
         }
@@ -201,6 +210,7 @@ fn scan_mft<S: ReadAt>(
 fn scan_mft_file(
     file_path: &Path,
     search_root_path: Option<&Path>,
+    metric: SizeMetric,
     scan_cancel: &Arc<AtomicBool>,
     event_tx: &Sender<ScanBatch>,
     stats: &TraversalStats,
@@ -210,9 +220,12 @@ fn scan_mft_file(
     let inside_volume = search_root_path.and_then(path_inside_volume);
     scan_mft(
         &mft,
-        search_root_path.unwrap_or(file_path),
-        inside_volume.as_deref(),
-        search_root_path.is_some(),
+        inside_volume
+            .as_deref()
+            .or(search_root_path)
+            .unwrap_or(file_path),
+        search_root_path,
+        metric,
         scan_cancel,
         event_tx,
         stats,
@@ -223,6 +236,7 @@ fn scan_mft_file(
 /// Parses either the raw drive partition on Windows or a standalone MFT copy on any platform.
 pub fn try_scan_mft(
     root_path: &Path,
+    metric: SizeMetric,
     scan_cancel: &Arc<AtomicBool>,
     event_tx: &Sender<ScanBatch>,
     stats: &TraversalStats,
@@ -232,7 +246,7 @@ pub fn try_scan_mft(
         .and_then(|s| s.to_str())
         .is_some_and(|s| s.eq_ignore_ascii_case("$mft"))
     {
-        return scan_mft_file(root_path, None, scan_cancel, event_tx, stats);
+        return scan_mft_file(root_path, None, metric, scan_cancel, event_tx, stats);
     }
 
     // The volume's `$MFT` file is read on ntfs-3g (FUSE), which serves it as it is now. The
@@ -253,7 +267,14 @@ pub fn try_scan_mft(
                 )
                 .into());
             };
-            return scan_mft_file(&mft_path, Some(root_path), scan_cancel, event_tx, stats);
+            return scan_mft_file(
+                &mft_path,
+                Some(root_path),
+                metric,
+                scan_cancel,
+                event_tx,
+                stats,
+            );
         }
     }
 
@@ -276,9 +297,9 @@ pub fn try_scan_mft(
     let inside_volume = path_inside_volume(root_path);
     scan_mft(
         volume.mft(),
-        root_path,
-        inside_volume.as_deref(),
-        true,
+        inside_volume.as_deref().unwrap_or(root_path),
+        Some(root_path),
+        metric,
         scan_cancel,
         event_tx,
         stats,
@@ -287,6 +308,7 @@ pub fn try_scan_mft(
 
 /// Where `path` is on the volume mounted at `mount_point`: on Linux a volume's folders are under
 /// its mount point (`/mnt/windows/Users` is `Users` on the volume).
+#[cfg(any(target_os = "linux", test))]
 fn relative_to_mount(path: &Path, mount_point: &Path) -> Option<PathBuf> {
     path.strip_prefix(mount_point).ok().map(Path::to_path_buf)
 }
@@ -461,7 +483,13 @@ mod tests {
         let (event_tx, _event_rx) = crossbeam::channel::unbounded();
         let stats = TraversalStats::default();
 
-        let result = try_scan_mft(&mft_path, &scan_cancel, &event_tx, &stats);
+        let result = try_scan_mft(
+            &mft_path,
+            SizeMetric::Logical,
+            &scan_cancel,
+            &event_tx,
+            &stats,
+        );
         assert!(
             matches!(result, Err(crate::EdirstatError::Io(ref e)) if e.kind() == std::io::ErrorKind::InvalidData),
             "expected Io/InvalidData error for empty $MFT file, got {result:?}"

@@ -11,7 +11,7 @@ use super::{
     extensions::{ExtensionTotals, change_extension_totals},
     theme,
 };
-use crate::arena::{FileArenaSnapshot, NodeStorage, precompute_dir_counts};
+use crate::arena::{FileArenaSnapshot, NodeStorage, SizeMetric, precompute_dir_counts};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActiveModal {
@@ -115,6 +115,9 @@ struct WalkCtx<'a> {
     last_child_map: &'a mut Vec<u32>,
     traversal_stats: &'a crate::state::TraversalStats,
     ancestors: &'a mut smallvec::SmallVec<[(u64, u64); 16]>,
+    metric: SizeMetric,
+    /// A file with content may have no blocks where the folder is: its length has to do.
+    blockless: bool,
 }
 
 fn walk_dir(dir_path: &std::path::Path, parent_idx: u32, dir_idx: u32, ctx: &mut WalkCtx<'_>) {
@@ -129,9 +132,12 @@ fn walk_dir(dir_path: &std::path::Path, parent_idx: u32, dir_idx: u32, ctx: &mut
         let Ok(entry) = entry_res else {
             continue;
         };
-        let Some(meta) = crate::arena::EntryMetadata::from_dir_entry(&entry) else {
+        let Some(mut meta) = crate::arena::EntryMetadata::from_dir_entry(&entry) else {
             continue;
         };
+        if ctx.blockless && meta.on_disk == 0 {
+            meta.on_disk = meta.len;
+        }
 
         // Cycle Detection
         if meta.file_id != (0, 0) && ctx.ancestors.contains(&meta.file_id) {
@@ -141,7 +147,9 @@ fn walk_dir(dir_path: &std::path::Path, parent_idx: u32, dir_idx: u32, ctx: &mut
         let name_id = ctx.string_pool.get_or_insert(meta.name.as_bytes());
         let child_idx = ctx.cloned_nodes.len() as u32;
 
-        let node = crate::arena::FileNode::from_metadata(name_id, Some(parent_idx), &meta);
+        let node =
+            crate::arena::FileNode::from_metadata(name_id, Some(parent_idx), &meta, ctx.metric);
+        let size = node.size;
         ctx.cloned_nodes.push(node);
         ctx.last_child_map.push(crate::arena::NO_INDEX);
 
@@ -169,13 +177,14 @@ fn walk_dir(dir_path: &std::path::Path, parent_idx: u32, dir_idx: u32, ctx: &mut
                 .fetch_add(1, Ordering::SeqCst);
             ctx.traversal_stats
                 .bytes_scanned
-                .fetch_add(meta.len, Ordering::SeqCst);
+                .fetch_add(size, Ordering::SeqCst);
 
             // Propagate size and count upwards through parent indices up to dir_idx
             let mut current_idx = Some(parent_idx);
             while let Some(idx) = current_idx {
-                ctx.cloned_nodes[idx as usize].size += meta.len;
-                ctx.cloned_nodes[idx as usize].file_count += 1;
+                let folder = &mut ctx.cloned_nodes[idx as usize];
+                folder.size += size;
+                folder.set_file_count(folder.file_count() + 1);
                 if idx == dir_idx {
                     break;
                 }
@@ -398,7 +407,7 @@ impl GuiApp {
             while let Some(idx) = parent {
                 let folder = &mut cloned_nodes[idx as usize];
                 folder.size = folder.size.saturating_sub(size);
-                folder.file_count = folder.file_count.saturating_sub(files);
+                folder.set_file_count(folder.file_count().saturating_sub(files));
                 parent = folder.parent_opt();
             }
 
@@ -2552,23 +2561,9 @@ impl GuiApp {
                                         };
                                         if res_scan.clicked() {
                                             let path = std::path::PathBuf::from(target_path);
-                                            #[cfg(not(target_family = "wasm"))]
-                                            let path = if crate::gui::operations::is_macos_sandbox()
-                                                && std::fs::read_dir(&path).is_err()
-                                            {
-                                                if let Some(granted) = rfd::FileDialog::new()
-                                                    .set_directory(&path)
-                                                    .pick_folder()
-                                                {
-                                                    granted
-                                                } else {
-                                                    return;
-                                                }
-                                            } else {
-                                                path
-                                            };
-                                            self.start_scan(path);
-                                            self.active_modal = None;
+                                            if self.start_scan_with_access(path) {
+                                                self.active_modal = None;
+                                            }
                                         }
                                     });
                                 });
@@ -2646,14 +2641,14 @@ impl GuiApp {
                 collect_descendants(&cloned_nodes, dir_idx, &mut descendants);
 
                 let old_size = cloned_nodes[dir_idx as usize].size;
-                let old_file_count = cloned_nodes[dir_idx as usize].file_count;
+                let old_file_count = cloned_nodes[dir_idx as usize].file_count();
 
                 // Roll back ancestors size/counts
                 let mut current_parent = cloned_nodes[dir_idx as usize].parent_opt();
                 while let Some(p_idx) = current_parent {
                     let p_node = &mut cloned_nodes[p_idx as usize];
                     p_node.size = p_node.size.saturating_sub(old_size);
-                    p_node.file_count = p_node.file_count.saturating_sub(old_file_count);
+                    p_node.set_file_count(p_node.file_count().saturating_sub(old_file_count));
                     current_parent = p_node.parent_opt();
                 }
 
@@ -2691,7 +2686,7 @@ impl GuiApp {
                 }
 
                 cloned_nodes[dir_idx as usize].size = 0;
-                cloned_nodes[dir_idx as usize].file_count = 0;
+                cloned_nodes[dir_idx as usize].set_file_count(0);
 
                 if let Some(path) = path_opt {
                     // 2. Directory still exists: clear its children and re-walk from disk.
@@ -2716,6 +2711,8 @@ impl GuiApp {
                         last_child_map: &mut last_child_map,
                         traversal_stats: &traversal_stats,
                         ancestors: &mut ancestors,
+                        metric: crate::arena::size_metric(&current_snap.nodes),
+                        blockless: edirstat_core::fs_utils::is_on_blockless_filesystem(&path),
                     };
                     walk_dir(&path, dir_idx, dir_idx, &mut walk_ctx);
                     for node in &cloned_nodes[first_new..] {
@@ -2727,13 +2724,13 @@ impl GuiApp {
 
                     // 3. Propagate the new size/counts of dir_idx to all its ancestors!
                     let new_size = cloned_nodes[dir_idx as usize].size;
-                    let new_file_count = cloned_nodes[dir_idx as usize].file_count;
+                    let new_file_count = cloned_nodes[dir_idx as usize].file_count();
 
                     let mut current_parent = cloned_nodes[dir_idx as usize].parent_opt();
                     while let Some(p_idx) = current_parent {
                         let p_node = &mut cloned_nodes[p_idx as usize];
                         p_node.size += new_size;
-                        p_node.file_count += new_file_count;
+                        p_node.set_file_count(p_node.file_count() + new_file_count);
                         current_parent = p_node.parent_opt();
                     }
                 } else {
@@ -2976,7 +2973,7 @@ mod tests {
             let name_id = pool.get_or_insert(name.as_bytes());
             let mut node = FileNode::new(name_id, parent, files > 0, false, 1, 1);
             node.size = size;
-            node.file_count = files;
+            node.set_file_count(files);
             nodes.push(node);
         }
         for (parent, children) in [(0, [1, 6]), (1, [2, 5]), (2, [3, 4])] {
@@ -3016,7 +3013,7 @@ mod tests {
     fn folder(app: &GuiApp, idx: usize) -> (u64, u32, u32) {
         let snapshot = app.shared_state.current_snapshot.load();
         let node = &snapshot.nodes[idx];
-        (node.size, node.file_count, snapshot.dir_counts[idx])
+        (node.size, node.file_count(), snapshot.dir_counts[idx])
     }
 
     #[test]
@@ -3039,6 +3036,50 @@ mod tests {
         assert_eq!(files.map(|node| node.size).collect::<Vec<_>>(), [5, 1]);
     }
 
+    /// What was deleted keeps its slot in memory, but has no place in the file.
+    #[test]
+    fn a_snapshot_saved_after_a_delete_can_be_loaded() -> Result<(), crate::EdirstatError> {
+        let mut app = app_with_nested_files();
+        app.remove_nodes_from_snapshot(&[2]);
+        let snapshot = app.shared_state.current_snapshot.load();
+        let bytes =
+            crate::snapshot::save_snapshot_to_bytes(&snapshot.nodes, &snapshot.string_pool, false)?;
+        let (arena, _) = crate::snapshot::load_snapshot_from_bytes(&bytes)?;
+        assert_eq!(arena.nodes().len(), 4);
+        assert_eq!(arena.nodes()[0].size, 6);
+        Ok(())
+    }
+
+    /// Switching between the space on disk and the length changes every sum, and back again.
+    #[test]
+    fn the_other_size_counts_once_it_is_chosen() {
+        let mut app = app_with_nested_files();
+        let mut snapshot = (**app.shared_state.current_snapshot.load()).clone();
+        let mut nodes = snapshot.nodes.to_vec();
+        nodes[3].set_sizes(10, 4096, SizeMetric::Logical); // x.rs
+        nodes[4].set_sizes(20, 0, SizeMetric::Logical); // y.png, only in the cloud
+        snapshot.nodes = Arc::new(NodeStorage::Owned(nodes));
+        app.shared_state.store_snapshot(snapshot);
+        app.remove_nodes_from_snapshot(&[6]); // w.rs, whose slot must not count
+
+        let rs = |size| ("rs".to_owned(), size, 2);
+        let png = |size| ("png".to_owned(), size, 1);
+        for _ in 0..2 {
+            app.size_metric = SizeMetric::OnDisk;
+            app.apply_size_metric();
+            assert_eq!(folder(&app, 0), (4101, 3, 2));
+            assert_eq!(folder(&app, 2), (4096, 2, 0));
+            assert_eq!(extension_stats(&app), [rs(4101), png(0)]);
+            let bytes = &app.shared_state.scan_stats.bytes_scanned;
+            assert_eq!(bytes.load(Ordering::SeqCst), 4101);
+
+            app.size_metric = SizeMetric::Logical;
+            app.apply_size_metric();
+            assert_eq!(folder(&app, 0), (35, 3, 2));
+            assert_eq!(extension_stats(&app), [png(20), rs(15)]);
+        }
+    }
+
     #[test]
     fn a_selection_inside_another_is_deleted_once() {
         let mut app = app_with_nested_files();
@@ -3047,6 +3088,87 @@ mod tests {
         assert_eq!(extension_stats(&app), [("rs".to_owned(), 1, 1)]);
         let bytes = &app.shared_state.scan_stats.bytes_scanned;
         assert_eq!(bytes.load(Ordering::SeqCst), 1);
+    }
+
+    /// Records what it is asked to scan.
+    #[derive(Default)]
+    struct Recorder(parking_lot::Mutex<Vec<std::path::PathBuf>>);
+
+    impl crate::ScanController for Recorder {
+        fn start_scan(&self, path: std::path::PathBuf, _same_filesystem: bool) {
+            self.0.lock().push(path);
+        }
+
+        fn num_threads(&self) -> usize {
+            1
+        }
+    }
+
+    /// Runs one frame of `draw`, and then what it asked the app for.
+    fn frame(app: &mut GuiApp, draw: impl FnOnce(&mut GuiApp, &FileArenaSnapshot)) {
+        let ctx = egui::Context::default();
+        let snapshot = app.shared_state.current_snapshot.load_full();
+        draw(app, &snapshot);
+        app.process_commands(&ctx, &snapshot);
+    }
+
+    #[test]
+    fn a_folder_is_scanned_on_its_own() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = std::env::current_dir()?
+            .join("target")
+            .join("test_scan_folder");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a").join("b"))?;
+
+        let mut app = app_with_nested_files();
+        let mut snapshot = (**app.shared_state.current_snapshot.load()).clone();
+        let mut pool = (*snapshot.string_pool).clone();
+        let mut nodes = snapshot.nodes.to_vec();
+        nodes[0].name_id = pool.get_or_insert(dir.to_string_lossy().as_bytes());
+        snapshot.nodes = Arc::new(NodeStorage::Owned(nodes));
+        snapshot.string_pool = Arc::new(pool);
+        app.shared_state.store_snapshot(snapshot);
+
+        // Offered for one folder below the root, where scanning is possible
+        let offered = |app: &mut GuiApp, rows: &[u32]| {
+            app.table_state.selected_rows = rows.iter().copied().collect();
+            app.folder_to_scan(&app.shared_state.current_snapshot.load_full())
+        };
+        assert_eq!(offered(&mut app, &[2]), None, "a snapshot viewer");
+        let scanner = Arc::new(Recorder::default());
+        app.scanner = Some(scanner.clone());
+        assert_eq!(offered(&mut app, &[2]), Some(2));
+        assert_eq!(offered(&mut app, &[0]), None, "the root");
+        assert_eq!(offered(&mut app, &[3]), None, "a file");
+        assert_eq!(offered(&mut app, &[1, 2]), None, "two");
+        assert_eq!(offered(&mut app, &[]), None);
+
+        // Not while another scan runs
+        app.shared_state.is_scanning.store(true, Ordering::SeqCst);
+        frame(&mut app, |app, snapshot| {
+            app.request_folder_scan(snapshot, 2);
+        });
+        assert!(scanner.0.lock().is_empty());
+        app.shared_state.is_scanning.store(false, Ordering::SeqCst);
+
+        app.zoom_path = Some("zoomed".to_owned());
+        frame(&mut app, |app, snapshot| {
+            app.request_folder_scan(snapshot, 2);
+        });
+        let b = dir.join("a").join("b").canonicalize()?;
+        assert_eq!(scanner.0.lock().as_slice(), std::slice::from_ref(&b));
+        assert_eq!(app.current_scan_path(), Some(b.as_path()));
+        assert_eq!(app.zoom_path, None);
+
+        // Gone meanwhile: what is shown stays
+        std::fs::remove_dir_all(dir.join("a"))?;
+        frame(&mut app, |app, snapshot| {
+            app.request_folder_scan(snapshot, 1);
+        });
+        assert_eq!(scanner.0.lock().len(), 1);
+        assert_eq!(app.current_scan_path(), Some(b.as_path()));
+        std::fs::remove_dir_all(&dir)?;
+        Ok(())
     }
 
     #[test]
